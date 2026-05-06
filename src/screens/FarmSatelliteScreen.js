@@ -765,7 +765,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             const draw = new MapboxDraw({
                 displayControlsDefault: false,
                 controls: { polygon: true, trash: true },
-                defaultMode: 'draw_polygon',
+                defaultMode: 'simple_select',
                 styles: [
                     {
                         id: 'gl-draw-polygon-fill',
@@ -2241,7 +2241,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     {mapReady && !showPanel && mapMode === 'draw' && (
                         <View style={styles.instructionBanner}>
                             <Text style={styles.instructionText}>
-                                ✏️ Click the polygon tool (top-left) → trace your block boundary → click first point to close
+                                ✏️ Use the polygon tool (top-left) to draw a farm boundary, or the stamp tool to place blocks
                             </Text>
                         </View>
                     )}
