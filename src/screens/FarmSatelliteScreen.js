@@ -876,6 +876,29 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 });
             };
 
+            // ── Reusable block-naming prompt ────────────────────────────────────
+            // Prompts the user for a unique block name. Returns the entered name
+            // string, or null if the user cancelled the dialog.
+            const promptForBlockName = (existingBlocks) => {
+                let blockNum = 1;
+                const usedNames = new Set(existingBlocks.map(b => b.name?.toLowerCase()));
+                while (usedNames.has(`block ${blockNum}`)) blockNum++;
+                let defaultName = `Block ${blockNum}`;
+                while (true) {
+                    const input = window.prompt('Name this new block:', defaultName);
+                    if (input === null) return null; // User cancelled
+                    const cleanName = input.trim();
+                    if (!cleanName) continue; // Prevent empty names
+                    const isDupe = existingBlocks.some(b => b.name.toLowerCase() === cleanName.toLowerCase());
+                    if (isDupe) {
+                        window.alert(`The name "${cleanName}" is already in use on this farm. Please enter a unique name.`);
+                        defaultName = cleanName;
+                    } else {
+                        return cleanName;
+                    }
+                }
+            };
+
             // Polygon events
             const handleDrawUpdate = (e) => {
                 const data = draw.getAll();
@@ -1188,9 +1211,51 @@ export default function FarmSatelliteScreen({ navigation, route }) {
 
             map.on('draw.create', (e) => {
                 pushHistory(); // snapshot before create commits
-                // Immediately hydrate the sidebar so it doesn't wait for selectionchange
-                if (e.features && e.features[0] && e.features[0].geometry?.coordinates) {
-                    const feat = e.features[0];
+                if (!e.features || !e.features[0]) { handleDrawUpdate(e); return; }
+                const feat = e.features[0];
+
+                // Intercept only plain user-drawn polygons (not stamps / autofill injections)
+                if (!stampDrawIdsRef.current[feat.id]) {
+                    const wantsBlock = window.confirm('Create A New Block?');
+                    if (wantsBlock) {
+                        const existingBlocks = loadBlocksForPlan(planId);
+                        const blockName = promptForBlockName(existingBlocks);
+                        if (blockName !== null) {
+                            const blockId = generateBlockId();
+                            // Register into stampDrawIdsRef so handleDrawUpdate styles it as
+                            // a block (orange dashed) and does NOT overwrite the farm boundary.
+                            stampDrawIdsRef.current = {
+                                ...stampDrawIdsRef.current,
+                                [feat.id]: { blockId, blockName },
+                            };
+                            blockPrefsRef.current[blockId] = {};
+                            const newBlock = {
+                                id: blockId,
+                                name: blockName,
+                                planId: planId ?? undefined,
+                                inputMode: 'dimensions',
+                                geometry: feat.geometry,
+                                createdAt: Date.now(),
+                            };
+                            saveBlock(newBlock);
+                            savePolygon(blockId, feat.geometry);
+                            setBlocks(loadBlocksForPlan(planId));
+                            const sqFt = polygonAreaSqFt(feat.geometry.coordinates[0]);
+                            setActiveFeatureId(feat.id);
+                            setDrawnSqFt(sqFt);
+                            setShowPanel(sqFt > 100);
+                            // Switch to direct_select so vertices are immediately adjustable
+                            setTimeout(() => {
+                                if (drawRef.current) drawRef.current.changeMode('direct_select', { featureId: feat.id });
+                            }, 50);
+                            return;
+                        }
+                        // Cancelled the name prompt — fall through as a farm boundary
+                    }
+                }
+
+                // Default farm-boundary path
+                if (feat.geometry?.coordinates) {
                     const sqFt = polygonAreaSqFt(feat.geometry.coordinates[0]);
                     setActiveFeatureId(feat.id);
                     setDrawnSqFt(sqFt);
@@ -1581,30 +1646,9 @@ export default function FarmSatelliteScreen({ navigation, route }) {
 
                 // Generate block and immediately persist
                 const existingBlocks = loadBlocksForPlan(planId);
-                // Find the next sequential unused "Block N" name.
-                // The old formula added existingBlocks.length + stampDrawIdsRef length,
-                // which double-counted already-saved stamps. Scan instead for the lowest
-                // unused number so suggestions are always Block 1, Block 2, Block 3, etc.
-                let blockNum = 1;
-                const usedNames = new Set(existingBlocks.map(b => b.name?.toLowerCase()));
-                while (usedNames.has(`block ${blockNum}`)) blockNum++;
-                let defaultName = `Block ${blockNum}`;
-                let finalName = null;
-                while (true) {
-                    const input = window.prompt("Name this new block:", defaultName);
-                    if (input === null) return; // User cancelled, abort the stamp drop entirely
-
-                    const cleanName = input.trim();
-                    if (!cleanName) continue; // Prevent empty names
-                    const isDupe = existingBlocks.some(b => b.name.toLowerCase() === cleanName.toLowerCase());
-                    if (isDupe) {
-                        window.alert(`The name "${cleanName}" is already in use on this farm. Please enter a unique name.`);
-                        defaultName = cleanName;
-                    } else {
-                        finalName = cleanName;
-                        break;
-                    }
-                }
+                // Delegate name prompting to the shared helper
+                const finalName = promptForBlockName(existingBlocks);
+                if (finalName === null) return; // User cancelled, abort the stamp drop entirely
                 const blockId = generateBlockId();
                 const blockName = finalName;
                 const bedCount = suggestBeds(widthFt * lengthFt, 100, 2.5, 4);
