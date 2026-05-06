@@ -418,6 +418,9 @@ export default function FarmSatelliteScreen({ navigation, route }) {
     const [isManipLocked, setIsManipLocked] = useState(false);
     const isPosLockedRef = useRef(false);
     const isManipLockedRef = useRef(false);
+    // Per-block prefs cache loaded on mount so locks work before the user
+    // clicks a feature (draw.selectionchange only fires on user interaction).
+    const blockPrefsRef = useRef({}); // { [blockId]: { isPosLocked, isManipLocked, allowOverlap } }
     // Map of MapboxDraw feature ID → { blockId, blockName } for stamped blocks
     const stampDrawIdsRef = useRef({});
     const activeBlockIdRef = useRef(null);
@@ -919,10 +922,14 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     const stampMeta = stampDrawIdsRef.current[f.id];
                     if (stampMeta) {
                         // ── Lock enforcement for stamped blocks ────────────────
-                        // The farm-boundary lock intercept above skips stamps;
-                        // we enforce it here with the same revert-and-bail pattern.
+                        // Check isPosLockedRef first (set after user clicks block).
+                        // Fall back to blockPrefsRef (loaded on mount) so locks
+                        // are enforced even before the user selects the block post-reload.
                         const action = e.action;
-                        if (action === 'move' && isPosLockedRef.current) {
+                        const savedPrefs = blockPrefsRef.current[stampMeta.blockId] || {};
+                        const posLocked = isPosLockedRef.current || (savedPrefs.isPosLocked ?? false);
+                        const manipLocked = isManipLockedRef.current || (savedPrefs.isManipLocked ?? false);
+                        if (action === 'move' && posLocked) {
                             const oldBlock = blocksRef.current.find(b => b.id === stampMeta.blockId);
                             if (oldBlock && oldBlock.geometry) {
                                 draw.add({ id: f.id, type: 'Feature', properties: f.properties, geometry: oldBlock.geometry });
@@ -930,7 +937,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                             }
                             continue; // skip to next feature
                         }
-                        if (action === 'change_coordinates' && isManipLockedRef.current) {
+                        if (action === 'change_coordinates' && manipLocked) {
                             const oldBlock = blocksRef.current.find(b => b.id === stampMeta.blockId);
                             if (oldBlock && oldBlock.geometry) {
                                 draw.add({ id: f.id, type: 'Feature', properties: f.properties, geometry: oldBlock.geometry });
@@ -1226,6 +1233,16 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     const sqFt = polygonAreaSqFt(feat.geometry.coordinates[0]);
                     setDrawnSqFt(sqFt);
                     setShowPanel(sqFt > 100);
+                    // Restore farm boundary prefs immediately so locks are active
+                    // without requiring the user to click the boundary first.
+                    const farmPrefs = loadMapPreferences('farm_total');
+                    blockPrefsRef.current['farm_total'] = farmPrefs;
+                    if (farmPrefs.isPosLocked) { setIsPosLocked(true); isPosLockedRef.current = true; }
+                    if (farmPrefs.isManipLocked) { setIsManipLocked(true); isManipLockedRef.current = true; }
+                    if (farmPrefs.allowOverlap) { setAllowDrawOverlap(true); allowOverlapRef.current = true; }
+                    if (farmPrefs.bedLengthFt) setBedLengthFt(farmPrefs.bedLengthFt);
+                    if (farmPrefs.drawBedWidthFt) setDrawBedWidthFt(farmPrefs.drawBedWidthFt);
+                    if (farmPrefs.drawPathWidthFt) setDrawPathWidthFt(farmPrefs.drawPathWidthFt);
                 }
 
                 // Initialize existing-blocks source with empty data (synced via useEffect)
@@ -1278,6 +1295,9 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         ...stampDrawIdsRef.current,
                         [ids[0]]: { blockId, blockName: feat.properties.name || `Block ${blockId}` },
                     };
+                    // Cache this block's prefs so lock enforcement works before
+                    // the user has clicked/selected it via draw.selectionchange.
+                    blockPrefsRef.current[blockId] = loadMapPreferences(blockId);
                     drawRef.current.changeMode('direct_select', { featureId: ids[0] });
                     const coords = feat.geometry.coordinates[0];
                     const sqFt = polygonAreaSqFt(coords);
@@ -1611,6 +1631,8 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     ...stampDrawIdsRef.current,
                     [drawFeatureId]: { blockId, blockName },
                 };
+                // Initialize this block's prefs cache entry (blank for a new block)
+                blockPrefsRef.current[blockId] = loadMapPreferences(blockId);
 
                 const newBlock = {
                     id: blockId,
