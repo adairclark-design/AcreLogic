@@ -2236,8 +2236,12 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     onTouchStart={() => setHoveredAfBedLength(Number(len))}
                     onTouchEnd={() => setHoveredAfBedLength(null)}
                 >
-                    <View style={[{ width: 12, height: 12, borderRadius: 2, backgroundColor: color, marginRight: 6 }, isHovered && { transform: [{ scale: 1.2 }] }]} />
-                    <Text style={[styles.autofillSettingsSub, isHovered && { fontWeight: '800', color: '#1B5E20' }]}>
+                    <View style={[{ width: 12, height: 12, borderRadius: 2, backgroundColor: color, marginRight: 6 }, isHovered && { transform: [{ scale: 1.3 }] }]} />
+                    <Text style={[
+                        styles.autofillSettingsSub,
+                        { marginBottom: 0 },
+                        isHovered && { fontWeight: '900', color: '#00E5FF' }
+                    ]}>
                         {count} beds x {len}ft
                     </Text>
                 </View>
@@ -2497,7 +2501,16 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                     <Text style={styles.autofillResultTitle}>
                                         {autofillBeds.length} beds · {autofillOrientation} · {parseFloat(afTargetBedWidthFt) || 2.5}ft wide · {afTargetBedLengthFt}ft max
                                     </Text>
-                                    {afLengthBreakdownRows.length > 0 ? <View style={{ marginTop: 4 }}>{afLengthBreakdownRows}</View> : null}
+                                    {afLengthBreakdownRows.length > 0 ? (
+                                        <ScrollView
+                                            style={{ maxHeight: 240 }}
+                                            showsVerticalScrollIndicator={true}
+                                            nestedScrollEnabled={true}
+                                            keyboardShouldPersistTaps="handled"
+                                        >
+                                            <View style={{ marginTop: 4 }}>{afLengthBreakdownRows}</View>
+                                        </ScrollView>
+                                    ) : null}
                                     {isAfNameDuplicate && (
                                         <Text style={{ color: '#E53935', fontSize: 13, marginBottom: 8, textAlign: 'right' }}>⚠️ Block name already in use</Text>
                                     )}
@@ -2608,9 +2621,12 @@ const styles = StyleSheet.create({
         borderWidth: 1, borderColor: 'rgba(0,188,212,0.4)',
         shadowColor: '#000', shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.45, shadowRadius: 10,
+        // Cap total card height so it never overflows the viewport
+        maxHeight: '85%',
     },
     autofillSettingsTitle: { color: '#00BCD4', fontWeight: '800', fontSize: 14, marginBottom: 2 },
-    autofillSettingsSub: { color: 'rgba(255,255,255,0.55)', fontSize: 11, marginBottom: 12 },
+    // autofillSettingsSub is reused for bed breakdown rows — bumped to 14pt per design request
+    autofillSettingsSub: { color: 'rgba(255,255,255,0.55)', fontSize: 14, marginBottom: 12 },
     autofillSettingsRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 10, gap: 6 },
     autofillSettingsLabel: { color: 'rgba(255,255,255,0.8)', fontSize: 12, flex: 1 },
     autofillSettingsInput: {
