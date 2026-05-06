@@ -1561,7 +1561,13 @@ export default function FarmSatelliteScreen({ navigation, route }) {
 
                 // Generate block and immediately persist
                 const existingBlocks = loadBlocksForPlan(planId);
-                const blockNum = existingBlocks.length + 1 + Object.keys(stampDrawIdsRef.current).length;
+                // Find the next sequential unused "Block N" name.
+                // The old formula added existingBlocks.length + stampDrawIdsRef length,
+                // which double-counted already-saved stamps. Scan instead for the lowest
+                // unused number so suggestions are always Block 1, Block 2, Block 3, etc.
+                let blockNum = 1;
+                const usedNames = new Set(existingBlocks.map(b => b.name?.toLowerCase()));
+                while (usedNames.has(`block ${blockNum}`)) blockNum++;
                 let defaultName = `Block ${blockNum}`;
                 let finalName = null;
                 while (true) {
