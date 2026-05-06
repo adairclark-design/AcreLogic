@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Platform, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Platform, ScrollView, Image } from 'react-native';
 import { Colors, Typography, Spacing, Radius } from '../theme';
 import { MEGA_CATEGORIES } from './MegaMenuBar';
+import CATEGORY_IMAGES from '../data/categoryImages';
 
 export default function CategorySidebar({ activeLabel, onFilterChange, isMobile }) {
     const [openIndex, setOpenIndex] = useState(null);
@@ -41,7 +42,13 @@ export default function CategorySidebar({ activeLabel, onFilterChange, isMobile 
                                 style={[styles.mobilePill, isActive && styles.mobilePillActive, isOpen && styles.mobilePillOpen]}
                                 onPress={() => selectTop(cat, idx)}
                             >
-                                <Text style={styles.mobilePillEmoji}>{cat.emoji}</Text>
+                                {CATEGORY_IMAGES[cat.label] ? (
+                                    <View style={styles.mobileCategoryImgWrapper}>
+                                        <Image source={CATEGORY_IMAGES[cat.label]} style={styles.mobileCategoryImg} />
+                                    </View>
+                                ) : (
+                                    <Text style={styles.mobilePillEmoji}>{cat.emoji}</Text>
+                                )}
                                 <Text style={[styles.mobilePillText, isActive && styles.mobilePillTextActive]}>
                                     {cat.label}
                                 </Text>
@@ -102,7 +109,11 @@ export default function CategorySidebar({ activeLabel, onFilterChange, isMobile 
                             onPress={() => selectTop(cat, idx)}
                         >
                             <View style={styles.navHeaderLeft}>
-                                <Text style={styles.emoji}>{cat.emoji}</Text>
+                                {CATEGORY_IMAGES[cat.label] ? (
+                                    <Image source={CATEGORY_IMAGES[cat.label]} style={styles.desktopCategoryImg} />
+                                ) : (
+                                    <Text style={styles.emoji}>{cat.emoji}</Text>
+                                )}
                                 <Text style={[styles.desktopNavTitle, isGroupActive && !isAllButton && styles.desktopNavTitleActive, isAllButton && isActiveAll && styles.desktopNavTitleActive]}>
                                     {cat.label}
                                 </Text>
@@ -145,8 +156,11 @@ export default function CategorySidebar({ activeLabel, onFilterChange, isMobile 
 
 const styles = StyleSheet.create({
     emoji: { fontSize: 14, marginRight: 4, width: 18, textAlign: 'center', lineHeight: 14 },
+    desktopCategoryImg: { width: 22, height: 22, marginRight: 8, borderRadius: 4 },
     
     // --- Mobile Wrappable Pills ---
+    mobileCategoryImgWrapper: { width: 20, height: 20, marginRight: 6, justifyContent: 'center', alignItems: 'center' },
+    mobileCategoryImg: { width: 20, height: 20, borderRadius: 4 },
     mobileContainerOuter: {
         backgroundColor: Colors.white,
         borderBottomWidth: 1,

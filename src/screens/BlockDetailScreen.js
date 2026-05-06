@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
-import { loadBlockBeds, saveBlockBeds, saveJournalEntry, loadJournalEntries, loadPlanCrops, getClipboardBeds, setClipboardBeds, loadBlocks } from '../services/persistence';
+import { loadBlockBeds, saveBlockBeds, saveJournalEntry, loadJournalEntries, loadPlanCrops, getClipboardBeds, setClipboardBeds, loadBlocks, deleteBlock } from '../services/persistence';
 import { blockSummaryLine } from '../services/farmUtils';
 import cropData from '../data/crops.json';
 import { getSuccessionCandidatesRanked } from '../services/successionEngine';
@@ -78,7 +78,7 @@ function cropColor(cropId) {
     for (let i = 0; i < s.length; i++) hash = (hash * 31 + s.charCodeAt(i)) & 0xffff;
     return BED_PALETTE[hash % BED_PALETTE.length];
 }
-const BedRow = ({ block, bedNum, successions, shelterType, farmProfile, onPress, onLongPress, isSelected, onToggleSelect, isSelectMode }) => {
+const BedRow = ({ block, bedNum, bedLengthFt, successions, shelterType, farmProfile, onPress, onLongPress, isSelected, onToggleSelect, isSelectMode }) => {
     const bc = bedColor(bedNum);
     const hasCrops = successions && successions.length > 0;
 
@@ -101,6 +101,7 @@ const BedRow = ({ block, bedNum, successions, shelterType, farmProfile, onPress,
             activeOpacity={0.78}
         >
             {/* Bed number + shelter badge */}
+            <Text style={{ fontSize: 10, color: Colors.mutedText, marginBottom: 2 }}>{bedLengthFt}ft</Text>
             <View style={[styles.bedNumBadge, { backgroundColor: bc.bg }]}>
                 <Text style={[styles.bedNumText, { color: bc.text }]}>{bedNum}</Text>
                 {shelterType && shelterType !== 'none' && (
@@ -176,7 +177,7 @@ const BedRow = ({ block, bedNum, successions, shelterType, farmProfile, onPress,
 
                                     return (
                                         <View key={`chip-${si}`} style={[styles.compactChip, { backgroundColor: cc.bg, borderColor: cc.text, maxWidth: '100%', flexShrink: 1 }]}>
-                                            <Text style={[styles.compactChipText, { color: cc.text, flexShrink: 1 }]} numberOfLines={1}>
+                                            <Text style={[styles.compactChipText, { color: '#1e293b', flexShrink: 1 }]} numberOfLines={1}>
                                                 {chipLabel}
                                             </Text>
                                         </View>
@@ -703,7 +704,11 @@ export default function BlockDetailScreen({ navigation, route }) {
             const fingerprint = `${cropKey}::${data.shelterType ?? 'none'}`;
             if (seen.has(fingerprint)) continue;
             seen.add(fingerprint);
-            const cropNames = data.successions.map(s => s.crop_name ?? s.crop_id ?? '?').join(', ');
+            const cropNames = data.successions.map(s => {
+                const base = s.crop_name ?? s.name ?? s.crop_id ?? '?';
+                const variety = s.variety ?? s.variety_name ?? s.full_name ?? null;
+                return variety ? `${base} (${variety})` : base;
+            }).join(', ');
             const shelterTag = data.shelterType && data.shelterType !== 'none'
                 ? ` (${data.shelterType === 'greenhouse' ? '🏡 GH' : '☔ RC'})`
                 : '';
@@ -854,7 +859,7 @@ export default function BlockDetailScreen({ navigation, route }) {
                 )}
                 <Text style={styles.summaryText}>{blockSummaryLine(block)}</Text>
                 <Text style={styles.summarySubText}>
-                    {block.bedWidthFt ?? 2.5}ft × {block.bedLengthFt ?? 100}ft beds
+                    {block.bedWidthFt ?? 2.5}ft × {block.customBedLengths && block.customBedLengths.length > 0 ? 'Variable Length' : `${block.bedLengthFt ?? 100}ft`} beds
                     {block.bedWidthFt && block.bedLengthFt && block.bedCount
                         ? ` · ${((block.bedCount * (block.bedWidthFt ?? 2.5) * (block.bedLengthFt ?? 100)) / 43560).toFixed(3)} ac`
                         : ''}
@@ -894,6 +899,7 @@ export default function BlockDetailScreen({ navigation, route }) {
                         key={bedNum}
                         block={block}
                         bedNum={bedNum}
+                        bedLengthFt={block?.customBedLengths?.[bedNum - 1] ?? block?.bedLengthFt ?? '—'}
                         successions={getBedSuccessions(bedNum)}
                         shelterType={getBedShelter(bedNum)}
                         farmProfile={farmProfile}
@@ -1029,12 +1035,46 @@ export default function BlockDetailScreen({ navigation, route }) {
                     </View>
                 </View>
             </Modal>
+            {/* Delete Block Button */}
+            <TouchableOpacity
+                id="block-detail-delete-btn"
+                style={styles.deleteBlockBtn}
+                onPress={() => {
+                    const confirmed = Platform.OS === 'web'
+                        ? window.confirm(`Delete "${block.name}"? This cannot be undone.`)
+                        : true;
+                    if (!confirmed) return;
+                    if (Platform.OS !== 'web') {
+                        Alert.alert(
+                            'Delete Block',
+                            `Delete "${block.name}"? This cannot be undone.`,
+                            [
+                                { text: 'Cancel', style: 'cancel' },
+                                {
+                                    text: 'Delete', style: 'destructive', onPress: () => {
+                                        deleteBlock(block.id);
+                                        navigation.goBack();
+                                    }
+                                },
+                            ]
+                        );
+                    } else {
+                        deleteBlock(block.id);
+                        navigation.goBack();
+                    }
+                }}
+            >
+                <Text style={styles.deleteBlockBtnText}>🗑 Delete Block</Text>
+            </TouchableOpacity>
         </View>
     );
 }
 
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#F0EDE6' },
+    deleteBlockBtn: { marginHorizontal: Spacing.lg, marginBottom: Spacing.lg, paddingVertical: 14, alignItems: 'center', backgroundColor: 'rgba(183,28,28,0.1)', borderRadius: Radius.md, borderWidth: 1.5, borderColor: 'rgba(183,28,28,0.3)' },
+    deleteBlockBtnText: { fontSize: 14, fontWeight: '800', color: '#C62828' },
+
 
     header: {
         flexDirection: 'row', alignItems: 'center', gap: Spacing.sm,

@@ -88,6 +88,7 @@ export default function FieldJournalScreen({ navigation, route }) {
     const [entryType, setEntryType] = useState('note'); // 'note' | 'harvest'
     const [harvestCrop, setHarvestCrop] = useState('');
     const [harvestLbs, setHarvestLbs] = useState('');
+    const [harvestUnit, setHarvestUnit] = useState('lbs');
     const [hasIssue, setHasIssue] = useState(null);    
     const [issueCategories, setIssueCategories] = useState([]);
     const [issueNote, setIssueNote] = useState('');
@@ -103,9 +104,10 @@ export default function FieldJournalScreen({ navigation, route }) {
         const loadedBlocks = loadBlocksForPlan(planId);
         setBlocks(loadedBlocks);
         setActiveBlockId(prev => {
-            if (loadedBlocks.length === 0) return null;
+            if (prev === 'ALL') return 'ALL';
+            if (loadedBlocks.length === 0) return 'ALL';
             if (prev && loadedBlocks.some(b => b.id === prev)) return prev;
-            return loadedBlocks[0].id;
+            return 'ALL';
         });
 
         Animated.timing(fadeAnim, { toValue: 1, duration: 350, useNativeDriver: true }).start();
@@ -141,19 +143,21 @@ export default function FieldJournalScreen({ navigation, route }) {
         ? `${currentBlockName} - General` 
         : `${currentBlockName} - Bed ${activeBedNum}`;
 
-    const filteredEntries = entries.filter(e => {
-        if (activeBedNum === 'General') {
-            // Roll-up: any entry whose bedTag starts with this block name
-            if (e.bedTag && e.bedTag.startsWith(currentBlockName)) return true;
-            // Legacy fallback: bare 'General' or 'Bed X' tags with no active block
-            if (!activeBlock && (e.bedTag === 'General' || (e.bedTag && e.bedTag.startsWith('Bed ')))) return true;
+    const filteredEntries = activeBlockId === 'ALL'
+        ? [...entries].sort((a, b) => new Date(b.date || b.createdAt) - new Date(a.date || a.createdAt))
+        : entries.filter(e => {
+            if (activeBedNum === 'General') {
+                // Roll-up: any entry whose bedTag starts with this block name
+                if (e.bedTag && e.bedTag.startsWith(currentBlockName)) return true;
+                // Legacy fallback: bare 'General' or 'Bed X' tags with no active block
+                if (!activeBlock && (e.bedTag === 'General' || (e.bedTag && e.bedTag.startsWith('Bed ')))) return true;
+                return false;
+            }
+            // Strict match for individual bed tabs
+            if (e.bedTag === currentBedTag) return true;
+            if (!activeBlock && e.bedTag === `Bed ${activeBedNum}`) return true;
             return false;
-        }
-        // Strict match for individual bed tabs
-        if (e.bedTag === currentBedTag) return true;
-        if (!activeBlock && e.bedTag === `Bed ${activeBedNum}`) return true;
-        return false;
-    });
+        });
 
     const openForm = () => {
         setShowForm(true);
@@ -161,6 +165,7 @@ export default function FieldJournalScreen({ navigation, route }) {
         setEntryType('note');
         setHarvestCrop('');
         setHarvestLbs('');
+        setHarvestUnit('lbs');
         setHasIssue(null);
         setIssueCategories([]);
         setIssueNote('');
@@ -184,6 +189,7 @@ export default function FieldJournalScreen({ navigation, route }) {
                     bedNum: bedLogNum,
                     cropName: crop,
                     actualLbs: lbs,
+                    harvestUnit,
                     hasIssue: hasIssue === true,
                     issueCategories: hasIssue === true ? issueCategories : [],
                     issueNote: hasIssue === true ? issueNote : '',
@@ -191,7 +197,7 @@ export default function FieldJournalScreen({ navigation, route }) {
 
                 const issueSuffix = hasIssue === true && issueCategories.length > 0
                     ? ` · Issue: ${issueCategories.join(', ')}` : '';
-                const text = `⛶️ Harvest logged: ${lbs} lbs of ${crop}${issueSuffix}`;
+                const text = `⛶️ Harvest logged: ${lbs} ${harvestUnit} of ${crop}${issueSuffix}`;
                 
                 const journalEntry = saveJournalEntry({ bedTag: currentBedTag, text });
                 if (journalEntry) setEntries(prev => [journalEntry, ...prev]);
@@ -205,14 +211,14 @@ export default function FieldJournalScreen({ navigation, route }) {
         } finally {
             setSaving(false);
         }
-    }, [newText, currentBedTag, entryType, harvestCrop, harvestLbs, hasIssue, issueCategories, issueNote, activeBedNum]);
+    }, [newText, currentBedTag, entryType, harvestCrop, harvestLbs, harvestUnit, hasIssue, issueCategories, issueNote, activeBedNum]);
 
     const handleDelete = useCallback((id) => {
         deleteJournalEntry(id);
         setEntries(prev => prev.filter(e => e.id !== id));
     }, []);
 
-    const formTranslateY = formAnim.interpolate({ inputRange: [0, 1], outputRange: [400, 0] });
+    const formScale = formAnim.interpolate({ inputRange: [0, 1], outputRange: [0.95, 1] });
     const formOpacity = formAnim;
 
     const ISSUE_OPTIONS = [
@@ -232,6 +238,13 @@ export default function FieldJournalScreen({ navigation, route }) {
 
                 {/* Block Tabs */}
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.blockTabsScroll} contentContainerStyle={styles.blockTabsContainer}>
+                    <TouchableOpacity
+                        key="ALL"
+                        style={[styles.blockTabBtn, activeBlockId === 'ALL' && styles.blockTabBtnActive]}
+                        onPress={() => { setActiveBlockId('ALL'); setActiveBedNum('General'); }}
+                    >
+                        <Text style={[styles.blockTabBtnText, activeBlockId === 'ALL' && styles.blockTabBtnTextActive]}>ALL</Text>
+                    </TouchableOpacity>
                     {blocks.map(b => (
                         <TouchableOpacity 
                             key={b.id} 
@@ -266,7 +279,8 @@ export default function FieldJournalScreen({ navigation, route }) {
 
             {/* Split Pane View */}
             <View style={styles.splitPane}>
-                {/* Left Sidebar - EXACTLY Beds List */}
+                {/* Left Sidebar — hidden on ALL tab */}
+                {activeBlockId !== 'ALL' && (
                 <View style={styles.sidebar}>
 
                     {/* Beds List */}
@@ -296,12 +310,15 @@ export default function FieldJournalScreen({ navigation, route }) {
                         ))}
                     </ScrollView>
                 </View>
+                )}
 
                 {/* Right Main Content */}
                 <View style={[styles.mainArea, Platform.OS === 'web' && { overflowY: 'hidden' }]}>
                     {/* Active scope header */}
                     <View style={styles.mainHeader}>
-                        <Text style={styles.mainHeaderText}>Viewing: {currentBedTag}</Text>
+                        <Text style={styles.mainHeaderText}>
+                            {activeBlockId === 'ALL' ? 'All Entries — Newest First' : `Viewing: ${currentBedTag}`}
+                        </Text>
                         
                         {!showForm && (
                             <TouchableOpacity style={styles.addBtnSmall} onPress={openForm}>
@@ -328,7 +345,8 @@ export default function FieldJournalScreen({ navigation, route }) {
                                 )}
                             </View>
                         ) : (() => {
-                            if (activeBedNum !== 'General') {
+                            if (activeBlockId === 'ALL' || activeBedNum !== 'General') {
+                                // ALL tab or individual bed: flat list sorted by date
                                 return filteredEntries.map(entry => (
                                     <EntryCard key={entry.id} entry={entry} onDelete={handleDelete} />
                                 ));
@@ -355,16 +373,15 @@ export default function FieldJournalScreen({ navigation, route }) {
                 </View>
             </View>
 
-            {/* Slide up form */}
+            {/* Centered Modal form */}
             {showForm && (
-                <View style={styles.formOverlay} pointerEvents="box-none">
+                <View style={styles.formOverlay}>
                     <Animated.View style={[
                         styles.form,
                         Shadows.card,
-                        { opacity: formOpacity, transform: [{ translateY: formTranslateY }] },
+                        { opacity: formOpacity, transform: [{ scale: formScale }] },
                     ]}>
                         <View style={styles.formContentOuter}>
-                            <View style={styles.formHandle} />
                             <View style={styles.formHeaderRow}>
                                 <Text style={styles.formTitle}>Add to {currentBedTag}</Text>
                                 <TouchableOpacity style={styles.closeX} onPress={closeForm}>
@@ -423,8 +440,18 @@ export default function FieldJournalScreen({ navigation, route }) {
                                                 placeholderTextColor={Colors.mutedText}
                                                 keyboardType="decimal-pad"
                                             />
-                                            <Text style={styles.lbsUnit}>lbs</Text>
                                         </View>
+                                        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.unitChipScroll} contentContainerStyle={styles.unitChipRow}>
+                                            {['lbs', 'bunches', 'flats', 'pints', 'half-pints', 'quarts'].map(u => (
+                                                <TouchableOpacity
+                                                    key={u}
+                                                    style={[styles.unitChip, harvestUnit === u && styles.unitChipActive]}
+                                                    onPress={() => setHarvestUnit(u)}
+                                                >
+                                                    <Text style={[styles.unitChipText, harvestUnit === u && styles.unitChipTextActive]}>{u}</Text>
+                                                </TouchableOpacity>
+                                            ))}
+                                        </ScrollView>
 
                                         {/* Issue tracking */}
                                         <View style={styles.issueSection}>
@@ -538,11 +565,12 @@ const styles = StyleSheet.create({
     addBtnSmall: { backgroundColor: Colors.primaryGreen, paddingVertical: 6, paddingHorizontal: 12, borderRadius: Radius.full },
     addBtnSmallText: { color: Colors.cream, fontWeight: '700', fontSize: 11 },
     
-    listContent: { padding: Spacing.md, gap: Spacing.sm },
+    listContent: { padding: Spacing.md, gap: Spacing.sm, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start' },
     monthHeader: {
         fontSize: 11, fontWeight: '800', color: Colors.mutedText, letterSpacing: 0.8,
         textTransform: 'uppercase', marginTop: Spacing.md, marginBottom: 6,
         paddingBottom: 4, borderBottomWidth: 1, borderBottomColor: 'rgba(45,79,30,0.1)',
+        width: '100%',
     },
     emptyView: { alignItems: 'center', paddingVertical: 60, gap: 10 },
     emptyIcon: { fontSize: 48 },
@@ -554,24 +582,24 @@ const styles = StyleSheet.create({
     // ── Entry Card ──
     entryCard: {
         backgroundColor: Colors.white ?? '#FFFFFF',
-        borderRadius: Radius.md, padding: Spacing.md, gap: Spacing.xs,
+        borderRadius: Radius.md, padding: 10, gap: Spacing.xs,
         borderWidth: 1, borderColor: 'rgba(45,79,30,0.08)',
+        minWidth: 280, maxWidth: '100%', flexGrow: 1,
     },
     entryHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
     entryMeta: { flex: 1, gap: 1 },
     entryDate: { fontSize: Typography.xs, fontWeight: Typography.bold, color: Colors.primaryGreen },
     entryTime: { fontSize: 9, color: Colors.mutedText },
     bedTag: { paddingVertical: 2, paddingHorizontal: 8, borderRadius: Radius.full, backgroundColor: 'rgba(45,79,30,0.07)' },
-    bedTagText: { fontSize: 9, fontWeight: Typography.bold },
+    bedTagText: { fontSize: 12, fontWeight: Typography.bold, color: '#1C1C1C' },
     deleteBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(198,40,40,0.08)', alignItems: 'center', justifyContent: 'center' },
     deleteBtnText: { fontSize: 13 },
-    entryText: { fontSize: Typography.sm, color: Colors.darkText, lineHeight: 21 },
+    entryText: { fontSize: 12, color: Colors.darkText, lineHeight: 18 },
 
     // ── Form Overlay ──
-    formOverlay: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, justifyContent: 'flex-end', zIndex: 100 },
-    form: { backgroundColor: Colors.cardBg ?? '#FAFAF7', borderTopLeftRadius: 24, borderTopRightRadius: 24, shadowColor: '#000', shadowOffset: { width: 0, height: -5 }, shadowOpacity: 0.15, shadowRadius: 20 },
-    formContentOuter: { paddingBottom: 40, paddingHorizontal: Spacing.lg, width: '100%', maxWidth: 600, alignSelf: 'center' },
-    formHandle: { width: 36, height: 4, backgroundColor: 'rgba(45,79,30,0.2)', borderRadius: 2, alignSelf: 'center', marginTop: 10, marginBottom: 8 },
+    formOverlay: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.4)', zIndex: 100 },
+    form: { backgroundColor: Colors.cardBg ?? '#FAFAF7', borderRadius: 24, shadowColor: '#000', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.2, shadowRadius: 30, width: '92%', maxWidth: 600, ...Platform.select({ web: { maxHeight: '85vh', display: 'flex', flexDirection: 'column' } }) },
+    formContentOuter: { paddingBottom: Spacing.lg, paddingTop: Spacing.lg, paddingHorizontal: Spacing.lg, width: '100%' },
     formHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.sm },
     formTitle: { fontSize: Typography.sm, fontWeight: Typography.bold, color: Colors.primaryGreen },
     closeX: { padding: 4 },
@@ -592,13 +620,18 @@ const styles = StyleSheet.create({
     typeBtnText: { fontSize: Typography.xs, fontWeight: Typography.bold, color: Colors.primaryGreen },
     typeBtnTextActive: { color: Colors.cream },
 
-    formBodyScroll: { maxHeight: 300, ...Platform.select({ web: { overflowY: 'scroll' } }) },
+    formBodyScroll: { flex: 1, maxHeight: 420, ...Platform.select({ web: { maxHeight: '55vh', overflowY: 'scroll' } }) },
     formBodyScrollContent: { gap: Spacing.sm, paddingBottom: 20 },
     harvestForm: { gap: Spacing.sm },
     harvestInput: { borderWidth: 1.5, borderColor: 'rgba(45,79,30,0.18)', borderRadius: Radius.sm, padding: 10, fontSize: Typography.sm, color: Colors.darkText, backgroundColor: Colors.white ?? '#FFFFFF' },
     lbsRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
     lbsInput: { flex: 1 },
-    lbsUnit: { fontSize: Typography.sm, color: Colors.primaryGreen, fontWeight: Typography.bold, width: 30 },
+    unitChipScroll: { marginTop: 2 },
+    unitChipRow: { flexDirection: 'row', gap: 6, paddingVertical: 2 },
+    unitChip: { paddingVertical: 5, paddingHorizontal: 12, borderRadius: Radius.full, borderWidth: 1.5, borderColor: 'rgba(45,79,30,0.25)', backgroundColor: 'rgba(45,79,30,0.06)' },
+    unitChipActive: { backgroundColor: Colors.primaryGreen, borderColor: Colors.primaryGreen },
+    unitChipText: { fontSize: 11, color: Colors.primaryGreen, fontWeight: '700' },
+    unitChipTextActive: { color: Colors.cream },
 
     issueSection: { borderTopWidth: 1, borderTopColor: 'rgba(45,79,30,0.1)', paddingTop: Spacing.sm, marginTop: Spacing.sm, gap: Spacing.xs },
     issueQuestion: { fontSize: Typography.xs, fontWeight: '700', color: Colors.primaryGreen },

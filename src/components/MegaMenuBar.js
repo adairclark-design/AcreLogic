@@ -13,10 +13,25 @@ import {
     StyleSheet, Platform, Animated, Pressable,
 } from 'react-native';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
+import CATEGORY_IMAGES from '../data/categoryImages';
 
 // ─── Taxonomy ─────────────────────────────────────────────────────────────────
 // Each top-level entry has: label, emoji, subcategories[]
 // Each subcategory has: label, filter(crop) → bool
+
+// Cherry/small tomato varieties whose crop IDs don't contain 'cherry', 'grape',
+// 'pear', or 'juliet' — so they need an explicit allowlist to land in the right tab.
+const CHERRY_TYPE_IDS = new Set([
+    'tomato_sun_sugar',
+    'tomato_sweet_million',
+    'tomato_campari',
+    'tomato_isis_candy',
+    'tomato_super_sweet_100',
+    'tomato_garden_peach',
+    'tomato_orange_wellington',
+    'tomato_principe_borghese',
+]);
+
 export const MEGA_CATEGORIES = [
     // ── All ───────────────────────────────────────────────────────────────────
     {
@@ -90,10 +105,10 @@ export const MEGA_CATEGORIES = [
         label: 'Tomatoes',
         emoji: '🍅',
         subcategories: [
-            { label: 'Cherry & Grape',       filter: c => c.category === 'Nightshade' && (c.id.includes('tomato') || c.id.includes('cherry')) && (c.id.includes('cherry') || c.id.includes('grape') || c.id.includes('pear') || c.id.includes('juliet')) && !c.id.includes('ground') && !c.id.includes('husk') },
+            { label: 'Cherry & Grape',       filter: c => c.category === 'Nightshade' && (c.id.includes('tomato') || c.id.includes('cherry')) && (c.id.includes('cherry') || c.id.includes('grape') || c.id.includes('pear') || c.id.includes('juliet') || CHERRY_TYPE_IDS.has(c.id)) && !c.id.includes('ground') && !c.id.includes('husk') },
             { label: 'Paste & Sauce',        filter: c => c.category === 'Nightshade' && (c.id.includes('roma') || c.id.includes('san_marzano') || c.id.includes('paste')) },
             { label: 'Tomatillos / Ground',  filter: c => c.category === 'Nightshade' && (c.id.includes('tomatillo') || c.id.includes('ground_cherry') || c.id.includes('husk')) },
-            { label: 'Heirlooms and Other Tomatoes', filter: c => c.category === 'Nightshade' && c.id.includes('tomato') && !c.id.includes('cherry') && !c.id.includes('grape') && !c.id.includes('pear') && !c.id.includes('juliet') && !c.id.includes('roma') && !c.id.includes('san_marzano') && !c.id.includes('paste') && !c.id.includes('tomatillo') && !c.id.includes('ground') && !c.id.includes('husk') },
+            { label: 'Heirlooms and Other Tomatoes', filter: c => c.category === 'Nightshade' && c.id.includes('tomato') && !c.id.includes('cherry') && !c.id.includes('grape') && !c.id.includes('pear') && !c.id.includes('juliet') && !CHERRY_TYPE_IDS.has(c.id) && !c.id.includes('roma') && !c.id.includes('san_marzano') && !c.id.includes('paste') && !c.id.includes('tomatillo') && !c.id.includes('ground') && !c.id.includes('husk') },
         ],
         filter: c => c.category === 'Nightshade' && !c.id.includes('pepper') && !c.id.includes('eggplant'),
     },
@@ -111,19 +126,27 @@ export const MEGA_CATEGORIES = [
         filter: c => c.category === 'Nightshade' && (c.id.includes('pepper') || c.id.includes('jalapeño') || c.id.includes('jalape') || c.id.includes('habanero') || c.id.includes('cayenne') || c.id.includes('serrano') || c.id.includes('ghost') || c.id.includes('thai') || c.id.includes('fresno') || c.id.includes('aji') || c.id.includes('eggplant')),
     },
 
-    // ── Cucurbits ─────────────────────────────────────────────────────────────
+    // ── Summer Cucurbits ──────────────────────────────────────────────────────
     {
-        label: 'Cucurbits',
+        label: 'Summer Cucurbits',
         emoji: '🥒',
         subcategories: [
             { label: 'Cucumbers',            filter: c => c.category === 'Cucurbit' && c.id.includes('cucumber') },
             { label: 'Zucchini & Summer',    filter: c => c.category === 'Cucurbit' && (c.id.includes('zucchini') || c.id.includes('summer_squash') || c.id.includes('pattypan') || c.id.includes('crookneck') || c.id.includes('lebanese')) },
+            { label: 'Melons & Watermelons', filter: c => c.category === 'Cucurbit' && (c.id.includes('melon') || c.id.includes('cantaloupe') || c.id.includes('honeydew') || c.id.includes('casaba')) },
+        ],
+        filter: c => c.category === 'Cucurbit' && (c.id.includes('cucumber') || c.id.includes('zucchini') || c.id.includes('summer_squash') || c.id.includes('pattypan') || c.id.includes('crookneck') || c.id.includes('lebanese') || c.id.includes('melon') || c.id.includes('cantaloupe') || c.id.includes('honeydew') || c.id.includes('casaba')),
+    },
+
+    // ── Winter Cucurbits ──────────────────────────────────────────────────────
+    {
+        label: 'Winter Cucurbits',
+        emoji: '🎃',
+        subcategories: [
             { label: 'Winter Squash',        filter: c => c.category === 'Cucurbit' && (c.id.includes('squash') || c.id.includes('kabocha') || c.id.includes('delicata') || c.id.includes('acorn') || c.id.includes('hubbard')) && !c.id.includes('summer') && !c.id.includes('zucchini') && !c.id.includes('pattypan') && !c.id.includes('lebanese') },
             { label: 'Pumpkins',             filter: c => c.category === 'Cucurbit' && (c.id.includes('pumpkin') || c.id.includes('gourd')) },
-            { label: 'Melons & Watermelons', filter: c => c.category === 'Cucurbit' && (c.id.includes('melon') || c.id.includes('cantaloupe') || c.id.includes('honeydew') || c.id.includes('casaba')) },
-            { label: 'Other Cucurbits',      filter: c => c.category === 'Cucurbit' && !c.id.includes('cucumber') && !c.id.includes('zucchini') && !c.id.includes('summer_squash') && !c.id.includes('pattypan') && !c.id.includes('crookneck') && !c.id.includes('lebanese') && !c.id.includes('squash') && !c.id.includes('kabocha') && !c.id.includes('delicata') && !c.id.includes('acorn') && !c.id.includes('hubbard') && !c.id.includes('pumpkin') && !c.id.includes('gourd') && !c.id.includes('melon') && !c.id.includes('cantaloupe') && !c.id.includes('honeydew') && !c.id.includes('casaba') },
         ],
-        filter: c => c.category === 'Cucurbit',
+        filter: c => c.category === 'Cucurbit' && ((c.id.includes('squash') || c.id.includes('kabocha') || c.id.includes('delicata') || c.id.includes('acorn') || c.id.includes('hubbard')) && !c.id.includes('summer') && !c.id.includes('zucchini') && !c.id.includes('pattypan') && !c.id.includes('lebanese') || c.id.includes('pumpkin') || c.id.includes('gourd')),
     },
 
     // ── Legumes ───────────────────────────────────────────────────────────────
@@ -302,7 +325,11 @@ export default function MegaMenuBar({ onFilterChange }) {
                                 onMouseLeave: () => closePanel(150),
                             } : {})}
                         >
-                            <Text style={styles.tabEmoji}>{cat.emoji}</Text>
+                            {CATEGORY_IMAGES[cat.label] ? (
+                                <Image source={CATEGORY_IMAGES[cat.label]} style={styles.tabCategoryImg} />
+                            ) : (
+                                <Text style={styles.tabEmoji}>{cat.emoji}</Text>
+                            )}
                             <Text style={[styles.tabText, isActive && styles.tabTextActive]}>
                                 {cat.label}
                             </Text>
@@ -339,7 +366,11 @@ export default function MegaMenuBar({ onFilterChange }) {
                         style={styles.panelHeader}
                         onPress={() => selectTopAll(openCat)}
                     >
-                        <Text style={styles.panelHeaderEmoji}>{openCat.emoji}</Text>
+                        {CATEGORY_IMAGES[openCat.label] ? (
+                            <Image source={CATEGORY_IMAGES[openCat.label]} style={styles.panelHeaderCategoryImg} />
+                        ) : (
+                            <Text style={styles.panelHeaderEmoji}>{openCat.emoji}</Text>
+                        )}
                         <Text style={styles.panelHeaderTitle}>{openCat.label}</Text>
                         <Text style={styles.panelHeaderViewAll}>View All →</Text>
                     </TouchableOpacity>

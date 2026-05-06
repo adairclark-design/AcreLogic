@@ -53,9 +53,15 @@ export default function GlobalNavBar({ navigation, farmProfile, planId, activeRo
                 })}
             </View>
 
-            {/* Right Action slot (e.g. Print Button) or default Drone Icon */}
+            {/* Right Action slot (e.g. Print Button) or default Satellite Icon */}
             {rightAction ? rightAction : (
-                <Text style={styles.droneIcon}>🛰</Text>
+                <TouchableOpacity
+                    style={styles.droneIconBtn}
+                    onPress={() => navigation.navigate('FarmSatellite', { farmProfile, planId })}
+                    activeOpacity={0.7}
+                >
+                    <Text style={styles.droneIcon}>🛰️</Text>
+                </TouchableOpacity>
             )}
         </View>
     );
@@ -79,5 +85,6 @@ const styles = StyleSheet.create({
     navLinkText: { fontSize: 13, fontWeight: '700', color: 'rgba(255,255,255,0.55)' },
     navLinkTextActive: { color: Colors.cream },
 
+    droneIconBtn: { padding: 6 },
     droneIcon: { fontSize: 18, color: Colors.cream },
 });

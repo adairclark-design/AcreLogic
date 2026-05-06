@@ -124,10 +124,6 @@ export default function LocationScreen({ navigation }) {
     };
 
     const handleContinue = async () => {
-        // Wipe any existing plan (blocks, bed data, successions) so the new
-        // farm plan starts from a completely clean slate.
-        clearAllFarmData();
-
         // Persist the new farmProfile for web refresh recovery
         saveFarmProfile(farmProfile._raw);
 

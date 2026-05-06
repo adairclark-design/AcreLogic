@@ -73,7 +73,7 @@ const CROP_IMAGES = {
   'bupleurum': require('../../assets/crops/bupleurum.jpg'),
   'burdock_gobo': require('../../assets/crops/burdock_gobo.png'),
   'butternut_squash': require('../../assets/crops/butternut_squash.png'),
-  'cabbage_storage': require('../../assets/crops/cabbage_storage.png'),
+  'cabbage_farao': require('../../assets/crops/cabbage_farao.png'),
   'calendula_erfurter': require('../../assets/crops/calendula_erfurter.png'),
   'canola': require('../../assets/crops/canola.jpg'),
   'cantaloupe_ambrosia': require('../../assets/crops/cantaloupe_ambrosia.png'),
@@ -183,7 +183,6 @@ const CROP_IMAGES = {
   'flax': require('../../assets/crops/flax.jpg'),
   'forage_rape': require('../../assets/crops/forage_rape.jpg'),
   'foxglove_standard': require('../../assets/crops/foxglove_standard.jpg'),
-  'fris_e': require('../../assets/crops/fris_e.jpg'),
   'gai_lan': require('../../assets/crops/gai_lan.png'),
   'garlic_chives': require('../../assets/crops/garlic_chives.png'),
   'garlic_music': require('../../assets/crops/garlic_music.png'),
@@ -831,6 +830,14 @@ const CROP_IMAGES = {
   'sea_buckthorn':       require('../../assets/crops/sea_buckthorn_leikora.png'),
   'goji_berry':          require('../../assets/crops/goji_crimson_star.png'),
   'raspberry_everbearing':require('../../assets/crops/raspberry_heritage.png'),
+  'cauliflower_cheddar': require('../../assets/crops/cauliflower_cheddar.png'),
+  'cauliflower_graffiti': require('../../assets/crops/cauliflower_graffiti.png'),
+  'cauliflower_amazing': require('../../assets/crops/cauliflower_amazing.png'),
+  'cauliflower_vitaverde': require('../../assets/crops/cauliflower_vitaverde.png'),
+  'radish_cherry_belle': require('../../assets/crops/radish_cherry_belle.png'),
+  'radish_easter_egg': require('../../assets/crops/radish_easter_egg.png'),
+  'radish_white_icicle': require('../../assets/crops/radish_white_icicle.png'),
+  'radish_sparkler': require('../../assets/crops/radish_sparkler.png'),
 };
 
 // Asset version: photorealistic-refresh-v2

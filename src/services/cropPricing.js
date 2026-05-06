@@ -53,7 +53,6 @@ export const CROP_RETAIL_PRICES = {
     perpetual_spinach: 6.50,  // Perpetual Spinach Feuille de Chene
     shoots: 14.00,  // Shoots Primary
     belgian_endive: 5.75,  // Belgian Endive Primary
-    fris_e: 5.75,  // Frisée Primary
     chard: 4.50,  // Chard Primary
     celtuce: 5.75,  // Celtuce Primary
     agretti: 14.00,  // Agretti Primary

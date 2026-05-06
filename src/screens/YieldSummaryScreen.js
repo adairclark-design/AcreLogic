@@ -268,7 +268,17 @@ export default function YieldSummaryScreen({ navigation, route }) {
                                         </View>
                                         {bedEstimates.map((est, i) => (
                                             <View key={i} style={[styles.bedEstRow, i < bedEstimates.length - 1 && styles.bedEstBorder]}>
-                                                <Text style={styles.bedEstCrop}>{est.crop_name}</Text>
+                                                <View style={styles.bedEstCropContainer}>
+                                                    <View style={{flexDirection: 'row', alignItems: 'center', gap: 6}}>
+                                                        <Text style={styles.bedEstCrop}>{est.crop_name}</Text>
+                                                        {est.coverage_fraction !== undefined && (
+                                                            <View style={styles.fractionBadge}>
+                                                                <Text style={styles.fractionBadgeText}>{fractionLabel(est.coverage_fraction)}</Text>
+                                                            </View>
+                                                        )}
+                                                    </View>
+                                                    <Text style={styles.bedEstVariety}>{est.crop_variety}</Text>
+                                                </View>
                                                 <Text style={styles.bedEstDetail}>
                                                     {est.yield_lbs_low != null && est.yield_lbs_high != null
                                                         ? est.yield_lbs_low === est.yield_lbs_high ? `${fmtNum(est.yield_lbs_high)} lbs` : `${fmtNum(est.yield_lbs_low)}–${fmtNum(est.yield_lbs_high)} lbs`
@@ -333,6 +343,13 @@ const ExportButton = ({ icon, label, subtitle, onPress, disabled, primary, isLar
     </TouchableOpacity>
 );
 
+function fractionLabel(f) {
+    if (f <= 0.26) return '¼ bed';
+    if (f <= 0.51) return '½ bed';
+    if (f <= 0.76) return '¾ bed';
+    return 'full bed';
+}
+
 function fmtNum(n) { return Math.round(n ?? 0).toLocaleString(); }
 
 const styles = StyleSheet.create({
@@ -389,7 +406,11 @@ const styles = StyleSheet.create({
     bedBreakdownTotal: { fontSize: Typography.sm, fontWeight: Typography.bold, color: Colors.burntOrange },
     bedEstRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, gap: Spacing.sm },
     bedEstBorder: { borderBottomWidth: 1, borderBottomColor: 'rgba(45,79,30,0.05)' },
-    bedEstCrop: { flex: 1, fontSize: Typography.xs, fontWeight: Typography.semiBold, color: Colors.primaryGreen },
+    bedEstCropContainer: { flex: 1, gap: 2 },
+    bedEstCrop: { fontSize: Typography.xs, fontWeight: Typography.semiBold, color: Colors.primaryGreen },
+    bedEstVariety: { fontSize: 10, color: Colors.mutedText },
+    fractionBadge: { backgroundColor: 'rgba(45,79,30,0.1)', paddingHorizontal: 4, paddingVertical: 2, borderRadius: 4 },
+    fractionBadgeText: { fontSize: 9, fontWeight: Typography.bold, color: Colors.primaryGreen },
     bedEstDetail: { fontSize: 10, color: Colors.mutedText },
     bedEstRevenue: { fontSize: Typography.xs, fontWeight: Typography.bold, color: Colors.primaryGreen },
 

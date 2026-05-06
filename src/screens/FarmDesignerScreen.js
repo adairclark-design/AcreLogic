@@ -1,11 +1,11 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import {
     View, Text, StyleSheet, ScrollView, TouchableOpacity,
-    Platform, Dimensions,
+    Platform, Dimensions, Modal, TextInput, Alert,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
-import { loadBlocks, loadBlocksForPlan, deleteBlock, loadBlockBeds, loadFarmPlans, loadPlanCrops } from '../services/persistence';
+import { loadBlocks, loadBlocksForPlan, deleteBlock, saveBlock, loadBlockBeds, loadFarmPlans, loadPlanCrops } from '../services/persistence';
 import { totalPlantedSqFt } from '../services/farmUtils';
 import GlobalNavBar from '../components/GlobalNavBar';
 
@@ -16,7 +16,8 @@ const FAMILY_COLORS = {
     'Brassica & Chicories': { bg: '#C8E6C9', text: '#1B5E20' },
     'Alliums': { bg: '#FFF9C4', text: '#F57F17' },
     'Nightshades': { bg: '#FFCCBC', text: '#BF360C' },
-    'Cucurbits': { bg: '#B2EBF2', text: '#006064' },
+    'Summer Cucurbits': { bg: '#B2EBF2', text: '#006064' },
+    'Winter Cucurbits': { bg: '#B2EBF2', text: '#006064' },
     'Legumes': { bg: '#DCEDC8', text: '#33691E' },
     'Root Crops': { bg: '#F5CBA7', text: '#784212' },
     'Greens & Herbs': { bg: '#C8F7C5', text: '#145A32' },
@@ -34,7 +35,7 @@ const DYNAMIC_GANTT_COLORS = [
 
 
 // ─── Block Tile (compact grid card) ──────────────────────────────────────────
-const BlockTile = ({ block, onPress, onLongPress }) => {
+const BlockTile = ({ block, onPress, onLongPress, onDeleteRequest }) => {
     const bedsData = loadBlockBeds(block.id);
     const cropCounts = {};
     Object.values(bedsData).forEach(bed => {
@@ -48,10 +49,20 @@ const BlockTile = ({ block, onPress, onLongPress }) => {
 
     const activeBedsCount = Object.values(bedsData).filter(b => b?.successions?.length > 0).length;
     const occupancyPct = block.bedCount > 0 ? Math.round((activeBedsCount / block.bedCount) * 100) : 0;
-    const sqFt = (block.bedCount * block.bedLengthFt * 2.5);
+    const sqFt = totalPlantedSqFt(block);  // uses customBedLengths[] when present
     const acres = (sqFt / 43560).toFixed(2);
     const familyShort = (block.familyAssignment ?? 'Mixed').replace('Mixed (no restriction)', 'Mixed').replace('Brassica & Chicories', 'Brassica').replace('Cover Crop / Fallow', 'Cover');
     const varietiesCount = Object.keys(cropCounts).length;
+
+    const webKeyProps = Platform.OS === 'web' ? {
+        tabIndex: 0,
+        onKeyDown: (e) => {
+            if (e.key === 'Delete' || e.key === 'Backspace') {
+                e.preventDefault();
+                onDeleteRequest?.(block);
+            }
+        },
+    } : {};
 
     return (
         <TouchableOpacity
@@ -60,6 +71,7 @@ const BlockTile = ({ block, onPress, onLongPress }) => {
             onLongPress={() => onLongPress(block)}
             delayLongPress={600}
             activeOpacity={0.88}
+            {...webKeyProps}
         >
             {/* Occupancy fill bar at top */}
             {occupancyPct > 0 && (
@@ -90,6 +102,13 @@ const BlockTile = ({ block, onPress, onLongPress }) => {
                 <Text style={styles.tileStat}>{sqFt.toLocaleString()} ft²</Text>
                 <Text style={styles.tileStatDot}>·</Text>
                 <Text style={styles.tileStat}>{acres} ac</Text>
+                {/* Autofill origin badge */}
+                {block.inputMode === 'autofill' && (
+                    <>
+                        <Text style={styles.tileStatDot}>·</Text>
+                        <Text style={[styles.tileStat, { color: '#0097A7', fontWeight: '700' }]}>🌱 Auto</Text>
+                    </>
+                )}
                 {varietiesCount > 0 ? (
                     <>
                         <Text style={styles.tileStatDot}>·</Text>
@@ -119,6 +138,9 @@ export default function FarmDesignerScreen({ navigation, route }) {
 
     const [blocks, setBlocks] = useState([]);
     const [selectedCropIds, setSelectedCropIds] = useState([]);
+    const [contextMenuBlock, setContextMenuBlock] = useState(null);
+    const [renameBlockId, setRenameBlockId] = useState(null);
+    const [renameText, setRenameText] = useState('');
 
     useFocusEffect(useCallback(() => {
         setSelectedCropIds(loadPlanCrops(planId) ?? []);
@@ -151,7 +173,7 @@ export default function FarmDesignerScreen({ navigation, route }) {
         setBlocks(loadBlocksForPlan(planId));
     }, [planId]));
 
-    const totalBeds = blocks.reduce((sum, b) => sum + (b.bedCount ?? 0), 0);
+    const totalBeds = blocks.reduce((sum, b) => sum + parseInt(b.bedCount || 0, 10), 0);
     const totalSqFt = blocks.reduce((sum, b) => sum + totalPlantedSqFt(b), 0);
     const totalAcres = (totalSqFt / 43560).toFixed(2);
     // Biointensive market farming standard: ~350-400 sq ft of intensively planted bed space per CSA share
@@ -159,16 +181,12 @@ export default function FarmDesignerScreen({ navigation, route }) {
     const estimatedShares = Math.floor(totalSqFt / 350);
 
     const handleLongPress = (block) => {
-        if (Platform.OS === 'web') {
-            if (!window.confirm(`Delete "${block.name}"? This cannot be undone.`)) return;
-            deleteBlock(block.id);
-            setBlocks(loadBlocksForPlan(planId));
-        }
+        setContextMenuBlock(block);
     };
 
     return (
         <View style={styles.container}>
-            <GlobalNavBar navigation={navigation} farmProfile={farmProfile} planId={planId} activeRoute="FarmDesigner" />
+            <GlobalNavBar navigation={navigation} farmProfile={farmProfile} planId={planId} activeRoute="FarmDesigner" rightAction={<View style={{width: 24}} />} />
 
             <ScrollView
                 nativeID={SCROLL_ID}
@@ -194,6 +212,14 @@ export default function FarmDesignerScreen({ navigation, route }) {
                             <View style={styles.headerButtons}>
                                 <TouchableOpacity style={styles.resetBtn} activeOpacity={0.7} onPress={() => {}}>
                                     <Text style={styles.resetBtnText}>⟲ Reset</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                    style={styles.addSatBtn}
+                                    onPress={() => navigation.navigate('FarmSatellite', { farmProfile, planId })}
+                                    activeOpacity={0.8}
+                                >
+                                    <Text style={styles.addSatBtnIcon}>🛰️</Text>
+                                    <Text style={styles.addSatBtnText}>Add Blocks via Satellite</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity
                                     style={styles.newBlockBtn}
@@ -224,6 +250,7 @@ export default function FarmDesignerScreen({ navigation, route }) {
                                         planId,
                                     })}
                                         onLongPress={handleLongPress}
+                                        onDeleteRequest={handleLongPress}
                                     />
                                 ))
                             )}
@@ -247,6 +274,142 @@ export default function FarmDesignerScreen({ navigation, route }) {
             <TouchableOpacity style={styles.fabBtn} activeOpacity={0.9}>
                 <Text style={styles.fabBtnText}>🛠 Tools</Text>
             </TouchableOpacity>
+
+            {/* ── Context Menu Modal ─────────────────────────────────────── */}
+            <Modal
+                transparent
+                visible={!!contextMenuBlock}
+                animationType="fade"
+                onRequestClose={() => setContextMenuBlock(null)}
+            >
+                <View style={styles.modalOverlay}>
+                    <View style={styles.contextMenuBox}>
+                        <Text style={styles.contextMenuTitle}>{contextMenuBlock?.name}</Text>
+
+                        {/* Edit */}
+                        <TouchableOpacity
+                            style={styles.contextMenuBtn}
+                            onPress={() => {
+                                navigation.navigate('BlockSetupWizard', {
+                                    existingBlock: contextMenuBlock,
+                                    farmProfile,
+                                    planId,
+                                });
+                                setContextMenuBlock(null);
+                            }}
+                        >
+                            <Text style={styles.contextMenuBtnText}>✏️  Edit Block</Text>
+                        </TouchableOpacity>
+
+                        {/* Rename */}
+                        <TouchableOpacity
+                            style={styles.contextMenuBtn}
+                            onPress={() => {
+                                setRenameBlockId(contextMenuBlock.id);
+                                setRenameText(contextMenuBlock.name);
+                                setContextMenuBlock(null);
+                            }}
+                        >
+                            <Text style={styles.contextMenuBtnText}>🏷️  Rename Block</Text>
+                        </TouchableOpacity>
+
+                        {/* Delete */}
+                        <TouchableOpacity
+                            style={[styles.contextMenuBtn, styles.contextMenuBtnDanger]}
+                            onPress={() => {
+                                const target = contextMenuBlock;
+                                const confirmed = Platform.OS === 'web'
+                                    ? window.confirm(`Delete "${target.name}"? This cannot be undone.`)
+                                    : true;
+                                if (!confirmed) { setContextMenuBlock(null); return; }
+                                if (Platform.OS !== 'web') {
+                                    Alert.alert(
+                                        'Delete Block',
+                                        `Delete "${target.name}"? This cannot be undone.`,
+                                        [
+                                            { text: 'Cancel', style: 'cancel', onPress: () => setContextMenuBlock(null) },
+                                            {
+                                                text: 'Delete', style: 'destructive', onPress: () => {
+                                                    deleteBlock(target.id);
+                                                    setBlocks(loadBlocksForPlan(planId));
+                                                    setContextMenuBlock(null);
+                                                }
+                                            },
+                                        ]
+                                    );
+                                } else {
+                                    deleteBlock(target.id);
+                                    setBlocks(loadBlocksForPlan(planId));
+                                    setContextMenuBlock(null);
+                                }
+                            }}
+                        >
+                            <Text style={[styles.contextMenuBtnText, { color: '#C0392B' }]}>🗑️  Delete Block</Text>
+                        </TouchableOpacity>
+
+                        {/* Cancel */}
+                        <TouchableOpacity
+                            style={[styles.contextMenuBtn, { marginTop: 4, borderTopWidth: 1, borderTopColor: '#EEE' }]}
+                            onPress={() => setContextMenuBlock(null)}
+                        >
+                            <Text style={[styles.contextMenuBtnText, { color: '#888' }]}>Cancel</Text>
+                        </TouchableOpacity>
+                    </View>
+                </View>
+            </Modal>
+
+            {/* ── Rename Prompt Modal ────────────────────────────────────── */}
+            <Modal
+                transparent
+                visible={!!renameBlockId}
+                animationType="fade"
+                onRequestClose={() => setRenameBlockId(null)}
+            >
+                <View style={styles.modalOverlay}>
+                    <View style={styles.contextMenuBox}>
+                        <Text style={styles.contextMenuTitle}>Rename Block</Text>
+                        <TextInput
+                            style={styles.renameInput}
+                            value={renameText}
+                            onChangeText={setRenameText}
+                            autoFocus
+                            selectTextOnFocus
+                            placeholder="Block name"
+                        />
+                        <View style={styles.renameActions}>
+                            <TouchableOpacity
+                                style={[styles.contextMenuBtn, { flex: 1, alignItems: 'center' }]}
+                                onPress={() => { setRenameBlockId(null); setRenameText(''); }}
+                            >
+                                <Text style={[styles.contextMenuBtnText, { color: '#888' }]}>Cancel</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                style={[styles.contextMenuBtn, { flex: 1, alignItems: 'center', backgroundColor: '#1A3B0F', borderRadius: 8 }]}
+                                onPress={() => {
+                                    const newName = renameText.trim();
+                                    if (!newName) return;
+                                    const isDupe = blocks.some(
+                                        b => b.id !== renameBlockId && b.name.toLowerCase() === newName.toLowerCase()
+                                    );
+                                    if (isDupe) {
+                                        Alert.alert('Name already in use');
+                                        return;
+                                    }
+                                    const targetBlock = blocks.find(b => b.id === renameBlockId);
+                                    if (targetBlock) {
+                                        saveBlock({ ...targetBlock, name: newName });
+                                        setBlocks(loadBlocksForPlan(planId));
+                                    }
+                                    setRenameBlockId(null);
+                                    setRenameText('');
+                                }}
+                            >
+                                <Text style={[styles.contextMenuBtnText, { color: '#FFF', fontWeight: '800' }]}>Save</Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </View>
+            </Modal>
         </View>
     );
 }
@@ -272,6 +435,11 @@ const styles = StyleSheet.create({
     headerButtons: { flexDirection: 'row', gap: 12, marginTop: 8 },
     resetBtn: { paddingVertical: 8, paddingHorizontal: 16, borderRadius: Radius.full, borderWidth: 1, borderColor: '#CCC', backgroundColor: '#FFF' },
     resetBtnText: { fontSize: 12, fontWeight: '800', color: Colors.primaryGreen },
+    
+    addSatBtn: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, paddingHorizontal: 16, borderRadius: Radius.full, borderWidth: 1, borderColor: '#A5D6A7', backgroundColor: '#E8F5E9', gap: 6 },
+    addSatBtnIcon: { fontSize: 16 },
+    addSatBtnText: { fontSize: 12, fontWeight: '800', color: '#1B5E20' },
+
     newBlockBtn: { paddingVertical: 8, paddingHorizontal: 16, borderRadius: Radius.full, backgroundColor: '#1A3B0F' },
     newBlockBtnText: { fontSize: 12, fontWeight: '800', color: Colors.cream },
 
@@ -394,6 +562,16 @@ const styles = StyleSheet.create({
     // ── Floating Action Button ───────────────────────────────────
     fabBtn: { position: 'absolute', bottom: 32, right: 32, backgroundColor: '#1A3B0F', paddingVertical: 12, paddingHorizontal: 20, borderRadius: Radius.full, ...Shadows.card },
     fabBtnText: { color: '#FFF', fontSize: 14, fontWeight: '800' },
+
+    // ── Modals ────────────────────────────────────────────────────
+    modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' },
+    contextMenuBox: { backgroundColor: '#FFF', borderRadius: 16, padding: 20, width: 300, ...Shadows.card },
+    contextMenuTitle: { fontSize: 16, fontWeight: '800', color: '#1A3B0F', marginBottom: 16, textAlign: 'center' },
+    contextMenuBtn: { paddingVertical: 12, paddingHorizontal: 8 },
+    contextMenuBtnText: { fontSize: 15, fontWeight: '600', color: '#2C3E50' },
+    contextMenuBtnDanger: {},
+    renameInput: { borderWidth: 1, borderColor: '#DDD', borderRadius: 8, padding: 10, fontSize: 15, marginBottom: 16, color: '#2C3E50' },
+    renameActions: { flexDirection: 'row', gap: 8 },
 
     // ── Empty State ───────────────────────────────────────────
     emptyView: { alignItems: 'center', paddingVertical: 60, paddingHorizontal: 32, width: '100%' },

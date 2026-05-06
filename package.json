@@ -12,7 +12,6 @@
     "build:cloudflare": "npm run build:pwa",
     "pwa:inject": "node scripts/pwa-inject.js",
     "deploy": "npm run build:pwa && wrangler pages deploy dist --project-name acrelogic --commit-dirty=true",
-
     "wrangler:login": "wrangler login"
   },
   "dependencies": {
@@ -21,6 +20,7 @@
     "@react-native-async-storage/async-storage": "1.23.1",
     "@react-navigation/native": "^6.1.17",
     "@react-navigation/stack": "^6.3.29",
+    "@turf/turf": "^7.3.5",
     "expo": "~51.0.39",
     "expo-file-system": "~17.0.1",
     "expo-image": "~1.12.15",

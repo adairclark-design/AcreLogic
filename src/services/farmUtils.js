@@ -46,23 +46,42 @@ export function calculateBedsFromDimensions({
 }
 
 /**
+ * Returns the sum of all individual bed lengths for a block.
+ * Prefers customBedLengths[] when present; falls back to bedCount × bedLengthFt.
+ */
+export function effectiveTotalLength(block) {
+    if (Array.isArray(block.customBedLengths) && block.customBedLengths.length > 0) {
+        return block.customBedLengths.reduce((sum, l) => sum + (Number(l) || 0), 0);
+    }
+    return (block.bedCount ?? 0) * (block.bedLengthFt ?? 100);
+}
+
+/**
+ * Returns the nominal (average) bed length for display purposes.
+ */
+export function effectiveBedLength(block) {
+    if (Array.isArray(block.customBedLengths) && block.customBedLengths.length > 0) {
+        const sum = block.customBedLengths.reduce((s, l) => s + (Number(l) || 0), 0);
+        return Math.round(sum / block.customBedLengths.length);
+    }
+    return block.bedLengthFt ?? 100;
+}
+
+/**
  * Calculate total planted area in sq ft for a block.
+ * Supports variable-length tapered beds via customBedLengths[].
  */
 export function totalPlantedSqFt(block) {
-    const bedCount = block.bedCount ?? 0;
-    const bedLen = block.bedLengthFt ?? 100;
     const bedW = block.bedWidthFt ?? DEFAULT_BED_WIDTH_FT;
-    return bedCount * bedLen * bedW;
+    return effectiveTotalLength(block) * bedW;
 }
 
 /**
  * Calculate total linear row feet for a block.
+ * Supports variable-length tapered beds via customBedLengths[].
  */
 export function totalRowFeet(block) {
-    const bedCount = block.bedCount ?? 0;
-    const bedLen = block.bedLengthFt ?? 100;
-    const rowsPerBed = DEFAULT_ROW_SPACING_BEDS;
-    return bedCount * bedLen * rowsPerBed;
+    return effectiveTotalLength(block) * DEFAULT_ROW_SPACING_BEDS;
 }
 
 /**
@@ -70,7 +89,13 @@ export function totalRowFeet(block) {
  */
 export function blockSummaryLine(block) {
     const area = (totalPlantedSqFt(block) / 43560).toFixed(2);
-    return `${block.bedCount} beds × ${block.bedLengthFt}ft — ${totalPlantedSqFt(block).toLocaleString()} sq ft (${area} acre)`;
+    const bedCount = Array.isArray(block.customBedLengths)
+        ? block.customBedLengths.length
+        : (block.bedCount ?? 0);
+    const lenLabel = Array.isArray(block.customBedLengths) && block.customBedLengths.length > 0
+        ? `~${effectiveBedLength(block)}ft avg`
+        : `${block.bedLengthFt ?? 100}ft`;
+    return `${bedCount} beds × ${lenLabel} — ${totalPlantedSqFt(block).toLocaleString()} sq ft (${area} acre)`;
 }
 
 /**
@@ -150,7 +175,8 @@ export const FAMILY_OPTIONS = [
     'Brassica & Chicories',
     'Alliums',
     'Nightshades',
-    'Cucurbits',
+    'Summer Cucurbits',
+    'Winter Cucurbits',
     'Legumes',
     'Root Crops',
     'Greens & Herbs',

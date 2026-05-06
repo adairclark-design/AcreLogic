@@ -38,7 +38,8 @@ const FAMILY_FILLS = {
     'Brassica & Chicories': '#C8E6C9',
     'Alliums': '#FFF9C4',
     'Nightshades': '#FFCCBC',
-    'Cucurbits': '#B2EBF2',
+    'Summer Cucurbits': '#B2EBF2',
+    'Winter Cucurbits': '#B2EBF2',
     'Legumes': '#DCEDC8',
     'Root Crops': '#F5CBA7',
     'Greens & Herbs': '#C8F7C5',
@@ -49,7 +50,8 @@ const FAMILY_STROKE = {
     'Brassica & Chicories': '#1B5E20',
     'Alliums': '#F57F17',
     'Nightshades': '#BF360C',
-    'Cucurbits': '#006064',
+    'Summer Cucurbits': '#006064',
+    'Winter Cucurbits': '#006064',
     'Legumes': '#33691E',
     'Root Crops': '#784212',
     'Greens & Herbs': '#145A32',
@@ -555,7 +557,7 @@ export default function FarmCanvasScreen({ navigation, route }) {
             <View style={styles.legend}>
                 <Text style={styles.legendText}>
                     {blocks.length} block{blocks.length !== 1 ? 's' : ''} ·{' '}
-                    {blocks.reduce((s, b) => s + (b.bedCount ?? 0), 0)} total beds
+                    {blocks.reduce((s, b) => s + parseInt(b.bedCount || 0, 10), 0)} total beds
                 </Text>
                 <Text style={styles.legendHint}>Drag ↔↕ to arrange • Scroll to zoom</Text>
             </View>

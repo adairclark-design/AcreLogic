@@ -25,7 +25,7 @@ import cropData from '../data/crops.json';
 import CROP_IMAGES from '../data/cropImages';
 import GlobalNavBar from '../components/GlobalNavBar';
 import { loadBlocks, loadBlockBeds } from '../services/persistence';
-import { buildMockPriceData, saveScanResult, loadSavedScanResult, fetchVendorPrices } from '../services/seedProcurementService';
+import { buildMockPriceData, saveScanResult, loadSavedScanResult, fetchVendorPrices, getSortedVendors } from '../services/seedProcurementService';
 import { VENDOR_CONFIG, solveOptimalCart } from '../services/seedCostOptimizer';
 
 const CROPS_MAP = Object.fromEntries(cropData.crops.map(c => [c.id, c]));
@@ -345,10 +345,32 @@ const WaveHeader = ({ label, waveNum, itemCount }) => (
     </View>
 );
 
-const SeedCard = ({ item }) => {
+const SeedCard = ({ item, farmZip }) => {
     const packets = recommendPackets(item);
     const daysUntilBuy = item.earliestBuyDate ? daysDiff(item.earliestBuyDate) : null;
     const isUrgent = daysUntilBuy !== null && daysUntilBuy <= 14;
+    const [vendorOpen, setVendorOpen] = useState(false);
+    const [sortedVendors, setSortedVendors] = useState([]);
+
+    const handleVendorToggle = useCallback(() => {
+        if (!vendorOpen) {
+            setSortedVendors(getSortedVendors(farmZip));
+        }
+        setVendorOpen(v => !v);
+    }, [vendorOpen, farmZip]);
+
+    const handleVendorTap = useCallback((vendor) => {
+        // Build search query solely from the broader crop name to guarantee search hits.
+        // Ultra-specific varieties (e.g. cherry tomato names) often trigger 404s/0-results on vendor sites.
+        const query = item.name.trim();
+        const encoded = encodeURIComponent(query);
+        const url = vendor.searchBase + encoded;
+        if (Platform.OS === 'web') {
+            window.open(url, '_blank', 'noopener,noreferrer');
+        } else {
+            Linking.openURL(url);
+        }
+    }, [item.name]);
 
     return (
         <View style={[styles.seedCard, isUrgent && styles.seedCardUrgent]}>
@@ -411,6 +433,46 @@ const SeedCard = ({ item }) => {
                             ))}
                     </View>
                 )}
+
+                {/* ─── Find Vendor Dropdown ─────────────────────────────── */}
+                <TouchableOpacity
+                    style={styles.vendorDropdownToggle}
+                    onPress={handleVendorToggle}
+                    activeOpacity={0.8}
+                >
+                    <Text style={styles.vendorDropdownToggleText}>
+                        🛍️ Find Vendor {vendorOpen ? '▲' : '▼'}
+                    </Text>
+                </TouchableOpacity>
+
+                {vendorOpen && (
+                    <ScrollView style={styles.vendorDropdownList} nestedScrollEnabled>
+                        {sortedVendors.map(vendor => (
+                            <TouchableOpacity
+                                key={vendor.id}
+                                style={styles.vendorDropdownRow}
+                                onPress={() => handleVendorTap(vendor)}
+                                activeOpacity={0.75}
+                            >
+                                <Text
+                                    style={[
+                                        styles.vendorDropdownName,
+                                        vendor.isLocal && styles.vendorDropdownNameLocal,
+                                    ]}
+                                    numberOfLines={1}
+                                >
+                                    {vendor.name}, {vendor.city}, {vendor.state}
+                                    {vendor.isLocal ? ' (LOCAL)' : ''}
+                                </Text>
+                                {vendor.distanceMiles !== null && (
+                                    <Text style={styles.vendorDropdownDist}>
+                                        {vendor.distanceMiles} mi
+                                    </Text>
+                                )}
+                            </TouchableOpacity>
+                        ))}
+                    </ScrollView>
+                )}
             </View>
         </View>
     );
@@ -470,201 +532,7 @@ const CartVendorCard = ({ vendor, cart, onPress }) => {
     );
 };
 
-const SeedSavantPanel = ({ visible, onClose, seedList }) => {
-    const [scanState, setScanState] = useState('idle'); // idle | scanning | done
-    const [priceData, setPriceData] = useState(null);
-    const [cartPlan, setCartPlan] = useState(null);
-    const [activeTab, setActiveTab] = useState('cart'); // cart | prices
 
-    const runScan = useCallback(async () => {
-        setScanState('scanning');
-        try {
-            const prices = await fetchVendorPrices(seedList);
-            const plan = solveOptimalCart(prices);
-            setPriceData(prices);
-            setCartPlan(plan);
-            saveScanResult(prices, plan);
-            setScanState('done');
-        } catch (err) {
-            // Worker not deployed yet — fall back to mock data
-            console.warn('[SeedSavant] API unavailable, using mock prices:', err.message);
-            const prices = buildMockPriceData(seedList);
-            const plan = solveOptimalCart(prices);
-            setPriceData(prices);
-            setCartPlan(plan);
-            saveScanResult(prices, plan);
-            setScanState('done');
-        }
-    }, [seedList]);
-
-    const handleOpenCart = useCallback((vendor, cartUrl) => {
-        if (!cartUrl) return;
-        if (Platform.OS === 'web') {
-            window.open(cartUrl, '_blank', 'noopener,noreferrer');
-        } else {
-            Linking.openURL(cartUrl);
-        }
-    }, []);
-
-    // Reset scan state when panel opens
-    const handleOpen = useCallback(() => {
-        const cached = loadSavedScanResult();
-        if (cached) {
-            setPriceData(cached.priceData);
-            setCartPlan(cached.cartPlan);
-            setScanState('done');
-        } else {
-            setScanState('idle');
-            setPriceData(null);
-            setCartPlan(null);
-        }
-    }, []);
-
-    return (
-        <Modal
-            visible={visible}
-            animationType="slide"
-            transparent
-            onRequestClose={onClose}
-            onShow={handleOpen}
-        >
-            <View style={savantStyles.overlay}>
-                <View style={savantStyles.sheet}>
-                    {/* Header */}
-                    <View style={savantStyles.sheetHeader}>
-                        <View>
-                            <Text style={savantStyles.sheetTitle}>🤖 Seed Savant</Text>
-                            <Text style={savantStyles.sheetSubtitle}>Smart price comparison across 3 vendors</Text>
-                        </View>
-                        <TouchableOpacity onPress={onClose} style={savantStyles.closeBtn}>
-                            <Text style={savantStyles.closeBtnText}>✕</Text>
-                        </TouchableOpacity>
-                    </View>
-
-                    {/* Idle state */}
-                    {scanState === 'idle' && (
-                        <View style={savantStyles.idleWrap}>
-                            <Text style={savantStyles.idleEmoji}>🌱</Text>
-                            <Text style={savantStyles.idleTitle}>Find the best price for your {seedList.length} crops</Text>
-                            <Text style={savantStyles.idleBody}>
-                                Compares Johnny's, Baker Creek, and Territorial. Finds the cheapest cart split including shipping thresholds. Opens checkout in a new tab — you stay in control.
-                            </Text>
-                            <TouchableOpacity style={savantStyles.scanBtn} onPress={runScan}>
-                                <Text style={savantStyles.scanBtnText}>🔍 Compare Prices Now</Text>
-                            </TouchableOpacity>
-                            <Text style={savantStyles.idleDisclaimer}>
-                                Purchases made via affiliated vendor links. AcreLogic earns a small commission at no extra cost to you.
-                            </Text>
-                        </View>
-                    )}
-
-                    {/* Scanning */}
-                    {scanState === 'scanning' && (
-                        <View style={savantStyles.scanningWrap}>
-                            <ActivityIndicator color={Colors.primaryGreen} size="large" />
-                            <Text style={savantStyles.scanningTitle}>Scanning vendors…</Text>
-                            <Text style={savantStyles.scanningBody}>
-                                Checking Johnny's, Baker Creek, and Territorial for your {seedList.length} crops
-                            </Text>
-                        </View>
-                    )}
-
-                    {/* Results */}
-                    {scanState === 'done' && cartPlan && (
-                        <ScrollView
-                            style={savantStyles.resultsScroll}
-                            contentContainerStyle={savantStyles.resultsContent}
-                            showsVerticalScrollIndicator={false}
-                        >
-                            {/* Tab bar */}
-                            <View style={savantStyles.tabBar}>
-                                <TouchableOpacity
-                                    style={[savantStyles.tab, activeTab === 'cart' && savantStyles.tabActive]}
-                                    onPress={() => setActiveTab('cart')}
-                                >
-                                    <Text style={[savantStyles.tabText, activeTab === 'cart' && savantStyles.tabTextActive]}>🛒 Best Cart</Text>
-                                </TouchableOpacity>
-                                <TouchableOpacity
-                                    style={[savantStyles.tab, activeTab === 'prices' && savantStyles.tabActive]}
-                                    onPress={() => setActiveTab('prices')}
-                                >
-                                    <Text style={[savantStyles.tabText, activeTab === 'prices' && savantStyles.tabTextActive]}>📊 Price Breakdown</Text>
-                                </TouchableOpacity>
-                            </View>
-
-                            {activeTab === 'cart' && (
-                                <View style={savantStyles.cartTab}>
-                                    {/* Savings banner */}
-                                    {cartPlan.savingsVsSingleVendor > 0 && (
-                                        <View style={savantStyles.savingsBanner}>
-                                            <Text style={savantStyles.savingsEmoji}>💰</Text>
-                                            <View>
-                                                <Text style={savantStyles.savingsTitle}>Save ${cartPlan.savingsVsSingleVendor.toFixed(2)} by splitting vendors</Text>
-                                                <Text style={savantStyles.savingsBody}>vs. ordering everything from one place</Text>
-                                            </View>
-                                        </View>
-                                    )}
-
-                                    {/* Optimal cart */}
-                                    <Text style={savantStyles.sectionLabel}>RECOMMENDED ORDER</Text>
-                                    <Text style={savantStyles.cartLabel}>{cartPlan.optimal.label}</Text>
-                                    {Object.entries(cartPlan.optimal.vendorCarts).map(([vendor, cart]) => (
-                                        <CartVendorCard
-                                            key={vendor}
-                                            vendor={vendor}
-                                            cart={cart}
-                                            onPress={() => handleOpenCart(vendor, cart.cartUrl)}
-                                        />
-                                    ))}
-                                    <View style={savantStyles.grandTotalRow}>
-                                        <Text style={savantStyles.grandTotalLabel}>Estimated Total</Text>
-                                        <Text style={savantStyles.grandTotalValue}>${cartPlan.optimal.grandTotal.toFixed(2)}</Text>
-                                    </View>
-
-                                    {/* Single vendor alternative */}
-                                    {cartPlan.singleVendorAlternative && cartPlan.savingsVsSingleVendor > 0 && (
-                                        <>
-                                            <Text style={[savantStyles.sectionLabel, { marginTop: 20 }]}>SIMPLER OPTION (ONE STORE)</Text>
-                                            {Object.entries(cartPlan.singleVendorAlternative.vendorCarts).map(([vendor, cart]) => (
-                                                <CartVendorCard
-                                                    key={vendor}
-                                                    vendor={vendor}
-                                                    cart={cart}
-                                                    onPress={() => handleOpenCart(vendor, cart.cartUrl)}
-                                                />
-                                            ))}
-                                            <View style={savantStyles.grandTotalRow}>
-                                                <Text style={savantStyles.grandTotalLabel}>Estimated Total</Text>
-                                                <Text style={[savantStyles.grandTotalValue, { color: Colors.mutedText }]}>${cartPlan.singleVendorAlternative.grandTotal.toFixed(2)}</Text>
-                                            </View>
-                                        </>
-                                    )}
-
-                                    <TouchableOpacity style={savantStyles.rescanBtn} onPress={runScan}>
-                                        <Text style={savantStyles.rescanBtnText}>↻ Refresh Prices</Text>
-                                    </TouchableOpacity>
-                                </View>
-                            )}
-
-                            {activeTab === 'prices' && priceData && (
-                                <View style={savantStyles.pricesTab}>
-                                    {priceData.map(item => (
-                                        <View key={item.cropId} style={savantStyles.priceItem}>
-                                            <Text style={savantStyles.priceItemName}>{item.emoji} {item.name}</Text>
-                                            {Object.entries(item.vendors).map(([vendor, offer]) => (
-                                                <VendorPriceRow key={vendor} vendor={vendor} offer={offer} cropName={item.name} />
-                                            ))}
-                                        </View>
-                                    ))}
-                                </View>
-                            )}
-                        </ScrollView>
-                    )}
-                </View>
-            </View>
-        </Modal>
-    );
-};
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 
@@ -673,7 +541,7 @@ export default function SeedOrderScreen({ navigation, route }) {
     const [seedList, setSeedList] = useState([]);
     const [loading, setLoading] = useState(true);
     const [copied, setCopied] = useState(false);
-    const [savantOpen, setSavantOpen] = useState(false);
+
 
     useFocusEffect(useCallback(() => {
         setLoading(true);
@@ -804,6 +672,7 @@ export default function SeedOrderScreen({ navigation, route }) {
                                     <SeedCard
                                         key={item.cropId}
                                         item={item}
+                                        farmZip={farmProfile?.zipCode ?? farmProfile?.zip ?? ''}
                                     />
                                 ))}
                             </View>
@@ -814,27 +683,7 @@ export default function SeedOrderScreen({ navigation, route }) {
                 </ScrollView>
             )}
 
-            {/* Seed Savant FAB */}
-            {seedList.length > 0 && !loading && (
-                <TouchableOpacity
-                    style={savantStyles.fab}
-                    onPress={() => setSavantOpen(true)}
-                    activeOpacity={0.88}
-                >
-                    <Text style={savantStyles.fabEmoji}>🤖</Text>
-                    <View>
-                        <Text style={savantStyles.fabTitle}>Shop Smart</Text>
-                        <Text style={savantStyles.fabSub}>Compare prices · Best cart</Text>
-                    </View>
-                    <Text style={savantStyles.fabArrow}>›</Text>
-                </TouchableOpacity>
-            )}
 
-            <SeedSavantPanel
-                visible={savantOpen}
-                onClose={() => setSavantOpen(false)}
-                seedList={seedList}
-            />
         </View>
     );
 }
@@ -956,7 +805,60 @@ const styles = StyleSheet.create({
     cardBreakdownRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4, gap: 6 },
     cardBreakdownDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: Colors.primaryGreen, opacity: 0.6 },
     cardBreakdownText: { flex: 1, fontSize: 11, color: Colors.primaryGreen },
-    cardBreakdownVal: { fontSize: 11, fontWeight: '800', color: Colors.burntOrange }
+    cardBreakdownVal: { fontSize: 11, fontWeight: '800', color: Colors.burntOrange },
+
+    // ─── Find Vendor dropdown ────────────────────────────────────────────────
+    vendorDropdownToggle: {
+        marginTop: 10,
+        paddingVertical: 7,
+        paddingHorizontal: 10,
+        borderRadius: 8,
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.12)',
+        backgroundColor: 'rgba(255,255,255,0.05)',
+        alignSelf: 'stretch',
+    },
+    vendorDropdownToggleText: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: Colors.mutedText,
+        letterSpacing: 0.4,
+    },
+    vendorDropdownList: {
+        marginTop: 4,
+        borderRadius: 8,
+        overflow: 'hidden',
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.08)',
+        backgroundColor: 'rgba(0,0,0,0.25)',
+        maxHeight: 140, // ~4 items
+    },
+    vendorDropdownRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingVertical: 8,
+        paddingHorizontal: 10,
+        borderBottomWidth: 1,
+        borderBottomColor: 'rgba(255,255,255,0.06)',
+    },
+    vendorDropdownName: {
+        flex: 1,
+        fontSize: 12,
+        color: Colors.mutedText,
+        fontWeight: '500',
+        flexShrink: 1,
+    },
+    vendorDropdownNameLocal: {
+        color: '#5DD97A',
+        fontWeight: '700',
+    },
+    vendorDropdownDist: {
+        fontSize: 11,
+        color: Colors.mutedText,
+        marginLeft: 8,
+        opacity: 0.7,
+    },
 });
 
 // ─── Seed Savant Styles ───────────────────────────────────────────────────────

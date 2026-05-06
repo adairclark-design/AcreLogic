@@ -46,8 +46,6 @@ export default function HeroScreen({ navigation }) {
     }, []);
 
     const handleStartNewPlan = () => {
-        // Always wipe existing data so the new plan starts fresh
-        clearSavedPlan();
         navigation.navigate('RoleSelector');
     };
 

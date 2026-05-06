@@ -203,9 +203,16 @@ function EventChip({ ev, selectedTray, onTrayChange }) {
                     {t.label}
                 </Text>
             </View>
-            <Text style={[styles.chipCrop, { color: t.color }]} numberOfLines={2}>
-                {ev.cropName}{ev.cropVariety ? ` · ${ev.cropVariety}` : ''}
-            </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+                <Text style={[styles.chipCrop, { color: t.color, flexShrink: 1 }]} numberOfLines={2}>
+                    {ev.cropName}{ev.cropVariety ? ` · ${ev.cropVariety}` : ''}
+                </Text>
+                {(ev.type === 'direct_seed' || ev.type === 'transplant') && ev.coverage_fraction !== undefined && (
+                    <View style={[styles.fractionBadge, { backgroundColor: t.color + '20' }]}>
+                        <Text style={[styles.fractionBadgeText, { color: t.color }]}>{fractionLabel(ev.coverage_fraction)}</Text>
+                    </View>
+                )}
+            </View>
             
             {/* Location badge — shows all merged beds when consolidated */}
             {ev.mergedBeds && ev.mergedBeds.length > 1 ? (
@@ -315,6 +322,10 @@ function EventChip({ ev, selectedTray, onTrayChange }) {
                 <Text style={styles.chipExtra}>⏱ {ev.dtm} DTM</Text>
             )}
 
+            {ev.jang_config_label && (
+                <Text style={styles.chipDetail}>{ev.jang_config_label}</Text>
+            )}
+
             {/* Spacing info — direct seed and transplant only */}
             {(ev.type === 'direct_seed' || ev.type === 'transplant') && (() => {
                 const crop = cropData.crops?.find(c => c.id === ev.crop_id);
@@ -336,9 +347,43 @@ function EventChip({ ev, selectedTray, onTrayChange }) {
 }
 
 function WeekSection({ week, traySelections, onTrayChange }) {
+    const getWeeklyTraySummary = () => {
+        const counts = {};
+        week.events.forEach(ev => {
+            if (ev.type === 'seed_start') {
+                const trayKey = `${ev.weekKey}||${ev.cropName}||${ev.type}||${ev.cropVariety ?? ''}`;
+                const chosenTray = traySelections[trayKey] ?? ev.tray;
+                if (!chosenTray) return;
+                
+                const seedsNeeded = ev.plants ? Math.ceil(ev.plants * 1.2) : 0;
+                const count = chosenTray.type === 'pot'
+                            ? seedsNeeded
+                            : Math.ceil(seedsNeeded / (chosenTray.cells || 128));
+                
+                if (counts[chosenTray.label]) {
+                    counts[chosenTray.label] += count;
+                } else {
+                    counts[chosenTray.label] = count;
+                }
+            }
+        });
+        
+        return Object.entries(counts)
+            .sort((a,b) => b[1] - a[1]) // Sort descending by qty
+            .map(([label, qty]) => `${qty} x ${label}`)
+            .join('  |  ');
+    };
+
+    const summary = getWeeklyTraySummary();
+
     return (
         <View style={styles.weekSection}>
-            <Text style={styles.weekLabel}>{week.weekLabel}</Text>
+            <View style={styles.weekHeaderRow}>
+                <Text style={styles.weekLabel}>{week.weekLabel}</Text>
+                {summary ? (
+                    <Text style={styles.weekHardwareBanner}>📦 PREP: {summary}</Text>
+                ) : null}
+            </View>
             <View style={styles.chipGrid}>
                 {week.events.map((ev, i) => {
                     const trayKey = `${ev.weekKey}||${ev.cropName}||${ev.type}||${ev.cropVariety ?? ''}`;
@@ -567,8 +612,17 @@ export default function CropCalendarScreen({ navigation, route }) {
     );
 }
 
+function fractionLabel(f) {
+    if (f <= 0.26) return '¼ bed';
+    if (f <= 0.51) return '½ bed';
+    if (f <= 0.76) return '¾ bed';
+    return 'full bed';
+}
+
 // ─── Shared Styles from ActionCalendar ───
 const styles = StyleSheet.create({
+    fractionBadge: { paddingHorizontal: 4, paddingVertical: 2, borderRadius: 4 },
+    fractionBadgeText: { fontSize: 10, fontWeight: Typography.bold },
     container: {
         paddingHorizontal: Spacing.md,
         paddingTop: Spacing.lg,
@@ -591,14 +645,30 @@ const styles = StyleSheet.create({
         opacity: 0.25,
     },
     weekSection: { marginBottom: Spacing.sm },
+    weekHeaderRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        marginBottom: 5,
+        paddingLeft: 2,
+    },
     weekLabel: {
         fontSize: Typography.xs,
         fontWeight: Typography.semiBold,
         color: Colors.mutedText,
         textTransform: 'uppercase',
         letterSpacing: 0.8,
-        marginBottom: 5,
-        paddingLeft: 2,
+        marginRight: 12,
+    },
+    weekHardwareBanner: {
+        fontSize: 10,
+        fontWeight: '700',
+        color: '#1565C0',
+        backgroundColor: '#E3F2FD',
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 4,
+        overflow: 'hidden',
     },
     chipGrid: {
         flexDirection: 'row',

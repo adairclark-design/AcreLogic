@@ -74,7 +74,6 @@ const HOME_CONSUMPTION = {
         unit_label: 'lbs',
         notes: 'Specialty salad green',
     },
-    fris_e: { lbs_per_person_season: 4, unit_label: 'lbs', notes: '[est.] Same as endive_frisee. Frisée / curly endive; used as a bitter salad accent. 4 lbs/person.' },
     asian_mix: {
         lbs_per_person_season: 6,
         unit_label: 'lbs',
@@ -439,9 +438,9 @@ const HOME_CONSUMPTION = {
         notes: 'Cooking pumpkin + decorative. 5 lbs/person = 1–2 fruits per person for autumn use.',
     },
     cantaloupe_ambrosia: {
-        lbs_per_person_season: 8,
+        lbs_per_person_season: 5,
         unit_label: 'lbs',
-        notes: 'Summer fruit. 8 lbs/person = 2–4 melons per person across the season.',
+        notes: 'Summer fruit. 5 lbs/person = 1–3 melons per person across the season — a realistic home garden target without overplanting.',
     },
     watermelon_sugar_baby: {
         lbs_per_person_season: 5,
@@ -613,7 +612,47 @@ const HOME_CONSUMPTION = {
     tomato_yellow_pear:      { lbs_per_person_season: 6,  unit_label: 'lbs', notes: '[est.] Cherry/pear type. Same as sungold; snacking tomato 6 lbs/person.' },
     tomato_black_cherry:     { lbs_per_person_season: 6,  unit_label: 'lbs', notes: '[est.] Cherry type. Same as sungold; 1 plant per person at 6 lbs/person.' },
     tomato_juliet:           { lbs_per_person_season: 8,  unit_label: 'lbs', notes: '[est.] Grape/paste hybrid; very prolific. Slightly higher than sungold at 8 lbs/person.' },
+    tomato_brads_atomic_grape:{ lbs_per_person_season: 6, unit_label: 'lbs', notes: '[est.] Novelty striped grape/cherry tomato. Same as sungold at 6 lbs/person.' },
     tomato_large_red_cherry: { lbs_per_person_season: 6,  unit_label: 'lbs', notes: '[est.] Standard cherry type. Same as sungold at 6 lbs/person.' },
+
+    // ─── Nightshade (heirloom slicer proxies — 15 lbs/person) ────────────────
+    tomato_beefmaster:            { lbs_per_person_season: 15, unit_label: 'lbs', notes: '[est.] Large hybrid slicer. Same target as beefsteak; 1–2 plants per person.' },
+    tomato_better_boy:            { lbs_per_person_season: 15, unit_label: 'lbs', notes: '[est.] Classic hybrid slicer. Same 15 lbs/person as beefsteak.' },
+    tomato_big_boy:               { lbs_per_person_season: 15, unit_label: 'lbs', notes: '[est.] Classic large slicer. Same as beefsteak at 15 lbs/person.' },
+    tomato_brandywine:            { lbs_per_person_season: 15, unit_label: 'lbs', notes: '[est.] Heirloom slicer. Same as beefsteak; classic summer eating tomato.' },
+    tomato_costoluto_genovese:    { lbs_per_person_season: 15, unit_label: 'lbs', notes: '[est.] Italian ribbed heirloom slicer. Same 15 lbs/person as beefsteak.' },
+    tomato_delicious:             { lbs_per_person_season: 15, unit_label: 'lbs', notes: '[est.] Giant heirloom slicer (record-holder type). Same as beefsteak.' },
+    tomato_german_johnson:        { lbs_per_person_season: 15, unit_label: 'lbs', notes: '[est.] Southern heirloom slicer. Same 15 lbs/person as beefsteak.' },
+    tomato_indigo_rose:           { lbs_per_person_season: 12, unit_label: 'lbs', notes: '[est.] Small-medium anthocyanin tomato. Slightly lower as an accent variety; 12 lbs/person.' },
+    tomato_kelloggs_breakfast:    { lbs_per_person_season: 15, unit_label: 'lbs', notes: '[est.] Orange heirloom slicer; large fruited. Same as beefsteak at 15 lbs/person.' },
+    tomato_lemon_boy:             { lbs_per_person_season: 15, unit_label: 'lbs', notes: '[est.] Yellow hybrid slicer. Same target as beefsteak; low-acid.' },
+    tomato_mr_stripey:            { lbs_per_person_season: 15, unit_label: 'lbs', notes: '[est.] Striped heirloom slicer. Same 15 lbs/person as beefsteak.' },
+    tomato_oxheart:               { lbs_per_person_season: 15, unit_label: 'lbs', notes: '[est.] Heart-shaped heirloom slicer. Same as beefsteak; very meaty, low seed.' },
+    tomato_paul_robeson:          { lbs_per_person_season: 15, unit_label: 'lbs', notes: '[est.] Russian dark heirloom slicer. Same 15 lbs/person as beefsteak.' },
+    tomato_pineapple:             { lbs_per_person_season: 15, unit_label: 'lbs', notes: '[est.] Bicolor heirloom slicer. Large fruited; same as beefsteak at 15 lbs/person.' },
+    tomato_rose_de_berne:         { lbs_per_person_season: 12, unit_label: 'lbs', notes: '[est.] Swiss heirloom; smaller than beefsteak. 12 lbs/person.' },
+    tomato_rutgers:               { lbs_per_person_season: 15, unit_label: 'lbs', notes: '[est.] Classic NJ slicer/canner. Same target as beefsteak.' },
+    tomato_chocolate_stripes:     { lbs_per_person_season: 12, unit_label: 'lbs', notes: '[est.] Heirloom accent slicer; medium-sized. 12 lbs/person.' },
+    tomato_black_sea_man:         { lbs_per_person_season: 15, unit_label: 'lbs', notes: '[est.] Russian black heirloom slicer. Same as beefsteak at 15 lbs/person.' },
+    tomato_hillbilly:             { lbs_per_person_season: 15, unit_label: 'lbs', notes: '[est.] Bicolor heirloom; very large fruit. Same as beefsteak at 15 lbs/person.' },
+    tomato_amana_orange:          { lbs_per_person_season: 15, unit_label: 'lbs', notes: '[est.] Giant orange heirloom slicer. Same as beefsteak; low-acid.' },
+    tomato_great_white:           { lbs_per_person_season: 15, unit_label: 'lbs', notes: '[est.] Large white/cream heirloom slicer. Same 15 lbs/person as beefsteak.' },
+    tomato_japanese_black_trifele:{ lbs_per_person_season: 12, unit_label: 'lbs', notes: '[est.] Pear-shaped black heirloom; medium fruited. 12 lbs/person.' },
+    tomato_carmello:              { lbs_per_person_season: 15, unit_label: 'lbs', notes: '[est.] French hybrid slicer; restaurant standard. Same as beefsteak.' },
+    tomato_jersey_boy:            { lbs_per_person_season: 15, unit_label: 'lbs', notes: '[est.] Disease-resistant slicer. Same as beefsteak at 15 lbs/person.' },
+    tomato_gold_medal:            { lbs_per_person_season: 15, unit_label: 'lbs', notes: '[est.] Bicolor heirloom slicer. Large fruited; same as beefsteak.' },
+
+    // ─── Nightshade (cherry/small tomato proxies — 6 lbs/person) ─────────────
+    // These are small-fruited types whose crop IDs lack keyword cherry/grape/pear.
+    tomato_campari:               { lbs_per_person_season: 6,  unit_label: 'lbs', notes: '[est.] Cocktail/campari tomato; small cluster type. Same as sungold at 6 lbs/person.' },
+    tomato_sun_sugar:             { lbs_per_person_season: 6,  unit_label: 'lbs', notes: '[est.] Orange cherry type; super sweet. Same as sungold at 6 lbs/person.' },
+    tomato_sweet_million:         { lbs_per_person_season: 6,  unit_label: 'lbs', notes: '[est.] Classic prolific cherry. Same as sungold at 6 lbs/person.' },
+    tomato_isis_candy:            { lbs_per_person_season: 6,  unit_label: 'lbs', notes: '[est.] Bicolor cherry type. Same as sungold at 6 lbs/person.' },
+    tomato_super_sweet_100:       { lbs_per_person_season: 6,  unit_label: 'lbs', notes: '[est.] Classic red cherry; very prolific. Same as sungold at 6 lbs/person.' },
+    tomato_garden_peach:          { lbs_per_person_season: 6,  unit_label: 'lbs', notes: '[est.] Fuzzy-skinned small heirloom cherry type. Same as sungold at 6 lbs/person.' },
+    tomato_orange_wellington:     { lbs_per_person_season: 6,  unit_label: 'lbs', notes: '[est.] Small orange cluster type. Same as sungold at 6 lbs/person.' },
+    tomato_principe_borghese:     { lbs_per_person_season: 6,  unit_label: 'lbs', notes: '[est.] Italian drying/cherry hybrid; small fruited. 6 lbs/person.' },
+    tomato_kumato:                { lbs_per_person_season: 6,  unit_label: 'lbs', notes: '[est.] Small-medium dark cocktail tomato (~2–3 oz fruit). 6 lbs/person.' },
 
     // ─── Nightshade (pepper variety proxies) ──────────────────────────────────
     // Sweet peppers proxy to pepper_sweet (6 lbs/person).
@@ -665,13 +704,13 @@ const HOME_CONSUMPTION = {
     cucumber_crystal_apple: { lbs_per_person_season: 5,  unit_label: 'lbs', notes: '[est.] Heirloom novelty type; snacking. 5 lbs/person.' },
 
     // ─── Cucurbit (melon variety proxies) ────────────────────────────────────
-    melon_honeydew:         { lbs_per_person_season: 8,  unit_label: 'lbs', notes: '[est.] Same as cantaloupe_ambrosia. 8 lbs/person = 2–3 melons per person.' },
-    melon_honeydew_orange:  { lbs_per_person_season: 8,  unit_label: 'lbs', notes: '[est.] Same as honeydew. Orange-flesh variety; same size and yield.' },
-    melon_galia:            { lbs_per_person_season: 8,  unit_label: 'lbs', notes: '[est.] Netted melon similar to cantaloupe in size. 8 lbs/person.' },
-    melon_canary:           { lbs_per_person_season: 8,  unit_label: 'lbs', notes: '[est.] Yellow melon; same cantaloupe proxy at 8 lbs/person.' },
-    melon_charentais:       { lbs_per_person_season: 8,  unit_label: 'lbs', notes: '[est.] French cantaloupe type; same 8 lbs/person target.' },
-    melon_hales_best:       { lbs_per_person_season: 8,  unit_label: 'lbs', notes: '[est.] Cantaloupe variety. Same as cantaloupe_ambrosia.' },
-    melon_crenshaw:         { lbs_per_person_season: 8,  unit_label: 'lbs', notes: '[est.] Large oblong melon. Same 8 lbs/person; 1–2 fruits per person typical.' },
+    melon_honeydew:         { lbs_per_person_season: 5,  unit_label: 'lbs', notes: '[est.] Same as cantaloupe_ambrosia. 5 lbs/person = 1–2 melons per person.' },
+    melon_honeydew_orange:  { lbs_per_person_season: 5,  unit_label: 'lbs', notes: '[est.] Same as honeydew. Orange-flesh variety; same size and yield.' },
+    melon_galia:            { lbs_per_person_season: 5,  unit_label: 'lbs', notes: '[est.] Netted melon similar to cantaloupe in size. 5 lbs/person.' },
+    melon_canary:           { lbs_per_person_season: 5,  unit_label: 'lbs', notes: '[est.] Yellow melon; same cantaloupe proxy at 5 lbs/person.' },
+    melon_charentais:       { lbs_per_person_season: 5,  unit_label: 'lbs', notes: '[est.] French cantaloupe type; small fruit ~2 lbs each. 5 lbs/person = 2–3 melons.' },
+    melon_hales_best:       { lbs_per_person_season: 5,  unit_label: 'lbs', notes: '[est.] Cantaloupe variety. Same as cantaloupe_ambrosia at 5 lbs/person.' },
+    melon_crenshaw:         { lbs_per_person_season: 5,  unit_label: 'lbs', notes: '[est.] Large oblong melon. 5 lbs/person; 1 fruit per person is typical.' },
     watermelon_moon_stars:  { lbs_per_person_season: 6,  unit_label: 'lbs', notes: '[est.] Heirloom watermelon. Same as watermelon_sugar_baby; vining type; 1 fruit/person.' },
     watermelon_yellow_doll: { lbs_per_person_season: 5,  unit_label: 'lbs', notes: '[est.] Icebox yellow-flesh watermelon. Same as sugar baby; small fruit target.' },
 

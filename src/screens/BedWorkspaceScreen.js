@@ -127,7 +127,7 @@ function rotationChipStyle(priorCrops, currentSuccessions) {
 }
 
 // ─── Bed Component (with Gantt timeline) ─────────────────────────────────────
-const BedRow = ({ bedNumber, successions, onPress, seasonStart, seasonEnd, firstFrostDate, priorCrops, shelterType }) => {
+const BedRow = ({ bedNumber, successions, onPress, seasonStart, seasonEnd, firstFrostDate, priorCrops, shelterType, bedLengthFt }) => {
     const hasSuccessions = successions?.length > 0;
     const seasonDays = seasonStart && seasonEnd ? daysBetween(seasonStart, seasonEnd) : 0;
     const showGantt = hasSuccessions && seasonDays > 10 &&
@@ -167,6 +167,12 @@ const BedRow = ({ bedNumber, successions, onPress, seasonStart, seasonEnd, first
         >
             {/* Bed number label */}
             <View style={styles.bedLabel}>
+                {/* Tapered length badge — shown only when this bed has a custom (non-nominal) length */}
+                {bedLengthFt != null && (
+                    <View style={styles.taperedLengthBadge}>
+                        <Text style={styles.taperedLengthText}>{bedLengthFt} ft</Text>
+                    </View>
+                )}
                 <Text style={styles.bedLabelNum}>Bed</Text>
                 <Text style={styles.bedLabelText}>{bedNumber}</Text>
                 {/* Shelter badge */}
@@ -1392,8 +1398,8 @@ const SuccessionDrawer = ({ visible, bedNumber, blockName, currentSuccessions, a
                                 clearButtonMode="while-editing"
                             />
                             {searchQuery.length > 0 && (
-                                <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                                    <Text style={{ color: '#9CA3AF', fontSize: 13 }}>✕</Text>
+                                <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 15, bottom: 15, left: 15, right: 15 }}>
+                                    <Text style={{ color: '#6B7280', fontSize: 18, fontWeight: '600' }}>✕</Text>
                                 </TouchableOpacity>
                             )}
                         </View>
@@ -2212,9 +2218,7 @@ export default function BedWorkspaceScreen({ navigation, route }) {
     
     const [selectedCropIds, setSelectedCropIds] = useState(() => loadPlanCrops(planId) ?? []);
     const [activeYear, setActiveYear] = useState(() => new Date().getFullYear());
-    useFocusEffect(useCallback(() => {
-        setSelectedCropIds(loadPlanCrops(planId) ?? []);
-    }, [planId]));
+    // useFocusEffect below (unified) handles selectedCropIds + block bed sync + drawer reload.
     const singleBedMode = !!(route?.params?.singleBedMode);  // from BlockDetailScreen
     const blockParam = route?.params?.block ?? null;          // block object when singleBedMode
     const initialBedNum = route?.params?.initialBed ?? null;  // specific bed to open
@@ -2322,11 +2326,14 @@ export default function BedWorkspaceScreen({ navigation, route }) {
 
     const loadedBlockIdRef = useRef(null);
 
-    // Synchronize block bed data on every focus.
-    // Strategy: always read from localStorage (authoritative, always fresh), then MERGE
-    // with in-memory state. In-memory wins for the active bed so any crops planted in
-    // the current session are never evicted by a stale route.params snapshot.
+    // Unified focus effect: re-fetch all persistence-backed data every time the screen
+    // comes into focus (e.g. returning from VegetableGrid). This eliminates stale-state
+    // where newly selected crops or planted beds are invisible until a full remount.
     useFocusEffect(useCallback(() => {
+        // ── 1. Re-fetch selectedCropIds from persistence ───────────────────────
+        setSelectedCropIds(loadPlanCrops(planId) ?? []);
+
+        // ── 2. Re-sync block bed data (singleBedMode only) ────────────────────
         if (singleBedMode && blockParam?.id) {
             let persistedSuccs = {};
             let persistedShelter = {};
@@ -2348,8 +2355,6 @@ export default function BedWorkspaceScreen({ navigation, route }) {
             // crops planted in this session (not yet written back) are not lost.
             setBedSuccessions(prev => {
                 const merged = { ...persistedSuccs };
-                // For each bed already in memory, keep the in-memory version if it has
-                // more successions than what was persisted (i.e. an unsaved plant just happened).
                 for (const [bedNum, inMemSuccs] of Object.entries(prev)) {
                     const key = String(bedNum);
                     if (inMemSuccs.length > (merged[key]?.length ?? 0)) {
@@ -2361,7 +2366,19 @@ export default function BedWorkspaceScreen({ navigation, route }) {
             setBedShelter(prev => ({ ...persistedShelter, ...prev }));
             loadedBlockIdRef.current = blockParam.id;
         }
-    }, [singleBedMode, blockParam?.id]));
+
+        // ── 3. Reload drawer if a bed is already open ──────────────────────────
+        // openBedRef always points to the latest openBed closure, so this call
+        // picks up the freshly-set selectedCropIds without a stale-closure issue.
+        setActiveBed(prev => {
+            if (prev !== null) {
+                // Use setTimeout to let React flush the setSelectedCropIds state
+                // update before openBedRef re-evaluates the candidate list.
+                setTimeout(() => openBedRef.current?.(prev), 0);
+            }
+            return prev;
+        });
+    }, [planId, singleBedMode, blockParam?.id]));
 
     // ── 8-bed mode shelter save ──────────────────────────────────────────────
     // Save bedShelter to localStorage continuously
@@ -2426,6 +2443,7 @@ export default function BedWorkspaceScreen({ navigation, route }) {
             if (!iso) return iso;
             const baseIso = `${activeYear}-${iso.slice(5)}`;
             const d = new Date(baseIso + 'T12:00:00');
+            if (isNaN(d.getTime())) return iso;
             d.setDate(d.getDate() + days);
             return d.toISOString().split('T')[0];
         };
@@ -2459,7 +2477,7 @@ export default function BedWorkspaceScreen({ navigation, route }) {
     // Rerender candidates on gap selection
     useEffect(() => {
         if (drawerOpen && activeBed) {
-            openBedRef.current?.(activeBed, undefined, targetGap);
+            openBedRef.current?.(activeBed);
         }
     }, [targetGap]);
     // Season range from farmProfile (for Gantt timeline)
@@ -2538,10 +2556,16 @@ export default function BedWorkspaceScreen({ navigation, route }) {
             // ── Pass 1: normal engine run (respects season / DTM filters) ─────────────
             // We set maxResults very high so ALL crops in the DB receive true biological scores 
             // and warnings, rather than falling into the Phase 2 "missing/fabricated failure" bucket.
+            // Validate targetGap.end_date before forwarding — a null or invalid date
+            // must not reach the engine or it will throw RangeError: Invalid time value.
+            const rawGapEnd = targetGap?.end_date ?? null;
+            const gapEndDateObj = rawGapEnd ? new Date(rawGapEnd) : null;
+            const safeGapEndDate = (gapEndDateObj && !isNaN(gapEndDateObj.getTime())) ? rawGapEnd : null;
+
             const engineCandidates = await getSuccessionCandidatesRanked(
                 { successions: successionsForEngine },
                 profile,
-                { maxResults: 1000, priorYearCrops, shelterType: currentShelter }
+                { maxResults: 1000, priorYearCrops, shelterType: currentShelter, gapEndDate: safeGapEndDate }
             );
 
             if (selectedCropIds.length > 0) {
@@ -2564,7 +2588,8 @@ export default function BedWorkspaceScreen({ navigation, route }) {
                                 warnings: ["Outside current frost window — plan for next season or a covered bed"],
                                 start_date: profile.last_frost_date,
                                 end_date: (() => {
-                                    const d = new Date(profile.last_frost_date + 'T12:00:00');
+                                    const d = new Date((profile.last_frost_date || `${activeYear}-04-15`) + 'T12:00:00');
+                                    if (isNaN(d.getTime())) return `${activeYear}-10-15`;
                                     d.setDate(d.getDate() + (crop.dtm || 60) + (crop.harvest_window_days || 0));
                                     return d.toISOString().slice(0, 10);
                                 })(),
@@ -2579,16 +2604,16 @@ export default function BedWorkspaceScreen({ navigation, route }) {
                 // Fitted crops first, out-of-season crops at bottom
                 setDrawerCandidates([...matching, ...missingCandidates]);
             } else {
-                // No crops selected for this project — return empty so the drawer
-                // does not leak the global dictionary into an unrelated plan.
-                setDrawerCandidates([]);
+                // No shortlist active — show the full ranked pool so the drawer
+                // is never blank. Limit to 150 to keep render performance healthy.
+                setDrawerCandidates(engineCandidates.slice(0, 150));
             }
         } catch (err) {
             console.error('[BedWorkspace] Error loading candidates:', err);
         } finally {
             setDrawerLoading(false);
         }
-    }, [farmProfile, selectedCropIds, bedShelter, activeYear]);
+    }, [farmProfile, selectedCropIds, bedShelter, activeYear, targetGap]);
 
     // Keep a ref to openBed that's always current — used by plantCrop and
     // editSuccessionCoverage so calls inside setState updaters always read
@@ -2816,7 +2841,29 @@ export default function BedWorkspaceScreen({ navigation, route }) {
         // ───────────────────────────────────────────────────────────────────
 
         // ── Fix: Evaluate side effects on the projected state FIRST ───────
-        const projectedList = [...(currentSuccessions ?? []), newSuccession];
+        let shiftedSuccessions = [...currentSuccessions];
+        if (targetGap && targetGap.end_date && end_date) {
+            const gapEnd = new Date(targetGap.end_date + 'T12:00:00');
+            const newCropEnd = new Date(end_date + 'T12:00:00');
+            const shiftDays = Math.round((newCropEnd - gapEnd) / 86400000);
+            
+            if (shiftDays !== 0) {
+                shiftedSuccessions = shiftedSuccessions.map(s => {
+                    if (!s.start_date) return s;
+                    const sStart = new Date(s.start_date + 'T12:00:00');
+                    if (sStart >= gapEnd) {
+                        return {
+                            ...s,
+                            start_date: addDays(s.start_date, shiftDays),
+                            end_date: s.end_date ? addDays(s.end_date, shiftDays) : s.end_date
+                        };
+                    }
+                    return s;
+                });
+            }
+        }
+        
+        const projectedList = [...shiftedSuccessions, newSuccession];
         const currentPeak = getPeakCoverageInWindow(projectedList, start_date, end_date ?? '9999-12-31');
 
         if (currentPeak < 0.99) {
@@ -3230,21 +3277,29 @@ export default function BedWorkspaceScreen({ navigation, route }) {
                 )}
 
                 {/* ── Bed List (with Gantt) ── */}
-                {Array.from({ length: NUM_BEDS }, (_, i) => i + 1).map((bedNum) => (
-                    <BedRow
-                        key={bedNum}
-                        bedNumber={bedNum}
-                        successions={bedSuccessions[String(bedNum)] ?? []}
-                        onPress={openBed}
-                        onLongPress={() => handleBedLongPress(bedNum)}
-                        delayLongPress={600}
-                        seasonStart={seasonStart}
-                        seasonEnd={seasonEnd}
-                        firstFrostDate={seasonEnd}
-                        shelterType={bedShelter[String(bedNum)] ?? 'none'}
-                        priorCrops={getPriorYearBedCrops(bedNum)}
-                    />
-                ))}
+                {Array.from({ length: NUM_BEDS }, (_, i) => i + 1).map((bedNum) => {
+                    // If the active block has customBedLengths[], surface the per-bed length.
+                    // bedNum is 1-indexed; customBedLengths is 0-indexed.
+                    const customLen = Array.isArray(blockParam?.customBedLengths)
+                        ? (blockParam.customBedLengths[bedNum - 1] ?? null)
+                        : null;
+                    return (
+                        <BedRow
+                            key={bedNum}
+                            bedNumber={bedNum}
+                            successions={bedSuccessions[String(bedNum)] ?? []}
+                            onPress={openBed}
+                            onLongPress={() => handleBedLongPress(bedNum)}
+                            delayLongPress={600}
+                            seasonStart={seasonStart}
+                            seasonEnd={seasonEnd}
+                            firstFrostDate={seasonEnd}
+                            shelterType={bedShelter[String(bedNum)] ?? 'none'}
+                            priorCrops={getPriorYearBedCrops(bedNum)}
+                            bedLengthFt={customLen}
+                        />
+                    );
+                })}
 
                 <View style={styles.actionButtons}>
                     <TouchableOpacity style={[styles.aiPlanBtn, Shadows.card]} onPress={() => setShowAIPlanModal(true)}>
@@ -3742,6 +3797,7 @@ const fpStyles = StyleSheet.create({
         paddingHorizontal: 14,
         paddingVertical: 10,
         gap: 8,
+        maxWidth: 340,
     },
     searchIcon: {
         fontSize: 15,
@@ -4200,6 +4256,11 @@ const styles = StyleSheet.create({
     },
     bedLabelNum: { fontSize: 8, fontWeight: Typography.medium, color: Colors.mutedText, letterSpacing: 0.5 },
     bedLabelText: { fontSize: Typography.sm, fontWeight: Typography.bold, color: Colors.burntOrange },
+    taperedLengthBadge: {
+        backgroundColor: '#E0F7FA', borderRadius: 4, paddingHorizontal: 5, paddingVertical: 2,
+        marginBottom: 3, alignSelf: 'center',
+    },
+    taperedLengthText: { fontSize: 9, fontWeight: '700', color: '#00838F', letterSpacing: 0.2 },
     lastYearChip: {
         marginTop: 4, borderRadius: Radius.full,
         paddingHorizontal: 5, paddingVertical: 2, maxWidth: 52,

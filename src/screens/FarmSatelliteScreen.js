@@ -22,7 +22,7 @@ import {
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
-import { loadBlocks, loadBlocksForPlan, saveBlock, normalizeBlock } from '../services/persistence';
+import { loadBlocks, loadBlocksForPlan, saveBlock, normalizeBlock, deleteBlock } from '../services/persistence';
 import {
     calculateBedsFromDimensions, generateBlockId,
     FAMILY_OPTIONS, GRID_POSITIONS,
@@ -39,7 +39,7 @@ const DRAW_CDN = 'https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-draw/v1.
 const DRAW_CSS_CDN = 'https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-draw/v1.4.3/mapbox-gl-draw.css';
 const TURF_CDN = 'https://unpkg.com/@turf/turf@6.5.0/turf.min.js';
 
-const BED_COLORS = ['#4CAF50', '#2196F3', '#FF9800', '#9C27B0', '#E91E63', '#00BCD4', '#FFEB3B'];
+const BED_COLORS = ['#E91E63', '#2196F3', '#FF9800', '#9C27B0', '#00E5FF', '#FFEB3B', '#F44336'];
 
 // No bundled default token — user must supply their own via the Token Setup screen.
 
@@ -53,6 +53,19 @@ function savePolygon(blockId, geojson) {
 }
 function loadPolygons() {
     try { return JSON.parse(localStorage.getItem(POLYGON_STORE_KEY) ?? '{}'); } catch { return {}; }
+}
+function saveMapPreferences(blockId, prefs) {
+    try {
+        const all = JSON.parse(localStorage.getItem('AcreLogic_Map_Preferences') ?? '{}');
+        all[blockId] = { ...(all[blockId] || {}), ...prefs };
+        localStorage.setItem('AcreLogic_Map_Preferences', JSON.stringify(all));
+    } catch { }
+}
+function loadMapPreferences(blockId) {
+    try {
+        const all = JSON.parse(localStorage.getItem('AcreLogic_Map_Preferences') ?? '{}');
+        return all[blockId] || {};
+    } catch { return {}; }
 }
 const _MBT_A = 'pk.eyJ1IjoiYWRhaXJhZGFpciIsImEiOiJjbW';
 const _MBT_B = '1oZnAwdzkwdHNpMndvamJvd3JjYXE3In0.PJnoB4wlUyWIzhUl9CvROA';
@@ -220,7 +233,7 @@ function StampPanel({ widthFt, setWidthFt, lengthFt, setLengthFt, orientation, s
 }
 
 // ─── Drawn Block Info Panel ────────────────────────────────────────────────────
-function DrawingPanel({ sqFt, bedLengthFt, setBedLengthFt, bedWidthFt, setBedWidthFt, pathWidthFt, setPathWidthFt, suggestedBeds, onCreateBlock, onCreateMultipleBlocks, onClear, isPosLocked, setIsPosLocked, isManipLocked, setIsManipLocked, onMoveBackward, onMoveForward }) {
+function DrawingPanel({ sqFt, bedLengthFt, setBedLengthFt, bedWidthFt, setBedWidthFt, pathWidthFt, setPathWidthFt, suggestedBeds, onCreateBlock, onCreateMultipleBlocks, onClear, isPosLocked, setIsPosLocked, isManipLocked, setIsManipLocked, onMoveBackward, onMoveForward, allowOverlap, setAllowOverlap, onDeleteBlock, isSavedBlock }) {
     const acres = (sqFt / 43560).toFixed(3);
     return (
         <View style={styles.drawPanel}>
@@ -280,6 +293,15 @@ function DrawingPanel({ sqFt, bedLengthFt, setBedLengthFt, bedWidthFt, setBedWid
                 <Text style={styles.drawCheckLabel}>No Manipulation of Boundary</Text>
             </TouchableOpacity>
 
+            <TouchableOpacity
+                id="draw-allow-overlap"
+                style={styles.drawCheckRow}
+                onPress={() => setAllowOverlap(v => !v)}
+            >
+                <Text style={styles.drawCheckBox}>{allowOverlap ? '☑' : '☐'}</Text>
+                <Text style={styles.drawCheckLabel}>Allow Overlapping Boundaries</Text>
+            </TouchableOpacity>
+
             {/* Z-index controls */}
             <View style={styles.drawZIndexRow}>
                 <TouchableOpacity id="draw-move-backward" onPress={onMoveBackward}>
@@ -293,6 +315,17 @@ function DrawingPanel({ sqFt, bedLengthFt, setBedLengthFt, bedWidthFt, setBedWid
             <TouchableOpacity style={styles.drawClearBtn} onPress={onClear}>
                 <Text style={styles.drawClearBtnText}>✕ Clear drawing</Text>
             </TouchableOpacity>
+
+            {/* Delete saved block button */}
+            {isSavedBlock && (
+                <TouchableOpacity
+                    id="draw-delete-block"
+                    style={styles.drawDeleteBtn}
+                    onPress={onDeleteBlock}
+                >
+                    <Text style={styles.drawDeleteBtnText}>🗑 Delete Block</Text>
+                </TouchableOpacity>
+            )}
         </View>
     );
 }
@@ -334,6 +367,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
     const mapContainerRef = useRef(null);
     const mapRef = useRef(null);   // mapboxgl.Map instance
     const drawRef = useRef(null);   // MapboxDraw instance
+    const hasInitiallyZoomedRef = useRef(false);
     const [token, setToken] = useState(() => getMapboxToken());
     const [mapReady, setMapReady] = useState(false);
     const [loadError, setLoadError] = useState(null);
@@ -356,6 +390,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
     const [afTargetBedLengthFt, setAfTargetBedLengthFt] = useState('100');
     const [afTargetBedWidthFt, setAfTargetBedWidthFt] = useState('');
     const [afMaximize, setAfMaximize] = useState(false); // maximize bed count vs maximize bed length
+    const [afPreferredOrientation, setAfPreferredOrientation] = useState('Auto'); // 'Auto' | 'NS' | 'EW'
 
     // ── Stamp mode state ─────────────────────────────────────────────────────
     const [mapMode, setMapMode] = useState('draw'); // 'draw' | 'stamp' | 'auto_fill'
@@ -364,7 +399,8 @@ export default function FarmSatelliteScreen({ navigation, route }) {
     const [stampOrientation, setStampOrientation] = useState('NS');
     const [stampCount, setStampCount] = useState(0);
     const [lastStampName, setLastStampName] = useState(null);
-    const [allowOverlap, setAllowOverlap] = useState(false);
+    const [allowDrawOverlap, setAllowDrawOverlap] = useState(false);
+    const [allowStampOverlap, setAllowStampOverlap] = useState(false);
     const allowOverlapRef = useRef(false);
     // Refs for stamp mode handlers (avoid stale closures)
     const stampParamsRef = useRef({ widthFt: 100, lengthFt: 200, orientation: 'NS' });
@@ -372,6 +408,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
     const blocksRef = useRef([]);
     const stampClickHandlerRef = useRef(null);
     const stampMoveHandlerRef = useRef(null);
+    const pathwayGapsRef = useRef({ horizontal: [], vertical: [] }); // pre-calculated inter-block gaps
     // Farm boundary polygon (GeoJSON Feature) for containment checks
     const farmBoundaryRef = useRef(null);
     // Tracks last valid farm boundary geometry for lock revert
@@ -405,12 +442,32 @@ export default function FarmSatelliteScreen({ navigation, route }) {
     }, [stampWidthFt, stampLengthFt, stampOrientation]);
 
     useEffect(() => { stampModeRef.current = mapMode; }, [mapMode]);
-    useEffect(() => { allowOverlapRef.current = allowOverlap; }, [allowOverlap]);
+    useEffect(() => { allowOverlapRef.current = allowDrawOverlap; }, [allowDrawOverlap]);
     useEffect(() => { blocksRef.current = blocks; }, [blocks]);
     useEffect(() => { isPosLockedRef.current = isPosLocked; }, [isPosLocked]);
     useEffect(() => { isManipLockedRef.current = isManipLocked; }, [isManipLocked]);
 
-    // ── Escape key exits stamp mode ───────────────────────────────────────────
+    // Autosave map UI preferences for the currently selected block (or farm boundary)
+    // Only runs in draw mode to avoid contaminating state during stamp mode.
+    useEffect(() => {
+        if (mapMode === 'stamp') return;
+        const targetId = activeFeatureId || (showPanel && mapMode === 'draw' && !activeFeatureId ? 'farm_total' : null);
+        if (targetId) {
+            saveMapPreferences(targetId, {
+                isPosLocked,
+                isManipLocked,
+                allowOverlap: allowDrawOverlap,
+                bedLengthFt,
+                drawBedWidthFt,
+                drawPathWidthFt
+            });
+        }
+    }, [activeFeatureId, isPosLocked, isManipLocked, allowDrawOverlap, bedLengthFt, drawBedWidthFt, drawPathWidthFt, showPanel, mapMode]);
+
+    const activeFeatureIdRef = useRef(activeFeatureId);
+    useEffect(() => { activeFeatureIdRef.current = activeFeatureId; }, [activeFeatureId]);
+
+    // ── Escape key exits stamp mode; Delete/Backspace trashes selected feature ─
     useEffect(() => {
         const handleKeyDown = (e) => {
             if (e.key === 'Escape' && stampModeRef.current === 'stamp') {
@@ -421,6 +478,20 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     if (src) src.setData({ type: 'FeatureCollection', features: [] });
                     const alignSrc = map.getSource('stamp-alignment-lines');
                     if (alignSrc) alignSrc.setData({ type: 'FeatureCollection', features: [] });
+                }
+            }
+            if ((e.key === 'Delete' || e.key === 'Backspace') && drawRef.current) {
+                const tag = document.activeElement?.tagName?.toLowerCase();
+                if (tag === 'input' || tag === 'textarea') return;
+                
+                // Native mapbox behavior in direct_select allows deleting individual vertices.
+                // But we want to explicitly delete the entire active feature if the user presses delete
+                // and it's a known block. We'll delegate to our forceful deletion method.
+                if (activeFeatureIdRef.current) {
+                    handleDeleteActiveFeature(activeFeatureIdRef.current);
+                } else {
+                    const selected = drawRef.current.getSelectedIds();
+                    if (selected.length > 0) handleDeleteActiveFeature(selected[0]);
                 }
             }
         };
@@ -699,6 +770,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                 properties: updatedFeat.properties ?? {},
                                 geometry: lastValidBoundaryRef.current,
                             });
+                            draw.changeMode('simple_select', { featureIds: [] });
                             return; // bail — do not update state
                         }
                     }
@@ -715,7 +787,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     savePolygon('farm_total', null);
                 }
                 // Save edited stamps so vertex dragging persists
-                e?.features?.forEach(f => {
+                for (let f of (e?.features ?? [])) {
                     const stampMeta = stampDrawIdsRef.current[f.id];
                     if (stampMeta) {
                         let isValid = true;
@@ -730,16 +802,69 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                 for (const block of blocksRef.current) {
                                     if (!block.geometry || block.id === stampMeta.blockId) continue;
                                     try {
-                                        if (turf.intersect(proposed, { type: 'Feature', properties: {}, geometry: block.geometry })) {
-                                            isValid = false;
-                                            break;
+                                        if (block.inputMode === 'autofill' && block.bedGeometries) {
+                                            for (const bedGeo of block.bedGeometries) {
+                                                if (turf.intersect(proposed, { type: 'Feature', properties: {}, geometry: bedGeo })) {
+                                                    isValid = false; break;
+                                                }
+                                            }
+                                        } else {
+                                            if (turf.intersect(proposed, { type: 'Feature', properties: {}, geometry: block.geometry })) {
+                                                isValid = false;
+                                            }
                                         }
+                                        if (!isValid) break;
                                     } catch (_) {}
                                 }
                             }
                         }
+
+                        // ── Hybrid snap: mutate final geometry to perfect alignment ──
+                        if (isValid) {
+                            const SNAP_THRESH = 0.000005;
+                            const dropCoords = f.geometry.coordinates[0];
+                            const dLngs = dropCoords.map(c => c[0]);
+                            const dLats = dropCoords.map(c => c[1]);
+                            const dMinLng = Math.min(...dLngs), dMaxLng = Math.max(...dLngs);
+                            const dMinLat = Math.min(...dLats), dMaxLat = Math.max(...dLats);
+                            let deltaLng = 0, deltaLat = 0;
+
+                            for (const block of blocksRef.current.filter(b => b.geometry && b.id !== stampMeta.blockId)) {
+                                try {
+                                    const bCoords  = block.geometry.coordinates[0];
+                                    const bLngs    = bCoords.map(c => c[0]);
+                                    const bLats    = bCoords.map(c => c[1]);
+                                    const bMinLng  = Math.min(...bLngs), bMaxLng = Math.max(...bLngs);
+                                    const bMinLat  = Math.min(...bLats), bMaxLat = Math.max(...bLats);
+
+                                    // Horizontal axis (first hit wins)
+                                    if      (Math.abs(dMinLng - bMaxLng) < SNAP_THRESH) deltaLng = bMaxLng - dMinLng;
+                                    else if (Math.abs(dMaxLng - bMinLng) < SNAP_THRESH) deltaLng = bMinLng - dMaxLng;
+                                    else if (Math.abs(dMaxLng - bMaxLng) < SNAP_THRESH) deltaLng = bMaxLng - dMaxLng;
+                                    else if (Math.abs(dMinLng - bMinLng) < SNAP_THRESH) deltaLng = bMinLng - dMinLng;
+
+                                    // Vertical axis (first hit wins)
+                                    if      (Math.abs(dMinLat - bMaxLat) < SNAP_THRESH) deltaLat = bMaxLat - dMinLat;
+                                    else if (Math.abs(dMaxLat - bMinLat) < SNAP_THRESH) deltaLat = bMinLat - dMaxLat;
+                                    else if (Math.abs(dMaxLat - bMaxLat) < SNAP_THRESH) deltaLat = bMaxLat - dMaxLat;
+                                    else if (Math.abs(dMinLat - bMinLat) < SNAP_THRESH) deltaLat = bMinLat - dMinLat;
+
+                                    if (deltaLng !== 0 || deltaLat !== 0) break;
+                                } catch (_) {}
+                            }
+
+                            if (deltaLng !== 0 || deltaLat !== 0) {
+                                const snappedCoords = dropCoords.map(([lng, lat]) => [lng + deltaLng, lat + deltaLat]);
+                                f = { ...f, geometry: { ...f.geometry, coordinates: [snappedCoords] } };
+                                // Reflect corrected position in Draw canvas before saving
+                                draw.add({ id: f.id, type: 'Feature', properties: f.properties, geometry: f.geometry });
+                            }
+                        }
+
                         if (isValid) {
                             savePolygon(stampMeta.blockId, f.geometry);
+                            const oldBlock = blocksRef.current.find(b => b.id === stampMeta.blockId);
+                            if (oldBlock) saveBlock({ ...oldBlock, geometry: f.geometry });
                             setBlocks(loadBlocksForPlan(planId)); // Sync the existing-blocks visual layer
                         } else {
                             // Revert to last known valid geometry
@@ -755,7 +880,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                             }
                         }
                     }
-                });
+                }
                 // Update UI based on the actively manipulated feature
                 // Prefer the feature that was just dragged/created, otherwise fallback to the farm boundary
                 const activeFeature = e?.features?.[0] || farmFeat;
@@ -776,8 +901,13 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 checkAllStampContainment(updatedId);
             };
 
+            // Inline LineString feature factory shared by stamp snap + hybrid drag snap
+            const makeLine = (coordinates) => ({
+                type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates },
+            });
+
             // draw.render fires every render frame while a vertex is being dragged
-            // Use it for real-time feedback without debouncing
+            // Use it for real-time containment feedback + hybrid snap guide lines
             map.on('draw.render', () => {
                 const stampIds = stampDrawIdsRef.current;
                 if (Object.keys(stampIds).length === 0) return;
@@ -785,32 +915,130 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 const selected = draw.getSelectedIds();
                 const activeStampId = selected.find(id => stampIds[id]) ?? null;
                 checkAllStampContainment(activeStampId);
+
+                // ── Hybrid snap: real-time alignment guide lines during drag ────
+                const alignSrc = map.getSource(STAMP_ALIGN_SOURCE);
+                if (!alignSrc) return;
+                if (!activeStampId) {
+                    alignSrc.setData({ type: 'FeatureCollection', features: [] });
+                    return;
+                }
+                const dragFeat = draw.get(activeStampId);
+                if (!dragFeat) return;
+                const dragCoords = dragFeat.geometry.coordinates[0];
+                const dragLngs   = dragCoords.map(c => c[0]);
+                const dragLats   = dragCoords.map(c => c[1]);
+                const dMinLng = Math.min(...dragLngs), dMaxLng = Math.max(...dragLngs);
+                const dMinLat = Math.min(...dragLats), dMaxLat = Math.max(...dragLats);
+                const SNAP_THRESH = 0.000005;
+                const draggedBlockId = stampIds[activeStampId]?.blockId;
+                const snapLines = [];
+
+                for (const block of blocksRef.current.filter(b => b.geometry && b.id !== draggedBlockId)) {
+                    try {
+                        const bCoords  = block.geometry.coordinates[0];
+                        const bLngs    = bCoords.map(c => c[0]);
+                        const bLats    = bCoords.map(c => c[1]);
+                        const bMinLng  = Math.min(...bLngs), bMaxLng = Math.max(...bLngs);
+                        const bMinLat  = Math.min(...bLats), bMaxLat = Math.max(...bLats);
+
+                        // Edge-to-edge (face) snapping
+                        if (Math.abs(dMinLng - bMaxLng) < SNAP_THRESH)
+                            snapLines.push(makeLine([[bMaxLng, bMinLat - 0.001], [bMaxLng, bMaxLat + 0.001]]));
+                        else if (Math.abs(dMaxLng - bMinLng) < SNAP_THRESH)
+                            snapLines.push(makeLine([[bMinLng, bMinLat - 0.001], [bMinLng, bMaxLat + 0.001]]));
+                        if (Math.abs(dMinLat - bMaxLat) < SNAP_THRESH)
+                            snapLines.push(makeLine([[bMinLng - 0.001, bMaxLat], [bMaxLng + 0.001, bMaxLat]]));
+                        else if (Math.abs(dMaxLat - bMinLat) < SNAP_THRESH)
+                            snapLines.push(makeLine([[bMinLng - 0.001, bMinLat], [bMaxLng + 0.001, bMinLat]]));
+
+                        // Shared-edge alignment (top↔top, bottom↔bottom, left↔left, right↔right)
+                        if (Math.abs(dMaxLat - bMaxLat) < SNAP_THRESH)
+                            snapLines.push(makeLine([[Math.min(dMinLng, bMinLng) - 0.001, bMaxLat], [Math.max(dMaxLng, bMaxLng) + 0.001, bMaxLat]]));
+                        else if (Math.abs(dMinLat - bMinLat) < SNAP_THRESH)
+                            snapLines.push(makeLine([[Math.min(dMinLng, bMinLng) - 0.001, bMinLat], [Math.max(dMaxLng, bMaxLng) + 0.001, bMinLat]]));
+                        if (Math.abs(dMaxLng - bMaxLng) < SNAP_THRESH)
+                            snapLines.push(makeLine([[bMaxLng, Math.min(dMinLat, bMinLat) - 0.001], [bMaxLng, Math.max(dMaxLat, bMaxLat) + 0.001]]));
+                        else if (Math.abs(dMinLng - bMinLng) < SNAP_THRESH)
+                            snapLines.push(makeLine([[bMinLng, Math.min(dMinLat, bMinLat) - 0.001], [bMinLng, Math.max(dMaxLat, bMaxLat) + 0.001]]));
+                    } catch (_) {}
+                }
+                alignSrc.setData({ type: 'FeatureCollection', features: snapLines });
             });
 
             map.on('draw.selectionchange', (e) => {
+                // Clear hybrid snap guide lines whenever selection changes
+                const alignSrc = map.getSource(STAMP_ALIGN_SOURCE);
+                if (alignSrc) alignSrc.setData({ type: 'FeatureCollection', features: [] });
+
+                // Guard: never overwrite draw-mode UI inputs while in stamp mode
+                if (stampModeRef.current === 'stamp') return;
+
                 const activeFeature = e?.features?.[0];
                 if (activeFeature && activeFeature.geometry && activeFeature.geometry.coordinates) {
                     const coords = activeFeature.geometry.coordinates[0];
                     setDrawnSqFt(polygonAreaSqFt(coords));
                     setActiveFeatureId(activeFeature.id);
                     setShowPanel(polygonAreaSqFt(coords) > 100);
+
+                    // Load UI preferences for this specific block
+                    const prefs = loadMapPreferences(activeFeature.id);
+                    setIsPosLocked(prefs.isPosLocked ?? false);
+                    setIsManipLocked(prefs.isManipLocked ?? false);
+                    setAllowDrawOverlap(prefs.allowOverlap ?? false);
+                    if (prefs.bedLengthFt) setBedLengthFt(prefs.bedLengthFt);
+                    if (prefs.drawBedWidthFt) setDrawBedWidthFt(prefs.drawBedWidthFt);
+                    if (prefs.drawPathWidthFt) setDrawPathWidthFt(prefs.drawPathWidthFt);
                 } else if (farmBoundaryRef.current && farmBoundaryRef.current.geometry) {
                     // Fallback to farm boundary if nothing is selected
                     const coords = farmBoundaryRef.current.geometry.coordinates[0];
                     setDrawnSqFt(polygonAreaSqFt(coords));
                     setActiveFeatureId(null);
                     setShowPanel(true);
+
+                    // Load UI preferences for the farm boundary
+                    const prefs = loadMapPreferences('farm_total');
+                    setIsPosLocked(prefs.isPosLocked ?? false);
+                    setIsManipLocked(prefs.isManipLocked ?? false);
+                    setAllowDrawOverlap(prefs.allowOverlap ?? false);
+                    if (prefs.bedLengthFt) setBedLengthFt(prefs.bedLengthFt);
+                    if (prefs.drawBedWidthFt) setDrawBedWidthFt(prefs.drawBedWidthFt);
+                    if (prefs.drawPathWidthFt) setDrawPathWidthFt(prefs.drawPathWidthFt);
+                } else {
+                    // Reset to defaults when drawing a new block
+                    setIsPosLocked(false);
+                    setIsManipLocked(false);
+                    setAllowDrawOverlap(false);
                 }
             });
-            map.on('draw.create', handleDrawUpdate);
+
+            map.on('draw.create', (e) => {
+                // Immediately hydrate the sidebar so it doesn't wait for selectionchange
+                if (e.features && e.features[0] && e.features[0].geometry?.coordinates) {
+                    const feat = e.features[0];
+                    const sqFt = polygonAreaSqFt(feat.geometry.coordinates[0]);
+                    setActiveFeatureId(feat.id);
+                    setDrawnSqFt(sqFt);
+                    setShowPanel(sqFt > 100);
+                }
+                handleDrawUpdate(e);
+            });
+            // draw.create handled above with immediate UI hydration
             map.on('draw.update', handleDrawUpdate);
             map.on('draw.delete', (e) => {
-                // If a stamp draw feature is deleted, clean up our registry
+                let blocksDeleted = false;
                 e?.features?.forEach(f => {
-                    if (stampDrawIdsRef.current[f.id]) {
+                    const stampMeta = stampDrawIdsRef.current[f.id];
+                    if (stampMeta) {
+                        deleteBlock(stampMeta.blockId);
                         delete stampDrawIdsRef.current[f.id];
+                        blocksDeleted = true;
+                    } else {
+                        farmBoundaryRef.current = null;
+                        savePolygon('farm_total', null);
                     }
                 });
+                if (blocksDeleted) setBlocks(loadBlocksForPlan(planId));
                 setDrawnSqFt(0);
                 setShowPanel(false);
             });
@@ -851,10 +1079,20 @@ export default function FarmSatelliteScreen({ navigation, route }) {
 
                 // Click existing blocks to port into auto-fill / draw editor
                 map.on('click', 'existing-blocks-fill', (e) => {
-                    if (stampModeRef.current !== 'auto_fill' && stampModeRef.current !== 'draw') return;
                     const feat = e.features[0];
                     if (!feat || !drawRef.current) return;
-                    const blockId = feat.properties.blockId;
+                    const clickedId = feat.properties.blockId;
+                    const block = blocksRef.current.find(b => b.id === clickedId);
+                    if (block && block.geometry) {
+                        if (block.inputMode === 'autofill') {
+                            if (window.confirm(`Delete auto-fill block "${block.name}"?`)) {
+                                deleteBlock(block.id);
+                                setBlocks(loadBlocksForPlan(planId));
+                            }
+                            return;
+                        }
+                    }
+                    const blockId = clickedId;
                     // If already ported into MapboxDraw, just select it
                     const activeDrawId = Object.keys(stampDrawIdsRef.current).find(
                         id => stampDrawIdsRef.current[id].blockId === blockId
@@ -932,6 +1170,40 @@ export default function FarmSatelliteScreen({ navigation, route }) {
         src.setData({ type: 'FeatureCollection', features: validFeatures });
     }, [blocks, mapReady]);
 
+    // ── Pre-calculate existing pathway gaps whenever blocks change ─────────────
+    useEffect(() => {
+        const bs = blocksRef.current.filter(b => b.geometry);
+        const hGaps = new Set();
+        const vGaps = new Set();
+        for (let i = 0; i < bs.length; i++) {
+            const ci = bs[i].geometry.coordinates[0];
+            const lngsI = ci.map(c => c[0]);
+            const latsI = ci.map(c => c[1]);
+            const aMinLng = Math.min(...lngsI), aMaxLng = Math.max(...lngsI);
+            const aMinLat = Math.min(...latsI), aMaxLat = Math.max(...latsI);
+            for (let j = i + 1; j < bs.length; j++) {
+                try {
+                    const cj = bs[j].geometry.coordinates[0];
+                    const lngsJ = cj.map(c => c[0]);
+                    const latsJ = cj.map(c => c[1]);
+                    const bMinLng = Math.min(...lngsJ), bMaxLng = Math.max(...lngsJ);
+                    const bMinLat = Math.min(...latsJ), bMaxLat = Math.max(...latsJ);
+                    // horizontal gap: right edge of one to left edge of another
+                    const hGap1 = Math.abs(bMinLng - aMaxLng);
+                    const hGap2 = Math.abs(aMinLng - bMaxLng);
+                    if (hGap1 > 0.000001) hGaps.add(parseFloat(hGap1.toFixed(8)));
+                    if (hGap2 > 0.000001) hGaps.add(parseFloat(hGap2.toFixed(8)));
+                    // vertical gap: top edge of one to bottom edge of another
+                    const vGap1 = Math.abs(bMinLat - aMaxLat);
+                    const vGap2 = Math.abs(aMinLat - bMaxLat);
+                    if (vGap1 > 0.000001) vGaps.add(parseFloat(vGap1.toFixed(8)));
+                    if (vGap2 > 0.000001) vGaps.add(parseFloat(vGap2.toFixed(8)));
+                } catch (_) {}
+            }
+        }
+        pathwayGapsRef.current = { horizontal: [...hGaps], vertical: [...vGaps] };
+    }, [blocks]);
+
     // ── Stamp mode: mouse-move preview + click-to-stamp ──────────────────────
     useEffect(() => {
         const map = mapRef.current;
@@ -948,26 +1220,12 @@ export default function FarmSatelliteScreen({ navigation, route }) {
 
             const moveHandler = (e) => {
                 if (stampModeRef.current !== 'stamp') return;
-                // Suppress preview ONLY if hovering over a vertex or an existing stamp block
-                const features = map.queryRenderedFeatures(e.point);
-                const isEditingDraw = features.some(f => {
-                    if (!f.source || !f.source.includes('mapbox-gl-draw')) return false;
-                    // Vertices/midpoints are Points
-                    if (f.geometry && f.geometry.type === 'Point') return true;
-                    // Stamp blocks are explicitly registered
-                    const drawId = f.properties && (f.properties.id || f.properties.parent);
-                    return stampDrawIdsRef.current && !!stampDrawIdsRef.current[drawId];
-                });
-                if (isEditingDraw) {
-                    updateStampPreview(map, null);
-                    return;
-                }
                 const turf = window.turf;
                 let { lng, lat: lt } = e.lngLat;
                 const { widthFt, lengthFt, orientation } = stampParamsRef.current;
 
                 // ── Magnetic alignment snap ───────────────────────────────
-                const SNAP_THRESH = 0.00002;
+                const SNAP_THRESH = 0.000005;
                 const snapLines = [];
                 const FT_TO_M = 0.3048;
                 const halfW = ((orientation === 'NS' ? widthFt : lengthFt) * FT_TO_M) / 2;
@@ -978,6 +1236,8 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 let stampMinLng = lng - dLng, stampMaxLng = lng + dLng;
                 let stampMinLat = lt  - dLat, stampMaxLat = lt  + dLat;
 
+                const { horizontal: hGapList, vertical: vGapList } = pathwayGapsRef.current;
+
                 for (const block of blocksRef.current.filter(b => b.geometry)) {
                     try {
                         const coords = block.geometry.coordinates[0];
@@ -985,19 +1245,84 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         const lats = coords.map(c => c[1]);
                         const bMinLng = Math.min(...lngs), bMaxLng = Math.max(...lngs);
                         const bMinLat = Math.min(...lats), bMaxLat = Math.max(...lats);
+                        const bCtrLng = (bMinLng + bMaxLng) / 2;
+                        const bCtrLat = (bMinLat + bMaxLat) / 2;
+
+                        // ── Edge-to-edge (face) snapping ─────────────────────
                         if (Math.abs(stampMinLng - bMaxLng) < SNAP_THRESH) {
+                            // left face of stamp → right face of block
                             lng = bMaxLng + dLng; stampMinLng = lng - dLng; stampMaxLng = lng + dLng;
                             snapLines.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[bMaxLng, bMinLat - 0.001], [bMaxLng, bMaxLat + 0.001]] } });
                         } else if (Math.abs(stampMaxLng - bMinLng) < SNAP_THRESH) {
+                            // right face of stamp → left face of block
                             lng = bMinLng - dLng; stampMinLng = lng - dLng; stampMaxLng = lng + dLng;
                             snapLines.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[bMinLng, bMinLat - 0.001], [bMinLng, bMaxLat + 0.001]] } });
                         }
                         if (Math.abs(stampMinLat - bMaxLat) < SNAP_THRESH) {
-                            lt = bMaxLat + dLat;
+                            // bottom face of stamp → top face of block
+                            lt = bMaxLat + dLat; stampMinLat = lt - dLat; stampMaxLat = lt + dLat;
                             snapLines.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[bMinLng - 0.001, bMaxLat], [bMaxLng + 0.001, bMaxLat]] } });
                         } else if (Math.abs(stampMaxLat - bMinLat) < SNAP_THRESH) {
-                            lt = bMinLat - dLat;
+                            // top face of stamp → bottom face of block
+                            lt = bMinLat - dLat; stampMinLat = lt - dLat; stampMaxLat = lt + dLat;
                             snapLines.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[bMinLng - 0.001, bMinLat], [bMaxLng + 0.001, bMinLat]] } });
+                        }
+
+                        // ── Identical-edge alignment (top↔top, bottom↔bottom, left↔left, right↔right) ──
+                        if (Math.abs(stampMaxLat - bMaxLat) < SNAP_THRESH) {
+                            // top edges aligned
+                            lt = bMaxLat - dLat; stampMinLat = lt - dLat; stampMaxLat = lt + dLat;
+                            snapLines.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[Math.min(stampMinLng, bMinLng) - 0.001, bMaxLat], [Math.max(stampMaxLng, bMaxLng) + 0.001, bMaxLat]] } });
+                        } else if (Math.abs(stampMinLat - bMinLat) < SNAP_THRESH) {
+                            // bottom edges aligned
+                            lt = bMinLat + dLat; stampMinLat = lt - dLat; stampMaxLat = lt + dLat;
+                            snapLines.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[Math.min(stampMinLng, bMinLng) - 0.001, bMinLat], [Math.max(stampMaxLng, bMaxLng) + 0.001, bMinLat]] } });
+                        }
+                        if (Math.abs(stampMaxLng - bMaxLng) < SNAP_THRESH) {
+                            // right edges aligned
+                            lng = bMaxLng - dLng; stampMinLng = lng - dLng; stampMaxLng = lng + dLng;
+                            snapLines.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[bMaxLng, Math.min(stampMinLat, bMinLat) - 0.001], [bMaxLng, Math.max(stampMaxLat, bMaxLat) + 0.001]] } });
+                        } else if (Math.abs(stampMinLng - bMinLng) < SNAP_THRESH) {
+                            // left edges aligned
+                            lng = bMinLng + dLng; stampMinLng = lng - dLng; stampMaxLng = lng + dLng;
+                            snapLines.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[bMinLng, Math.min(stampMinLat, bMinLat) - 0.001], [bMinLng, Math.max(stampMaxLat, bMaxLat) + 0.001]] } });
+                        }
+
+                        // ── Equidistant (pathway mirroring) snapping ─────────
+                        // Horizontal equidistant: stamp center vs block center on lng axis
+                        const dxCenter = Math.abs(lng - bCtrLng);
+                        for (const gap of hGapList) {
+                            // Check if stamp is near block-right + gap + halfW (right-side mirror)
+                            const targetLngR = bMaxLng + gap + dLng;
+                            if (Math.abs(lng - targetLngR) < SNAP_THRESH * 3) {
+                                lng = targetLngR; stampMinLng = lng - dLng; stampMaxLng = lng + dLng;
+                                snapLines.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[bMaxLng, bCtrLat], [stampMinLng, bCtrLat]] } });
+                                break;
+            }
+                            // Check if stamp is near block-left - gap - halfW (left-side mirror)
+                            const targetLngL = bMinLng - gap - dLng;
+                            if (Math.abs(lng - targetLngL) < SNAP_THRESH * 3) {
+                                lng = targetLngL; stampMinLng = lng - dLng; stampMaxLng = lng + dLng;
+                                snapLines.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[stampMaxLng, bCtrLat], [bMinLng, bCtrLat]] } });
+                                break;
+                            }
+                        }
+                        // Vertical equidistant: stamp center vs block center on lat axis
+                        for (const gap of vGapList) {
+                            // Above block
+                            const targetLatT = bMaxLat + gap + dLat;
+                            if (Math.abs(lt - targetLatT) < SNAP_THRESH * 3) {
+                                lt = targetLatT; stampMinLat = lt - dLat; stampMaxLat = lt + dLat;
+                                snapLines.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[bCtrLng, bMaxLat], [bCtrLng, stampMinLat]] } });
+                                break;
+                            }
+                            // Below block
+                            const targetLatB = bMinLat - gap - dLat;
+                            if (Math.abs(lt - targetLatB) < SNAP_THRESH * 3) {
+                                lt = targetLatB; stampMinLat = lt - dLat; stampMaxLat = lt + dLat;
+                                snapLines.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[bCtrLng, stampMaxLat], [bCtrLng, bMinLat]] } });
+                                break;
+                            }
                         }
                     } catch (_) {}
                 }
@@ -1036,6 +1361,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 // Prevent stamping ONLY if interacting with a vertex or existing stamp block
                 const features = map.queryRenderedFeatures(e.point);
                 const isEditingDraw = features.some(f => {
+                    if (f.layer && f.layer.id === 'existing-blocks-fill') return true;
                     if (!f.source || !f.source.includes('mapbox-gl-draw')) return false;
                     if (f.geometry && f.geometry.type === 'Point') return true;
                     const drawId = f.properties && (f.properties.id || f.properties.parent);
@@ -1086,7 +1412,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 }
                 const blockId = generateBlockId();
                 const blockName = finalName;
-                const bedCount = Math.max(1, Math.round((widthFt * lengthFt) / (100 * 2.5) * 0.7));
+                const bedCount = suggestBeds(widthFt * lengthFt, 100, 2.5, 4);
 
                 // Run initial containment check
                 const farmBoundary = farmBoundaryRef.current;
@@ -1167,9 +1493,9 @@ export default function FarmSatelliteScreen({ navigation, route }) {
         };
     }, [token, initMap]);
 
-    // ── Auto-zoom to saved blocks whenever blocks or map readiness changes ────
+    // ── Auto-zoom to saved blocks on initial load only ────
     useEffect(() => {
-        if (!mapReady || !mapRef.current || !window.turf) return;
+        if (!mapReady || !mapRef.current || !window.turf || hasInitiallyZoomedRef.current) return;
         try {
             const features = blocks
                 .filter(b => b.geometry)
@@ -1178,6 +1504,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             const fc = window.turf.featureCollection(features);
             const bbox = window.turf.bbox(fc);
             mapRef.current.fitBounds(bbox, { padding: 50, maxZoom: 18 });
+            hasInitiallyZoomedRef.current = true;
         } catch (_) { /* turf may throw on degenerate geometries */ }
     }, [blocks, mapReady]);
 
@@ -1189,6 +1516,33 @@ export default function FarmSatelliteScreen({ navigation, route }) {
 
     const handleClearDraw = () => {
         drawRef.current?.deleteAll();
+        setDrawnSqFt(0);
+        setShowPanel(false);
+        setActiveFeatureId(null);
+        setIsPosLocked(false);
+        setIsManipLocked(false);
+        setAllowOverlap(false);
+    };
+
+    const handleDeleteActiveFeature = (featureId) => {
+        if (!drawRef.current || !featureId) return;
+
+        let blocksDeleted = false;
+        const stampMeta = stampDrawIdsRef.current[featureId];
+        
+        if (stampMeta) {
+            deleteBlock(stampMeta.blockId);
+            delete stampDrawIdsRef.current[featureId];
+            blocksDeleted = true;
+        } else {
+            farmBoundaryRef.current = null;
+            savePolygon('farm_total', null);
+        }
+
+        drawRef.current.delete([featureId]);
+        if (blocksDeleted) {
+            setBlocks(loadBlocksForPlan(planId));
+        }
         setDrawnSqFt(0);
         setShowPanel(false);
         setActiveFeatureId(null);
@@ -1353,6 +1707,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 bedWidthFt: parseFloat(afTargetBedWidthFt) || 2.5,
                 pathWidthFt: pathW,
                 maximize: afMaximize,
+                preferredOrientation: afPreferredOrientation,
             });
 
             // Sort beds geographically: West-to-East (columns), then North-to-South (rows)
@@ -1409,7 +1764,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
         } finally {
             setAutofillRunning(false);
         }
-    }, [afTargetBedLengthFt, afPathWidthFt, afMaximize]);
+    }, [afTargetBedLengthFt, afPathWidthFt, afMaximize, afPreferredOrientation, afTargetBedWidthFt]);
 
     // Sync Auto-Fill hover highlights between Mapbox and React
     useEffect(() => {
@@ -1794,6 +2149,31 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                 </Text>
                             </TouchableOpacity>
 
+                            <View style={styles.autofillSettingsRow}>
+                                <Text style={styles.autofillSettingsLabel}>Preferred Orientation</Text>
+                                <View style={{ flexDirection: 'row', gap: 6 }}>
+                                    {['Auto', 'NS', 'EW'].map(opt => (
+                                        <TouchableOpacity
+                                            key={opt}
+                                            id={`af-orientation-${opt.toLowerCase()}`}
+                                            onPress={() => setAfPreferredOrientation(opt)}
+                                            style={[
+                                                styles.autofillMaximizeBtn,
+                                                { paddingHorizontal: 10, paddingVertical: 5, minWidth: 44 },
+                                                afPreferredOrientation === opt && styles.autofillMaximizeBtnActive,
+                                            ]}
+                                        >
+                                            <Text style={[
+                                                styles.autofillMaximizeBtnText,
+                                                afPreferredOrientation === opt && styles.autofillMaximizeBtnTextActive,
+                                            ]}>
+                                                {opt === 'NS' ? 'N–S' : opt === 'EW' ? 'E–W' : 'Auto'}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    ))}
+                                </View>
+                            </View>
+
                             {autofillBeds.length > 0 ? (
                                 <View style={styles.autofillResultSection}>
                                     <Text style={styles.autofillResultTitle}>
@@ -1864,6 +2244,10 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                 setIsManipLocked={setIsManipLocked}
                                 onMoveBackward={handleMoveBoundaryBackward}
                                 onMoveForward={handleMoveBoundaryForward}
+                                allowOverlap={allowDrawOverlap}
+                                setAllowOverlap={setAllowDrawOverlap}
+                                isSavedBlock={activeFeatureId != null && !!stampDrawIdsRef.current[activeFeatureId]}
+                                onDeleteBlock={() => handleDeleteActiveFeature(activeFeatureId)}
                             />
                         </View>
                     )}
@@ -1880,41 +2264,18 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                 setOrientation={setStampOrientation}
                                 stampCount={stampCount}
                                 lastStampName={lastStampName}
-                                allowOverlap={allowOverlap}
-                                setAllowOverlap={setAllowOverlap}
+                                allowOverlap={allowStampOverlap}
+                                setAllowOverlap={setAllowStampOverlap}
                             />
                         </View>
                     )}
 
-                    {/* Block list overlay — existing blocks with polygon status */}
-                    {blocks.length > 0 && (
-                        <View style={styles.blockBadgeRow}>
-                            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                                <View style={{ flexDirection: 'row', gap: 6, padding: 8 }}>
-                                    {blocks.map(b => {
-                                        const polygons = loadPolygons();
-                                        const hasPoly = !!polygons[b.id];
-                                        return (
-                                            <TouchableOpacity
-                                                key={b.id}
-                                                style={[styles.blockBadge, hasPoly && styles.blockBadgeActive]}
-                                                onPress={() => navigation.navigate('BlockDetail', { block: b, farmProfile })}
-                                            >
-                                                <Text style={styles.blockBadgeText}>
-                                                    {hasPoly ? '◉' : '○'} {b.name}
-                                                </Text>
-                                            </TouchableOpacity>
-                                        );
-                                    })}
-                                </View>
-                            </ScrollView>
-                        </View>
-                    )}
                 </View>
             )}
         </View>
     );
 }
+
 
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#F0EDE6' },
@@ -2079,16 +2440,14 @@ const styles = StyleSheet.create({
     drawCustomiseBtnText: { fontSize: 11, color: Colors.primaryGreen, fontWeight: '700', textDecorationLine: 'underline' },
     drawClearBtn: { paddingVertical: 6, alignItems: 'center' },
     drawClearBtnText: { fontSize: 11, color: Colors.mutedText },
+    drawDeleteBtn: { marginTop: 6, paddingVertical: 8, alignItems: 'center', backgroundColor: 'rgba(183,28,28,0.12)', borderRadius: 8, borderWidth: 1, borderColor: 'rgba(183,28,28,0.3)' },
+    drawDeleteBtnText: { fontSize: 12, fontWeight: '800', color: '#C62828' },
     drawCheckRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 5, gap: 6 },
     drawCheckBox: { fontSize: 14, color: Colors.offWhite },
     drawCheckLabel: { fontSize: 12, color: Colors.offWhite, flex: 1 },
     drawZIndexRow: { flexDirection: 'column', gap: 6, paddingVertical: 6, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.1)', marginTop: 4 },
     drawZIndexLink: { fontSize: 11, color: '#81C784', textDecorationLine: 'underline' },
 
-    blockBadgeRow: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(245,240,225,0.9)' },
-    blockBadge: { paddingVertical: 5, paddingHorizontal: 10, borderRadius: Radius.full, backgroundColor: 'rgba(45,79,30,0.08)', borderWidth: 1, borderColor: 'rgba(45,79,30,0.15)' },
-    blockBadgeActive: { backgroundColor: Colors.primaryGreen, borderColor: Colors.primaryGreen },
-    blockBadgeText: { fontSize: 10, fontWeight: '700', color: Colors.primaryGreen },
 
     nonWebNote: { flex: 1, padding: 32, alignItems: 'center', justifyContent: 'center', gap: 12 },
     nonWebIcon: { fontSize: 52 },

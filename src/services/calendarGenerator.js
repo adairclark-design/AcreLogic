@@ -60,6 +60,8 @@ export async function generateBedCalendar(bedNumber, successions, farmProfile, b
         const isCoverCrop = crop.feed_class === 'cover_crop';
         const isTransplant = crop.seed_type === 'TP';
         let startDate = succ.start_date;
+        const fraction = succ.coverage_fraction ?? 1.0;
+        const effectiveBedFt = bedLengthFt * fraction;
 
         // Seed-start weeks: support both field name variants
         const seedStartWeeks = crop.seed_start_weeks_before_transplant ?? crop.seed_start_weeks ?? null;
@@ -170,22 +172,23 @@ export async function generateBedCalendar(bedNumber, successions, farmProfile, b
                 dtm: crop.dtm,
                 igd,
                 harvest_window_days: harvestWindow,
-                seed_amount_label: formatSeedAmount(crop, bedLengthFt, true),
-                seed_amount_oz: computeSeedOz(crop, bedLengthFt),
-                plant_count: computePlantCount(crop, bedLengthFt),
+                seed_amount_label: formatSeedAmount(crop, effectiveBedFt, true),
+                seed_amount_oz: computeSeedOz(crop, effectiveBedFt),
+                plant_count: computePlantCount(crop, effectiveBedFt),
                 row_count: crop.rows_per_30in_bed,
                 spacing_label: formatSpacing(crop),
                 jang_config_label: null,
                 special_notes: `Sow indoors ${seedStartWeeks} wks before ${formatDateDisplay(startDate)} transplant`,
                 transplant_date: startDate,
                 wasRebased,
+                coverage_fraction: fraction,
             });
         }
 
         // ── Main action entry (DS, Transplant, Cover Crop) ───────────────────
         const action = isCoverCrop ? 'cover_crop' : (isTransplant ? 'transplant' : 'direct_seed');
-        const plantCount = computePlantCount(crop, bedLengthFt);
-        const seedAmountLabel = formatSeedAmount(crop, bedLengthFt, false);
+        const plantCount = computePlantCount(crop, effectiveBedFt);
+        const seedAmountLabel = formatSeedAmount(crop, effectiveBedFt, false);
         const jangLabel = buildJangLabel(crop);
         const specialNotes = buildSpecialNotes(crop);
 
@@ -204,7 +207,7 @@ export async function generateBedCalendar(bedNumber, successions, farmProfile, b
             igd,
             harvest_window_days: harvestWindow,
             seed_amount_label: seedAmountLabel,
-            seed_amount_oz: computeSeedOz(crop, bedLengthFt),
+            seed_amount_oz: computeSeedOz(crop, effectiveBedFt),
             plant_count: isTransplant ? plantCount : null,
             row_count: isCoverCrop ? null : crop.rows_per_30in_bed,
             spacing_label: formatSpacing(crop),
@@ -216,6 +219,7 @@ export async function generateBedCalendar(bedNumber, successions, farmProfile, b
             is_auto_generated: succ.is_auto_generated ?? false,
             wasRebased,
             rescuedViaNursery,
+            coverage_fraction: fraction,
         });
         
         // ── NEW: Explicit Harvest Event ──────────────────────────────────────
@@ -354,14 +358,12 @@ function formatSeedAmount(crop, bedLengthFt, forSeedStart = false) {
 }
 
 function buildJangLabel(crop) {
-    if (!crop.jang_model) return null;
-    if (crop.jang_model === 'broadcast') return 'Broadcast Seeder';
-    const parts = [crop.jang_model ?? ''];
-    if (crop.jang_wheel) parts.push(crop.jang_wheel);
-    const fp = crop.jang_finger ? `F${crop.jang_finger.replace('F', '')}` : '';
-    const bp = crop.jang_brush ? `B${crop.jang_brush.replace('B', '')}` : '';
-    if (fp || bp) parts.push(`${fp}${bp}`);
-    return parts.filter(Boolean).join(' ');
+    if (!crop.jang_seeders || !Array.isArray(crop.jang_seeders) || crop.jang_seeders.length === 0) return null;
+    return crop.jang_seeders.map(seeder => {
+        if (seeder.model === 'broadcast') return '🖐️ Hand / Spreader';
+        if (!seeder.roller) return 'Unknown Config';
+        return `⚙️ ${seeder.roller} · ${seeder.front}F/${seeder.rear}R${seeder.label ? ` (${seeder.label})` : ''}`;
+    }).join('  OR  ');
 }
 
 function formatSpacing(crop) {

@@ -145,6 +145,7 @@ export async function calculateBedYield(bedInfo, successions, farmProfile, prici
             gross_revenue_mid: Math.round(revenueMid),
             gross_revenue_high: Math.round(revenueHigh),
             is_auto_generated: succ.is_auto_generated ?? false,
+            coverage_fraction: fraction,
             display_line: buildYieldDisplayLine(crop, bedNumber, yieldLbsLow, yieldLbsHigh, yieldBunches, organicPriceLb, organicPriceBunch, bedDaysUsed, revenueLow, revenueHigh),
         });
     }

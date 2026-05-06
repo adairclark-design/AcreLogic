@@ -179,7 +179,7 @@ function repeatPenalty(crop, farmCropCount, diversityWeight) {
 export async function getSuccessionCandidatesRanked(bedState, farmProfile, options = {}) {
     const { successions = [] } = bedState;
     const { lat = 45.5, first_frost_date } = farmProfile;
-    const { forceSeasonClass, includeCovers = true, maxResults = 8, strategy, farmUsedCategories, farmCropCount, shelterType = 'none' } = options;
+    const { forceSeasonClass, includeCovers = true, maxResults = 8, strategy, farmUsedCategories, farmCropCount, shelterType = 'none', gapEndDate = null } = options;
 
     // Resolve strategy weights
     const strat = AUTOFILL_STRATEGIES.find(s => s.id === strategy) ?? DEFAULT_STRATEGY;
@@ -207,9 +207,18 @@ export async function getSuccessionCandidatesRanked(bedState, farmProfile, optio
     }
 
     // Remaining frost-free days from nextStartDate
-    let remainingDays = getRemainingFrostFreeDays(farmProfile, new Date(nextStartDate));
-    if (shelterType === 'rowCover') remainingDays += 7;
-    else if (shelterType === 'greenhouse') remainingDays += 21;
+    // When a gap is targeted, bound against the gap's end_date so crops aren't evaluated
+    // against the full frost-free season — they must fit within the actual open window.
+    let remainingDays;
+    const gapEndDateObj = gapEndDate ? new Date(gapEndDate) : null;
+    const gapEndDateValid = gapEndDateObj && !isNaN(gapEndDateObj.getTime());
+    if (gapEndDateValid) {
+        remainingDays = Math.max(0, Math.round((gapEndDateObj - new Date(nextStartDate)) / 86400000));
+    } else {
+        remainingDays = getRemainingFrostFreeDays(farmProfile, new Date(nextStartDate));
+        if (shelterType === 'rowCover') remainingDays += 7;
+        else if (shelterType === 'greenhouse') remainingDays += 21;
+    }
 
     // Detect season class for this window
     const seasonClass = forceSeasonClass ?? getSeasonClass(nextStartDate, lat);
@@ -234,7 +243,7 @@ export async function getSuccessionCandidatesRanked(bedState, farmProfile, optio
         candidates.map(async (crop) => scoreCrop(
             crop, previousCrop, successions, farmProfile, nextStartDate, remainingDays,
             strat, farmUsedCategories ?? new Set(), farmCropCount ?? {},
-            options.priorYearCrops ?? [], options
+            options.priorYearCrops ?? [], { ...options, gapEndDate }
         ))
     );
 
@@ -343,11 +352,17 @@ async function scoreCrop(crop, previousCrop, successions, farmProfile, nextStart
         cropStartDate = idealStart;
     }
 
-    let actualRemainingDays = getRemainingFrostFreeDays(farmProfile, new Date(cropStartDate));
-    // Re-add shelter offsets to actual timeline
-    if (options && options.shelterType) {
-        if (options.shelterType === 'rowCover') actualRemainingDays += 7;
-        else if (options.shelterType === 'greenhouse') actualRemainingDays += 21;
+    // When a gap end date is provided, bound the remaining days to the gap window — not the season end.
+    let actualRemainingDays;
+    const _gapEndObj = options?.gapEndDate ? new Date(options.gapEndDate) : null;
+    const _gapEndValid = _gapEndObj && !isNaN(_gapEndObj.getTime());
+    if (_gapEndValid) {
+        actualRemainingDays = Math.max(0, Math.round((_gapEndObj - new Date(cropStartDate)) / 86400000));
+    } else {
+        actualRemainingDays = getRemainingFrostFreeDays(farmProfile, new Date(cropStartDate));
+        // Re-add shelter offsets to actual timeline
+        if (options?.shelterType === 'rowCover') actualRemainingDays += 7;
+        else if (options?.shelterType === 'greenhouse') actualRemainingDays += 21;
     }
 
     // ── 4. Season class fit ─────────────────────────────────────────────────
