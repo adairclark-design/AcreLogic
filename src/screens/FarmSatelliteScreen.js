@@ -423,6 +423,13 @@ export default function FarmSatelliteScreen({ navigation, route }) {
     const activeBlockIdRef = useRef(null);
     // Dimension label state for the most-recently-dragged stamp
     const [activeDimLabel, setActiveDimLabel] = useState(null); // { w, h } in ft
+    // ── Undo / Redo history stack ──────────────────────────────────────────
+    // Each entry: { farmGeometry: GeoJSON|null, stamps: { [blockId]: GeoJSON } }
+    // Snapshots are pushed BEFORE each geometry-mutating event so we can rewind.
+    const historyStack = useRef([]);
+    const futureStack  = useRef([]);
+    const [canUndo, setCanUndo] = useState(false);
+    const [canRedo, setCanRedo] = useState(false);
 
     const suggestedBeds = drawnSqFt > 0 ? suggestBeds(drawnSqFt, parseFloat(bedLengthFt) || 100, parseFloat(drawBedWidthFt) || 2.5, parseFloat(drawPathWidthFt) || 2) : 0;
 
@@ -475,9 +482,115 @@ export default function FarmSatelliteScreen({ navigation, route }) {
     const activeFeatureIdRef = useRef(activeFeatureId);
     useEffect(() => { activeFeatureIdRef.current = activeFeatureId; }, [activeFeatureId]);
 
+    // ── Undo / Redo helpers ───────────────────────────────────────────────────
+    // Captures full map geometry state BEFORE a mutation so we can rewind to it.
+    const pushHistory = useCallback(() => {
+        const draw = drawRef.current;
+        const snap = {
+            farmGeometry: farmBoundaryRef.current?.geometry ?? null,
+            stamps: Object.fromEntries(
+                Object.entries(stampDrawIdsRef.current).map(([drawId, meta]) => {
+                    const feat = draw?.get(drawId);
+                    return [meta.blockId, feat?.geometry ?? null];
+                })
+            ),
+        };
+        historyStack.current = [...historyStack.current.slice(-29), snap];
+        futureStack.current = []; // clear redo branch on any new action
+        setCanUndo(true);
+        setCanRedo(false);
+    }, []);
+
+    const applySnapshot = useCallback((snap) => {
+        const draw = drawRef.current;
+        if (!draw) return;
+        // Restore farm boundary
+        if (snap.farmGeometry) {
+            const all = draw.getAll();
+            const farmFeat = all.features.find(f => !stampDrawIdsRef.current[f.id]);
+            if (farmFeat) {
+                draw.add({ id: farmFeat.id, type: 'Feature', properties: farmFeat.properties ?? {}, geometry: snap.farmGeometry });
+            }
+            farmBoundaryRef.current = { type: 'Feature', properties: {}, geometry: snap.farmGeometry };
+            savePolygon('farm_total', snap.farmGeometry);
+            const coords = snap.farmGeometry.coordinates[0];
+            setDrawnSqFt(polygonAreaSqFt(coords));
+        } else {
+            const all = draw.getAll();
+            all.features.filter(f => !stampDrawIdsRef.current[f.id]).forEach(f => draw.delete(f.id));
+            farmBoundaryRef.current = null;
+            savePolygon('farm_total', null);
+            setDrawnSqFt(0);
+            setShowPanel(false);
+        }
+        // Restore each stamp block
+        Object.entries(snap.stamps).forEach(([blockId, geo]) => {
+            const drawId = Object.keys(stampDrawIdsRef.current).find(id => stampDrawIdsRef.current[id].blockId === blockId);
+            if (!drawId || !geo) return;
+            draw.add({ id: drawId, type: 'Feature', properties: {}, geometry: geo });
+            savePolygon(blockId, geo);
+            const blk = blocksRef.current.find(b => b.id === blockId);
+            if (blk) saveBlock({ ...blk, geometry: geo });
+        });
+        setBlocks(loadBlocksForPlan(planId));
+    }, [planId]);
+
+    const handleUndo = useCallback(() => {
+        if (historyStack.current.length === 0) return;
+        // Snapshot current state into future before rewinding
+        const draw = drawRef.current;
+        const currentSnap = {
+            farmGeometry: farmBoundaryRef.current?.geometry ?? null,
+            stamps: Object.fromEntries(
+                Object.entries(stampDrawIdsRef.current).map(([drawId, meta]) => {
+                    const feat = draw?.get(drawId);
+                    return [meta.blockId, feat?.geometry ?? null];
+                })
+            ),
+        };
+        futureStack.current = [currentSnap, ...futureStack.current.slice(0, 29)];
+        const prev = historyStack.current[historyStack.current.length - 1];
+        historyStack.current = historyStack.current.slice(0, -1);
+        applySnapshot(prev);
+        setCanUndo(historyStack.current.length > 0);
+        setCanRedo(true);
+    }, [applySnapshot]);
+
+    const handleRedo = useCallback(() => {
+        if (futureStack.current.length === 0) return;
+        const draw = drawRef.current;
+        const currentSnap = {
+            farmGeometry: farmBoundaryRef.current?.geometry ?? null,
+            stamps: Object.fromEntries(
+                Object.entries(stampDrawIdsRef.current).map(([drawId, meta]) => {
+                    const feat = draw?.get(drawId);
+                    return [meta.blockId, feat?.geometry ?? null];
+                })
+            ),
+        };
+        historyStack.current = [...historyStack.current.slice(-29), currentSnap];
+        const next = futureStack.current[0];
+        futureStack.current = futureStack.current.slice(1);
+        applySnapshot(next);
+        setCanUndo(true);
+        setCanRedo(futureStack.current.length > 0);
+    }, [applySnapshot]);
+
     // ── Escape key exits stamp mode; Delete/Backspace trashes selected feature ─
     useEffect(() => {
         const handleKeyDown = (e) => {
+            // Undo: Ctrl+Z / Cmd+Z
+            if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
+                e.preventDefault();
+                handleUndo();
+                return;
+            }
+            // Redo: Ctrl+Y / Cmd+Y / Ctrl+Shift+Z / Cmd+Shift+Z
+            if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.key === 'z' && e.shiftKey))) {
+                e.preventDefault();
+                handleRedo();
+                return;
+            }
             if (e.key === 'Escape' && stampModeRef.current === 'stamp') {
                 setMapMode('draw');
                 const map = mapRef.current;
@@ -491,10 +604,6 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             if ((e.key === 'Delete' || e.key === 'Backspace') && drawRef.current) {
                 const tag = document.activeElement?.tagName?.toLowerCase();
                 if (tag === 'input' || tag === 'textarea') return;
-                
-                // Native mapbox behavior in direct_select allows deleting individual vertices.
-                // But we want to explicitly delete the entire active feature if the user presses delete
-                // and it's a known block. We'll delegate to our forceful deletion method.
                 if (activeFeatureIdRef.current) {
                     handleDeleteActiveFeature(activeFeatureIdRef.current);
                 } else {
@@ -505,7 +614,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, []);
+    }, [handleUndo, handleRedo]);
 
     // ── Dynamic script loader ────────────────────────────────────────────────
     function loadScript(src) {
@@ -1071,6 +1180,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             });
 
             map.on('draw.create', (e) => {
+                pushHistory(); // snapshot before create commits
                 // Immediately hydrate the sidebar so it doesn't wait for selectionchange
                 if (e.features && e.features[0] && e.features[0].geometry?.coordinates) {
                     const feat = e.features[0];
@@ -1082,8 +1192,9 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 handleDrawUpdate(e);
             });
             // draw.create handled above with immediate UI hydration
-            map.on('draw.update', handleDrawUpdate);
+            map.on('draw.update', (e) => { pushHistory(); handleDrawUpdate(e); });
             map.on('draw.delete', (e) => {
+                pushHistory(); // snapshot before delete so we can undo it
                 let blocksDeleted = false;
                 e?.features?.forEach(f => {
                     const stampMeta = stampDrawIdsRef.current[f.id];
@@ -2150,6 +2261,30 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         </View>
                     )}
 
+                    {/* Undo / Redo buttons — float below the native MapboxDraw controls (top-left) */}
+                    {mapReady && (
+                        <View style={styles.undoRedoBar}>
+                            <TouchableOpacity
+                                id="map-undo-btn"
+                                onPress={handleUndo}
+                                disabled={!canUndo}
+                                style={[styles.undoRedoBtn, !canUndo && styles.undoRedoBtnDisabled]}
+                                accessibilityLabel="Undo"
+                            >
+                                <Text style={styles.undoRedoBtnText}>↩</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                id="map-redo-btn"
+                                onPress={handleRedo}
+                                disabled={!canRedo}
+                                style={[styles.undoRedoBtn, !canRedo && styles.undoRedoBtnDisabled]}
+                                accessibilityLabel="Redo"
+                            >
+                                <Text style={styles.undoRedoBtnText}>↪</Text>
+                            </TouchableOpacity>
+                        </View>
+                    )}
+
                     {/* Auto-Fill Settings Card — persistent floating panel in auto_fill mode */}
                     {mapMode === 'auto_fill' && (
                         <View style={styles.autofillSettingsCard}>
@@ -2506,6 +2641,38 @@ const styles = StyleSheet.create({
     drawZIndexRow: { flexDirection: 'column', gap: 6, paddingVertical: 6, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.1)', marginTop: 4 },
     drawZIndexLink: { fontSize: 11, color: '#81C784', textDecorationLine: 'underline' },
 
+    // Undo / Redo floating button bar (sits below MapboxDraw's native top-left controls)
+    undoRedoBar: {
+        position: 'absolute',
+        top: 100,   // Mapbox nav control is ~96px tall; sit just below it
+        left: 10,
+        flexDirection: 'column',
+        gap: 2,
+        zIndex: 50,
+    },
+    undoRedoBtn: {
+        width: 29,
+        height: 29,
+        backgroundColor: '#fff',
+        borderRadius: 4,
+        borderWidth: 1,
+        borderColor: 'rgba(0,0,0,0.25)',
+        alignItems: 'center',
+        justifyContent: 'center',
+        // Subtle drop shadow to match Mapbox control style
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.15,
+        shadowRadius: 2,
+    },
+    undoRedoBtnDisabled: {
+        opacity: 0.35,
+    },
+    undoRedoBtnText: {
+        fontSize: 15,
+        color: '#333',
+        lineHeight: 18,
+    },
 
     nonWebNote: { flex: 1, padding: 32, alignItems: 'center', justifyContent: 'center', gap: 12 },
     nonWebIcon: { fontSize: 52 },
