@@ -433,6 +433,9 @@ export default function FarmSatelliteScreen({ navigation, route }) {
     const futureStack  = useRef([]);
     const [canUndo, setCanUndo] = useState(false);
     const [canRedo, setCanRedo] = useState(false);
+    // Guard flag: set true before any programmatic draw.add() so draw.create
+    // doesn't mistake restored/ported polygons for user-drawn ones.
+    const isProgrammaticAdd = useRef(false);
 
     const suggestedBeds = drawnSqFt > 0 ? suggestBeds(drawnSqFt, parseFloat(bedLengthFt) || 100, parseFloat(drawBedWidthFt) || 2.5, parseFloat(drawPathWidthFt) || 2) : 0;
 
@@ -1215,7 +1218,9 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 const feat = e.features[0];
 
                 // Intercept only plain user-drawn polygons (not stamps / autofill injections)
-                if (!stampDrawIdsRef.current[feat.id]) {
+                // isProgrammaticAdd guards against draw.create firing for drawRef.current.add()
+                // calls during page restore — those should never show the confirm dialog.
+                if (!stampDrawIdsRef.current[feat.id] && !isProgrammaticAdd.current) {
                     const wantsBlock = window.confirm('Create A New Block?');
                     if (wantsBlock) {
                         const existingBlocks = loadBlocksForPlan(planId);
@@ -1292,7 +1297,9 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 const polygons = loadPolygons();
                 if (polygons['farm_total'] && drawRef.current) {
                     const feat = { type: 'Feature', properties: {}, geometry: polygons['farm_total'] };
+                    isProgrammaticAdd.current = true; // prevent draw.create from showing confirm dialog
                     const ids = drawRef.current.add(feat);
+                    isProgrammaticAdd.current = false;
                     farmBoundaryRef.current = feat;
                     setActiveFeatureId(ids[0]);
                     const sqFt = polygonAreaSqFt(feat.geometry.coordinates[0]);
@@ -1353,7 +1360,9 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         return;
                     }
                     // Port into MapboxDraw WITHOUT destroying the farm boundary
+                    isProgrammaticAdd.current = true; // prevent draw.create from showing confirm dialog
                     const ids = drawRef.current.add(feat.geometry);
+                    isProgrammaticAdd.current = false;
 
                     // Register as stamp so it doesn't overwrite the farm boundary
                     stampDrawIdsRef.current = {
