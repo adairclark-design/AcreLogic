@@ -712,14 +712,25 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         const blockPoly = { type: 'Feature', properties: {}, geometry: feat.geometry };
                         let containment = 'inside';
                         if (!allowOverlapRef.current) {
-                            if (farmBoundary && !turf.booleanContains(farmBoundary, blockPoly)) {
-                                containment = 'outside';
-                            } else {
+                            // Use vertex-outside test (same as handleDrawUpdate) to avoid
+                            // false 'outside' on blocks that merely touch the boundary edge.
+                            if (farmBoundary) {
+                                const proposedCoords = blockPoly.geometry.coordinates[0];
+                                const anyVertexOutside = proposedCoords.some(coord => {
+                                    try {
+                                        const pt = turf.point(coord);
+                                        return !turf.booleanPointInPolygon(pt, farmBoundary);
+                                    } catch (_) { return false; }
+                                });
+                                if (anyVertexOutside) containment = 'outside';
+                            }
+                            if (containment === 'inside') {
                                 // Check intersection with all other blocks
                                 for (const block of blocksRef.current) {
                                     if (!block.geometry || block.id === meta.blockId) continue;
                                     try {
-                                        if (turf.intersect(blockPoly, { type: 'Feature', properties: {}, geometry: block.geometry })) {
+                                        const intersection = turf.intersect(blockPoly, { type: 'Feature', properties: {}, geometry: block.geometry });
+                                        if (intersection && turf.area(intersection) > 0.01) {
                                             containment = 'outside';
                                             break;
                                         }
@@ -795,8 +806,20 @@ export default function FarmSatelliteScreen({ navigation, route }) {
 
                         if (turf && !allowOverlapRef.current) {
                             const proposed = { type: 'Feature', properties: {}, geometry: f.geometry };
-                            if (farmBoundaryRef.current && !turf.booleanContains(farmBoundaryRef.current, proposed)) {
-                                isValid = false;
+                            // Use vertex-outside test instead of booleanContains:
+                            // booleanContains returns false even when a polygon merely *touches*
+                            // a boundary edge (not crossing it), which caused false-positive alerts
+                            // on clean moves near the farm boundary.
+                            if (farmBoundaryRef.current) {
+                                const farmPoly = farmBoundaryRef.current;
+                                const proposedCoords = proposed.geometry.coordinates[0];
+                                const anyVertexOutside = proposedCoords.some(coord => {
+                                    try {
+                                        const pt = turf.point(coord);
+                                        return !turf.booleanPointInPolygon(pt, farmPoly);
+                                    } catch (_) { return false; }
+                                });
+                                if (anyVertexOutside) isValid = false;
                             }
                             if (isValid) {
                                 for (const block of blocksRef.current) {
@@ -804,12 +827,15 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                     try {
                                         if (block.inputMode === 'autofill' && block.bedGeometries) {
                                             for (const bedGeo of block.bedGeometries) {
-                                                if (turf.intersect(proposed, { type: 'Feature', properties: {}, geometry: bedGeo })) {
+                                                const intersection = turf.intersect(proposed, { type: 'Feature', properties: {}, geometry: bedGeo });
+                                                // Only flag if there is a real area overlap, not just a shared edge
+                                                if (intersection && turf.area(intersection) > 0.01) {
                                                     isValid = false; break;
                                                 }
                                             }
                                         } else {
-                                            if (turf.intersect(proposed, { type: 'Feature', properties: {}, geometry: block.geometry })) {
+                                            const intersection = turf.intersect(proposed, { type: 'Feature', properties: {}, geometry: block.geometry });
+                                            if (intersection && turf.area(intersection) > 0.01) {
                                                 isValid = false;
                                             }
                                         }
