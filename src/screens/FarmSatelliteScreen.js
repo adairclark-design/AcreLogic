@@ -451,7 +451,15 @@ export default function FarmSatelliteScreen({ navigation, route }) {
     // Only runs in draw mode to avoid contaminating state during stamp mode.
     useEffect(() => {
         if (mapMode === 'stamp') return;
-        const targetId = activeFeatureId || (showPanel && mapMode === 'draw' && !activeFeatureId ? 'farm_total' : null);
+        // Use stable blockId for stamp features so prefs survive page reloads.
+        // MapboxDraw UUIDs (activeFeatureId) regenerate each session.
+        let targetId = null;
+        if (activeFeatureId) {
+            const stampMeta = stampDrawIdsRef.current[activeFeatureId];
+            targetId = stampMeta ? stampMeta.blockId : activeFeatureId;
+        } else if (showPanel && mapMode === 'draw') {
+            targetId = 'farm_total';
+        }
         if (targetId) {
             saveMapPreferences(targetId, {
                 isPosLocked,
@@ -801,6 +809,27 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 for (let f of (e?.features ?? [])) {
                     const stampMeta = stampDrawIdsRef.current[f.id];
                     if (stampMeta) {
+                        // ── Lock enforcement for stamped blocks ────────────────
+                        // The farm-boundary lock intercept above skips stamps;
+                        // we enforce it here with the same revert-and-bail pattern.
+                        const action = e.action;
+                        if (action === 'move' && isPosLockedRef.current) {
+                            const oldBlock = blocksRef.current.find(b => b.id === stampMeta.blockId);
+                            if (oldBlock && oldBlock.geometry) {
+                                draw.add({ id: f.id, type: 'Feature', properties: f.properties, geometry: oldBlock.geometry });
+                                draw.changeMode('simple_select', { featureIds: [] });
+                            }
+                            continue; // skip to next feature
+                        }
+                        if (action === 'change_coordinates' && isManipLockedRef.current) {
+                            const oldBlock = blocksRef.current.find(b => b.id === stampMeta.blockId);
+                            if (oldBlock && oldBlock.geometry) {
+                                draw.add({ id: f.id, type: 'Feature', properties: f.properties, geometry: oldBlock.geometry });
+                                draw.changeMode('simple_select', { featureIds: [] });
+                            }
+                            continue; // skip to next feature
+                        }
+                        // ─────────────────────────────────────────────────────
                         let isValid = true;
                         const turf = window.turf;
 
@@ -1007,8 +1036,11 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     setActiveFeatureId(activeFeature.id);
                     setShowPanel(polygonAreaSqFt(coords) > 100);
 
-                    // Load UI preferences for this specific block
-                    const prefs = loadMapPreferences(activeFeature.id);
+                    // Load UI preferences: use stable blockId for stamps (MapboxDraw UUID
+                    // regenerates each session so prefs saved under it are lost on reload).
+                    const stampMeta = stampDrawIdsRef.current[activeFeature.id];
+                    const prefsKey = stampMeta ? stampMeta.blockId : activeFeature.id;
+                    const prefs = loadMapPreferences(prefsKey);
                     setIsPosLocked(prefs.isPosLocked ?? false);
                     setIsManipLocked(prefs.isManipLocked ?? false);
                     setAllowDrawOverlap(prefs.allowOverlap ?? false);
