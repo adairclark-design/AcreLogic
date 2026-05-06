@@ -1266,7 +1266,14 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     setDrawnSqFt(sqFt);
                     setShowPanel(sqFt > 100);
                 }
-                handleDrawUpdate(e);
+                // Skip handleDrawUpdate for programmatic adds (page restore via drawRef.current.add()).
+                // At this point draw.getAll() is empty — MapboxDraw hasn't committed the feature yet.
+                // Calling handleDrawUpdate here would trigger savePolygon('farm_total', null),
+                // permanently erasing the saved farm boundary from localStorage.
+                // map.on('load') already sets farmBoundaryRef and savePolygon directly.
+                if (!isProgrammaticAdd.current) {
+                    handleDrawUpdate(e);
+                }
             });
             // draw.create handled above with immediate UI hydration
             map.on('draw.update', (e) => { pushHistory(); handleDrawUpdate(e); });
