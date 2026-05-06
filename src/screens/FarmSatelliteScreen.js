@@ -233,13 +233,19 @@ function StampPanel({ widthFt, setWidthFt, lengthFt, setLengthFt, orientation, s
 }
 
 // ─── Drawn Block Info Panel ────────────────────────────────────────────────────
-function DrawingPanel({ sqFt, bedLengthFt, setBedLengthFt, bedWidthFt, setBedWidthFt, pathWidthFt, setPathWidthFt, suggestedBeds, onCreateBlock, onCreateMultipleBlocks, onClear, isPosLocked, setIsPosLocked, isManipLocked, setIsManipLocked, onMoveBackward, onMoveForward, allowOverlap, setAllowOverlap, onDeleteBlock, isSavedBlock }) {
+function DrawingPanel({ sqFt, bedLengthFt, setBedLengthFt, bedWidthFt, setBedWidthFt, pathWidthFt, setPathWidthFt, suggestedBeds, nsCount, ewCount, onCreateBlock, onCreateMultipleBlocks, onClear, isPosLocked, setIsPosLocked, isManipLocked, setIsManipLocked, onMoveBackward, onMoveForward, allowOverlap, setAllowOverlap, onDeleteBlock, isSavedBlock }) {
     const acres = (sqFt / 43560).toFixed(3);
+    // Build the bed count display string:
+    //   If live geometry packing is available → show both N/S and E/W counts
+    //   Otherwise fall back to the area-formula estimate
+    const bedCountDisplay = (nsCount !== null && ewCount !== null)
+        ? `N/S: ${nsCount} beds | E/W: ${ewCount} beds`
+        : `~${suggestedBeds} total beds (est.)`;
     return (
         <View style={styles.drawPanel}>
             <Text style={styles.drawPanelTitle}>Farm Area</Text>
             <Text style={styles.drawAreaNum}>{sqFt.toLocaleString()} sq ft</Text>
-            <Text style={styles.drawAreaAcres}>{acres} acres · {suggestedBeds} total beds</Text>
+            <Text style={styles.drawAreaAcres}>{acres} acres · {bedCountDisplay}</Text>
 
             <View style={styles.drawRow}>
                 <Text style={styles.drawLabel}>Bed length</Text>
@@ -375,7 +381,8 @@ export default function FarmSatelliteScreen({ navigation, route }) {
     const [drawnSqFt, setDrawnSqFt] = useState(0);
     const [bedLengthFt, setBedLengthFt] = useState('100');
     const [drawBedWidthFt, setDrawBedWidthFt] = useState('2.5');
-    const [drawPathWidthFt, setDrawPathWidthFt] = useState('4');
+    // Default path width unified with Auto-Fill (was '4', which caused a ~23-bed discrepancy)
+    const [drawPathWidthFt, setDrawPathWidthFt] = useState('2');
     const [activeFeatureId, setActiveFeatureId] = useState(null);
     const [showPanel, setShowPanel] = useState(false);
 
@@ -439,7 +446,37 @@ export default function FarmSatelliteScreen({ navigation, route }) {
 
     const suggestedBeds = drawnSqFt > 0 ? suggestBeds(drawnSqFt, parseFloat(bedLengthFt) || 100, parseFloat(drawBedWidthFt) || 2.5, parseFloat(drawPathWidthFt) || 2) : 0;
 
+    // Live geometry-accurate bed counts using the same packBeds engine as Auto-Fill.
+    // These are computed asynchronously so they never block the UI thread.
+    const [livePackedBeds, setLivePackedBeds] = useState({ ns: null, ew: null });
+
     const planId = route?.params?.planId;
+
+    // Re-run packBeds whenever the boundary or bed spec changes.
+    // Uses the same engine as Auto-Fill so the panel matches exactly.
+    useEffect(() => {
+        if (!drawnSqFt || drawnSqFt <= 0 || !farmBoundaryRef.current) {
+            setLivePackedBeds({ ns: null, ew: null });
+            return;
+        }
+        const boundary = farmBoundaryRef.current;
+        const opts = {
+            bedLengthFt: parseFloat(bedLengthFt) || 100,
+            bedWidthFt: parseFloat(drawBedWidthFt) || 2.5,
+            pathWidthFt: parseFloat(drawPathWidthFt) || 2,
+        };
+        // Run both orientations asynchronously to avoid UI stutter
+        setTimeout(() => {
+            try {
+                const nsResult = packBeds(boundary, { ...opts, preferredOrientation: 'NS' });
+                const ewResult = packBeds(boundary, { ...opts, preferredOrientation: 'EW' });
+                setLivePackedBeds({ ns: nsResult.count, ew: ewResult.count });
+            } catch (_) {
+                // Fallback to formula estimate on geometry error
+                setLivePackedBeds({ ns: null, ew: null });
+            }
+        }, 0);
+    }, [drawnSqFt, bedLengthFt, drawBedWidthFt, drawPathWidthFt]);
 
     useFocusEffect(useCallback(() => {
         setBlocks(loadBlocksForPlan(planId));
@@ -2516,6 +2553,8 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                 pathWidthFt={drawPathWidthFt}
                                 setPathWidthFt={setDrawPathWidthFt}
                                 suggestedBeds={suggestedBeds}
+                                nsCount={livePackedBeds.ns}
+                                ewCount={livePackedBeds.ew}
                                 onCreateBlock={handleCreateBlock}
                                 onCreateMultipleBlocks={handleCreateMultipleBlocks}
                                 onClear={handleClearDraw}
