@@ -550,20 +550,70 @@ const modStyles = StyleSheet.create({
     cropImg: { width: 48, height: 48, borderRadius: 6, marginBottom: 3 },
     cropCardName: { fontSize: 9, fontWeight: '700', color: Colors.primaryGreen, textAlign: 'center' },
 
-    // Floating Action Bar
-    floatingActionBar: {
-        position: 'absolute', bottom: 30, left: 20, right: 20,
-        backgroundColor: '#1E293B', borderRadius: 16,
-        paddingHorizontal: 16, paddingVertical: 12,
-        flexDirection: 'row', alignItems: 'center',
-        shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8,
-        elevation: 8,
+    // Bed Action Popup Modal (replaces old floating action bar)
+    bedActionOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0,0,0,0.5)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        paddingHorizontal: 24,
     },
-    fabBtn: {
-        backgroundColor: 'rgba(255,255,255,0.1)', paddingHorizontal: 14, paddingVertical: 8,
-        borderRadius: 8, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)'
+    bedActionPopup: {
+        backgroundColor: '#1E293B',
+        borderRadius: 20,
+        paddingVertical: 24,
+        paddingHorizontal: 20,
+        width: '100%',
+        maxWidth: 380,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.4,
+        shadowRadius: 16,
+        elevation: 12,
     },
-    fabBtnText: { color: '#E2E8F0', fontWeight: '700', fontSize: 12 },
+    bedActionTitle: {
+        color: '#F1F5F9',
+        fontWeight: '800',
+        fontSize: 16,
+        textAlign: 'center',
+        marginBottom: 16,
+        letterSpacing: 0.3,
+    },
+    bedActionGrid: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 10,
+        justifyContent: 'center',
+    },
+    bedActionBtn: {
+        backgroundColor: 'rgba(255,255,255,0.1)',
+        paddingHorizontal: 18,
+        paddingVertical: 12,
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.18)',
+        minWidth: 100,
+        alignItems: 'center',
+    },
+    bedActionBtnPaste: {
+        backgroundColor: Colors.burntOrange,
+        borderColor: Colors.burntOrange,
+    },
+    bedActionBtnText: {
+        color: '#E2E8F0',
+        fontWeight: '700',
+        fontSize: 13,
+    },
+    bedActionCancel: {
+        marginTop: 18,
+        paddingVertical: 12,
+        alignItems: 'center',
+    },
+    bedActionCancelText: {
+        fontSize: 14,
+        fontWeight: '600',
+        color: '#64748B',
+    },
 });
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
@@ -963,31 +1013,50 @@ export default function BlockDetailScreen({ navigation, route }) {
                 />
             )}
 
-            {/* Floating Action Bar */}
-            {selectedBeds.length > 0 && (
-                <View style={modStyles.floatingActionBar}>
-                    <Text style={{color: '#FFF', fontWeight: '800', marginRight: 10}}>{selectedBeds.length} Selected</Text>
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap: 8}}>
-                        <TouchableOpacity style={modStyles.fabBtn} onPress={() => setShowCoverPicker(true)}>
-                            <Text style={modStyles.fabBtnText}>Cover</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity style={modStyles.fabBtn} onPress={handleClearSelected}>
-                            <Text style={modStyles.fabBtnText}>Clear</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity style={modStyles.fabBtn} onPress={handleMimicRequest}>
-                            <Text style={modStyles.fabBtnText}>Mimic</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity style={modStyles.fabBtn} onPress={handleCopy}>
-                            <Text style={modStyles.fabBtnText}>Copy</Text>
-                        </TouchableOpacity>
-                        {(getClipboardBeds()?.length > 0) && (
-                            <TouchableOpacity style={[modStyles.fabBtn, {backgroundColor: Colors.burntOrange, borderColor: Colors.burntOrange}]} onPress={handlePaste}>
-                                <Text style={[modStyles.fabBtnText, {color: '#FFF'}]}>Paste</Text>
+            {/* Bed Action Modal — replaces the old positional floating bar */}
+            <Modal
+                visible={selectedBeds.length > 0}
+                transparent
+                animationType="fade"
+                onRequestClose={() => { setSelectedBeds([]); setIsSelectMode(false); }}
+            >
+                <TouchableOpacity
+                    style={modStyles.bedActionOverlay}
+                    activeOpacity={1}
+                    onPress={() => { setSelectedBeds([]); setIsSelectMode(false); }}
+                >
+                    <TouchableOpacity activeOpacity={1} onPress={e => e.stopPropagation()}>
+                        <View style={modStyles.bedActionPopup}>
+                            <Text style={modStyles.bedActionTitle}>{selectedBeds.length} Bed{selectedBeds.length > 1 ? 's' : ''} Selected</Text>
+                            <View style={modStyles.bedActionGrid}>
+                                <TouchableOpacity style={modStyles.bedActionBtn} onPress={() => { setShowCoverPicker(true); }}>
+                                    <Text style={modStyles.bedActionBtnText}>☔  Cover</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity style={modStyles.bedActionBtn} onPress={handleClearSelected}>
+                                    <Text style={modStyles.bedActionBtnText}>✕  Clear</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity style={modStyles.bedActionBtn} onPress={handleMimicRequest}>
+                                    <Text style={modStyles.bedActionBtnText}>⬦  Mimic</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity style={modStyles.bedActionBtn} onPress={handleCopy}>
+                                    <Text style={modStyles.bedActionBtnText}>⧉  Copy</Text>
+                                </TouchableOpacity>
+                                {(getClipboardBeds()?.length > 0) && (
+                                    <TouchableOpacity style={[modStyles.bedActionBtn, modStyles.bedActionBtnPaste]} onPress={handlePaste}>
+                                        <Text style={[modStyles.bedActionBtnText, { color: '#FFF' }]}>⬇  Paste</Text>
+                                    </TouchableOpacity>
+                                )}
+                            </View>
+                            <TouchableOpacity
+                                style={modStyles.bedActionCancel}
+                                onPress={() => { setSelectedBeds([]); setIsSelectMode(false); }}
+                            >
+                                <Text style={modStyles.bedActionCancelText}>Dismiss</Text>
                             </TouchableOpacity>
-                        )}
-                    </ScrollView>
-                </View>
-            )}
+                        </View>
+                    </TouchableOpacity>
+                </TouchableOpacity>
+            </Modal>
 
             {/* Cover Picker Modal for Bulk */}
             <Modal visible={showCoverPicker} transparent animationType="fade" onRequestClose={() => setShowCoverPicker(false)}>
@@ -1035,37 +1104,39 @@ export default function BlockDetailScreen({ navigation, route }) {
                     </View>
                 </View>
             </Modal>
-            {/* Delete Block Button */}
-            <TouchableOpacity
-                id="block-detail-delete-btn"
-                style={styles.deleteBlockBtn}
-                onPress={() => {
-                    const confirmed = Platform.OS === 'web'
-                        ? window.confirm(`Delete "${block.name}"? This cannot be undone.`)
-                        : true;
-                    if (!confirmed) return;
-                    if (Platform.OS !== 'web') {
-                        Alert.alert(
-                            'Delete Block',
-                            `Delete "${block.name}"? This cannot be undone.`,
-                            [
-                                { text: 'Cancel', style: 'cancel' },
-                                {
-                                    text: 'Delete', style: 'destructive', onPress: () => {
-                                        deleteBlock(block.id);
-                                        navigation.goBack();
-                                    }
-                                },
-                            ]
-                        );
-                    } else {
-                        deleteBlock(block.id);
-                        navigation.goBack();
-                    }
-                }}
-            >
-                <Text style={styles.deleteBlockBtnText}>🗑 Delete Block</Text>
-            </TouchableOpacity>
+            {/* Delete Block Button — hidden while in select mode to avoid overlay collision */}
+            {!isSelectMode && (
+                <TouchableOpacity
+                    id="block-detail-delete-btn"
+                    style={styles.deleteBlockBtn}
+                    onPress={() => {
+                        const confirmed = Platform.OS === 'web'
+                            ? window.confirm(`Delete "${block.name}"? This cannot be undone.`)
+                            : true;
+                        if (!confirmed) return;
+                        if (Platform.OS !== 'web') {
+                            Alert.alert(
+                                'Delete Block',
+                                `Delete "${block.name}"? This cannot be undone.`,
+                                [
+                                    { text: 'Cancel', style: 'cancel' },
+                                    {
+                                        text: 'Delete', style: 'destructive', onPress: () => {
+                                            deleteBlock(block.id);
+                                            navigation.goBack();
+                                        }
+                                    },
+                                ]
+                            );
+                        } else {
+                            deleteBlock(block.id);
+                            navigation.goBack();
+                        }
+                    }}
+                >
+                    <Text style={styles.deleteBlockBtnText}>🗑 Delete Block</Text>
+                </TouchableOpacity>
+            )}
         </View>
     );
 }
