@@ -30,6 +30,9 @@ const CHERRY_TYPE_IDS = new Set([
     'tomato_garden_peach',
     'tomato_orange_wellington',
     'tomato_principe_borghese',
+    // Moved from Heirlooms — small/specialty varieties that belong in Cherry & Grape
+    'tomato_japanese_black_trifele',
+    'tomato_lemon_boy',
 ]);
 
 export const MEGA_CATEGORIES = [
@@ -49,8 +52,8 @@ export const MEGA_CATEGORIES = [
             { label: 'Lettuce',              filter: c => c.id.includes('lettuce') },
             { label: 'Arugula',              filter: c => c.id.includes('arugula') },
             { label: 'Spinach & Chard',      filter: c => c.id.includes('spinach') || c.id.includes('chard') },
-            { label: 'Chicory & Endive',     filter: c => c.id.includes('endive') || c.id.includes('radicchio') || c.id.includes('chicory') },
-            { label: 'Wild & Specialty',     filter: c => c.category === 'Greens' && !c.id.includes('lettuce') && !c.id.includes('arugula') && !c.id.includes('spinach') && !c.id.includes('chard') && !c.id.includes('endive') && !c.id.includes('radicchio') && !c.id.includes('chicory') },
+            { label: 'Chicory & Endive',     filter: c => c.id.includes('endive') || c.id.includes('radicchio') || c.id.includes('chicory') || c.id.includes('escarole') },
+            { label: 'Wild & Specialty',     filter: c => c.category === 'Greens' && !c.id.includes('lettuce') && !c.id.includes('arugula') && !c.id.includes('spinach') && !c.id.includes('chard') && !c.id.includes('endive') && !c.id.includes('radicchio') && !c.id.includes('chicory') && !c.id.includes('escarole') },
         ],
         filter: c => c.category === 'Greens',
     },

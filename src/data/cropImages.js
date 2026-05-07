@@ -838,6 +838,13 @@ const CROP_IMAGES = {
   'radish_easter_egg': require('../../assets/crops/radish_easter_egg.png'),
   'radish_white_icicle': require('../../assets/crops/radish_white_icicle.png'),
   'radish_sparkler': require('../../assets/crops/radish_sparkler.png'),
+  // ── New Brussels Sprouts varieties ───────────────────────────────────────
+  'brussels_sprouts_long_island': require('../../assets/crops/brussels_sprouts.jpg'),
+  'brussels_sprouts_diablo': require('../../assets/crops/brussels_sprouts.jpg'),
+  // ── New Fingerling Potato varieties ──────────────────────────────────────
+  'potato_fingerling_la_ratte': require('../../assets/crops/potato_french_fingerling.png'),
+  'potato_fingerling_rose_finn': require('../../assets/crops/potato_rose_finn_apple.png'),
+  'potato_fingerling_purple_peruvian': require('../../assets/crops/potato_purple_majesty.png'),
 };
 
 // Asset version: photorealistic-refresh-v2

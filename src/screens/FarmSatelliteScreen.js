@@ -2283,6 +2283,21 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 </View>
                 {token && (
                     <View style={styles.headerActions}>
+                        {/* Undo / Redo — wired to existing history stack */}
+                        <TouchableOpacity
+                            style={[styles.headerBtn, !canUndo && { opacity: 0.35 }]}
+                            onPress={handleUndo}
+                            disabled={!canUndo}
+                        >
+                            <Text style={styles.headerBtnText}>↩ Undo</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                            style={[styles.headerBtn, !canRedo && { opacity: 0.35 }]}
+                            onPress={handleRedo}
+                            disabled={!canRedo}
+                        >
+                            <Text style={styles.headerBtnText}>↪ Redo</Text>
+                        </TouchableOpacity>
                         <TouchableOpacity style={styles.headerBtn} onPress={zoomToFarm}>
                             <Text style={styles.headerBtnText}>⌖ Farm</Text>
                         </TouchableOpacity>
