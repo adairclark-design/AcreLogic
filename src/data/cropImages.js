@@ -148,6 +148,8 @@ const CROP_IMAGES = {
   'cucumber_lemon': require('../../assets/crops/cucumber_lemon.png'),
   'cucumber_marketmore': require('../../assets/crops/cucumber_marketmore.jpg'),
   'cucumber_persian': require('../../assets/crops/cucumber_persian.png'),
+  'cucumber_muncher': require('../../assets/crops/cucumber_muncher.png'),
+  'cucumber_national_pickling': require('../../assets/crops/cucumber_national_pickling.png'),
   'culantro': require('../../assets/crops/culantro.png'),
   'cynoglossum': require('../../assets/crops/cynoglossum.jpg'),
   'dahlia_dinner_plate': require('../../assets/crops/dahlia_dinner_plate.png'),
