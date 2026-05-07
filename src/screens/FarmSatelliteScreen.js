@@ -552,7 +552,9 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             const all = draw.getAll();
             const farmFeat = all.features.find(f => !stampDrawIdsRef.current[f.id]);
             if (farmFeat) {
+                isProgrammaticAdd.current = true;
                 draw.add({ id: farmFeat.id, type: 'Feature', properties: farmFeat.properties ?? {}, geometry: snap.farmGeometry });
+                isProgrammaticAdd.current = false;
             }
             farmBoundaryRef.current = { type: 'Feature', properties: {}, geometry: snap.farmGeometry };
             savePolygon('farm_total', snap.farmGeometry);
@@ -570,7 +572,9 @@ export default function FarmSatelliteScreen({ navigation, route }) {
         Object.entries(snap.stamps).forEach(([blockId, geo]) => {
             const drawId = Object.keys(stampDrawIdsRef.current).find(id => stampDrawIdsRef.current[id].blockId === blockId);
             if (!drawId || !geo) return;
+            isProgrammaticAdd.current = true;
             draw.add({ id: drawId, type: 'Feature', properties: {}, geometry: geo });
+            isProgrammaticAdd.current = false;
             savePolygon(blockId, geo);
             const blk = blocksRef.current.find(b => b.id === blockId);
             if (blk) saveBlock({ ...blk, geometry: geo });
@@ -958,12 +962,14 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                             (action === 'move' && isPosLockedRef.current) ||
                             (action === 'change_coordinates' && isManipLockedRef.current);
                         if (shouldRevert && lastValidBoundaryRef.current) {
+                            isProgrammaticAdd.current = true;
                             draw.add({
                                 id: updatedFeat.id,
                                 type: 'Feature',
                                 properties: updatedFeat.properties ?? {},
                                 geometry: lastValidBoundaryRef.current,
                             });
+                            isProgrammaticAdd.current = false;
                             draw.changeMode('simple_select', { featureIds: [] });
                             return; // bail — do not update state
                         }
@@ -995,7 +1001,9 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         if (action === 'move' && posLocked) {
                             const oldBlock = blocksRef.current.find(b => b.id === stampMeta.blockId);
                             if (oldBlock && oldBlock.geometry) {
+                                isProgrammaticAdd.current = true;
                                 draw.add({ id: f.id, type: 'Feature', properties: f.properties, geometry: oldBlock.geometry });
+                                isProgrammaticAdd.current = false;
                                 draw.changeMode('simple_select', { featureIds: [] });
                             }
                             continue; // skip to next feature
@@ -1003,7 +1011,9 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         if (action === 'change_coordinates' && manipLocked) {
                             const oldBlock = blocksRef.current.find(b => b.id === stampMeta.blockId);
                             if (oldBlock && oldBlock.geometry) {
+                                isProgrammaticAdd.current = true;
                                 draw.add({ id: f.id, type: 'Feature', properties: f.properties, geometry: oldBlock.geometry });
+                                isProgrammaticAdd.current = false;
                                 draw.changeMode('simple_select', { featureIds: [] });
                             }
                             continue; // skip to next feature
@@ -1091,7 +1101,9 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                 const snappedCoords = dropCoords.map(([lng, lat]) => [lng + deltaLng, lat + deltaLat]);
                                 f = { ...f, geometry: { ...f.geometry, coordinates: [snappedCoords] } };
                                 // Reflect corrected position in Draw canvas before saving
+                                isProgrammaticAdd.current = true;
                                 draw.add({ id: f.id, type: 'Feature', properties: f.properties, geometry: f.geometry });
+                                isProgrammaticAdd.current = false;
                             }
                         }
 
@@ -1104,12 +1116,14 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                             // Revert to last known valid geometry
                             const oldBlock = blocksRef.current.find(b => b.id === stampMeta.blockId);
                             if (oldBlock && oldBlock.geometry) {
+                                isProgrammaticAdd.current = true;
                                 draw.add({
                                     id: f.id,
                                     type: 'Feature',
                                     properties: f.properties,
                                     geometry: oldBlock.geometry,
                                 });
+                                isProgrammaticAdd.current = false;
                                 window.alert("Overlapping boundaries are not allowed. Check 'Allow Overlapping Boundaries' to enable this.");
                             }
                         }
@@ -1717,11 +1731,13 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 }
 
                 // Add to MapboxDraw so vertices are natively draggable
+                isProgrammaticAdd.current = true;
                 const drawFeatureId = drawRef.current.add({
                     type: 'Feature',
                     properties: { containment: initialContainment },
                     geometry: poly,
                 })[0];
+                isProgrammaticAdd.current = false;
 
                 // Register this draw feature as a stamp
                 stampDrawIdsRef.current = {
