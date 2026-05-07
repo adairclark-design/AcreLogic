@@ -849,6 +849,9 @@ export default function BlockDetailScreen({ navigation, route }) {
 
     useFocusEffect(useCallback(() => {
         setBedData(loadBlockBeds(block?.id ?? ''));
+        // Always clear multi-select state when returning to this screen
+        setSelectedBeds([]);
+        setIsSelectMode(false);
     }, [block?.id]));
 
     const bedCount = block?.bedCount ?? 0;
