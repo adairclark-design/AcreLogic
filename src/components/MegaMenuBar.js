@@ -21,18 +21,23 @@ import CATEGORY_IMAGES from '../data/categoryImages';
 
 // Cherry/small tomato varieties whose crop IDs don't contain 'cherry', 'grape',
 // 'pear', or 'juliet' — so they need an explicit allowlist to land in the right tab.
+// Cherry & Grape: small snacking/salad varieties whose IDs don't contain
+// 'cherry', 'grape', 'pear', or 'juliet' — explicit allowlist required.
 const CHERRY_TYPE_IDS = new Set([
-    'tomato_sun_sugar',
-    'tomato_sweet_million',
-    'tomato_campari',
-    'tomato_isis_candy',
-    'tomato_super_sweet_100',
-    'tomato_garden_peach',
-    'tomato_orange_wellington',
-    'tomato_principe_borghese',
-    // Moved from Heirlooms — small/specialty varieties that belong in Cherry & Grape
-    'tomato_japanese_black_trifele',
-    'tomato_lemon_boy',
+    'tomato_sun_sugar',           // orange cherry, ~1" — Johnny's Seeds
+    'tomato_sweet_million',       // red cherry cluster — Burpee
+    'tomato_campari',             // cocktail/cherry, ~2" — widely catalogued
+    'tomato_isis_candy',          // bicolor cherry ~1" — Baker Creek
+    'tomato_super_sweet_100',     // red cherry cluster — Park Seed
+    'tomato_garden_peach',        // fuzzy 1-2oz specialty cherry — Victory Seeds
+    'tomato_japanese_black_trifele', // small plum/cherry ~2oz — Baker Creek
+    'tomato_brads_atomic_grape',  // grape-type, elongated multi-color — Baker Creek
+]);
+
+// Paste varieties too small/atypical to match the keyword-based paste filter
+const PASTE_TYPE_IDS = new Set([
+    'tomato_principe_borghese',   // Italian heirloom, small plum, sun-drying paste
+    'tomato_costoluto_genovese',  // ribbed Italian, meaty, sauce/paste use
 ]);
 
 export const MEGA_CATEGORIES = [
@@ -109,9 +114,9 @@ export const MEGA_CATEGORIES = [
         emoji: '🍅',
         subcategories: [
             { label: 'Cherry & Grape',       filter: c => c.category === 'Nightshade' && (c.id.includes('tomato') || c.id.includes('cherry')) && (c.id.includes('cherry') || c.id.includes('grape') || c.id.includes('pear') || c.id.includes('juliet') || CHERRY_TYPE_IDS.has(c.id)) && !c.id.includes('ground') && !c.id.includes('husk') },
-            { label: 'Paste & Sauce',        filter: c => c.category === 'Nightshade' && (c.id.includes('roma') || c.id.includes('san_marzano') || c.id.includes('paste')) },
+            { label: 'Paste & Sauce',        filter: c => c.category === 'Nightshade' && ((c.id.includes('roma') || c.id.includes('san_marzano') || c.id.includes('paste')) || PASTE_TYPE_IDS.has(c.id)) },
             { label: 'Tomatillos / Ground',  filter: c => c.category === 'Nightshade' && (c.id.includes('tomatillo') || c.id.includes('ground_cherry') || c.id.includes('husk')) },
-            { label: 'Heirlooms and Other Tomatoes', filter: c => c.category === 'Nightshade' && c.id.includes('tomato') && !c.id.includes('cherry') && !c.id.includes('grape') && !c.id.includes('pear') && !c.id.includes('juliet') && !CHERRY_TYPE_IDS.has(c.id) && !c.id.includes('roma') && !c.id.includes('san_marzano') && !c.id.includes('paste') && !c.id.includes('tomatillo') && !c.id.includes('ground') && !c.id.includes('husk') },
+            { label: 'Heirlooms and Other Tomatoes', filter: c => c.category === 'Nightshade' && c.id.includes('tomato') && !c.id.includes('cherry') && !c.id.includes('grape') && !c.id.includes('pear') && !c.id.includes('juliet') && !CHERRY_TYPE_IDS.has(c.id) && !PASTE_TYPE_IDS.has(c.id) && !c.id.includes('roma') && !c.id.includes('san_marzano') && !c.id.includes('paste') && !c.id.includes('tomatillo') && !c.id.includes('ground') && !c.id.includes('husk') },
         ],
         filter: c => c.category === 'Nightshade' && !c.id.includes('pepper') && !c.id.includes('eggplant'),
     },
