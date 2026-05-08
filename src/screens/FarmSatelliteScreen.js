@@ -1582,8 +1582,8 @@ export default function FarmSatelliteScreen({ navigation, route }) {
         if (stampClickHandlerRef.current) map.off('click', stampClickHandlerRef.current);
 
         if (mapMode === 'stamp') {
-            // Hide draw tool controls
-            if (drawRef.current) drawRef.current.changeMode('simple_select');
+            // Put draw tools into static mode so they don't intercept map clicks (which would block stamping)
+            if (drawRef.current) drawRef.current.changeMode('static');
             map.getCanvas().style.cursor = 'crosshair';
 
             const moveHandler = (e) => {
@@ -1834,7 +1834,8 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             map.on('mousemove', moveHandler);
             map.on('click', clickHandler);
         } else {
-            // Draw mode: clear stamp preview, restore cursor
+            // Draw mode: clear stamp preview, restore cursor and interactivity
+            if (drawRef.current) drawRef.current.changeMode('simple_select');
             updateStampPreview(map, null);
             map.getCanvas().style.cursor = '';
         }
