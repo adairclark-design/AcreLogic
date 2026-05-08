@@ -1582,8 +1582,8 @@ export default function FarmSatelliteScreen({ navigation, route }) {
         if (stampClickHandlerRef.current) map.off('click', stampClickHandlerRef.current);
 
         if (mapMode === 'stamp') {
-            // Put draw tools into static mode so they don't intercept map clicks (which would block stamping)
-            if (drawRef.current) drawRef.current.changeMode('static');
+            // Put draw tools into simple_select to avoid crashing, we will bypass them with an overlay
+            if (drawRef.current) drawRef.current.changeMode('simple_select');
             map.getCanvas().style.cursor = 'crosshair';
 
             const moveHandler = (e) => {
@@ -2425,6 +2425,29 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         id="mapbox-satellite-container"
                         style={{ flex: 1, width: '100%', height: '100%', minHeight: 500 }}
                     />
+
+                    {/* Stamp Mode Event Interceptor - Bypasses Mapbox Draw's click swallowing */}
+                    {mapReady && mapMode === 'stamp' && (
+                        <div
+                            style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 15, cursor: 'crosshair' }}
+                            onMouseMove={(e) => {
+                                if (!mapRef.current || !stampMoveHandlerRef.current) return;
+                                const rect = e.currentTarget.getBoundingClientRect();
+                                const x = e.clientX - rect.left;
+                                const y = e.clientY - rect.top;
+                                const lngLat = mapRef.current.unproject([x, y]);
+                                stampMoveHandlerRef.current({ point: { x, y }, lngLat });
+                            }}
+                            onClick={(e) => {
+                                if (!mapRef.current || !stampClickHandlerRef.current) return;
+                                const rect = e.currentTarget.getBoundingClientRect();
+                                const x = e.clientX - rect.left;
+                                const y = e.clientY - rect.top;
+                                const lngLat = mapRef.current.unproject([x, y]);
+                                stampClickHandlerRef.current({ point: { x, y }, lngLat });
+                            }}
+                        />
+                    )}
 
                     {/* Loading overlay */}
                     {!mapReady && !loadError && (
