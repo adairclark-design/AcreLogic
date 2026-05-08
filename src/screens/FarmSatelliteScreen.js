@@ -2457,31 +2457,37 @@ export default function FarmSatelliteScreen({ navigation, route }) {
 
                     {/* Drawing instructions (shown when map ready, no active drawing, draw mode) */}
                     {mapReady && !showPanel && mapMode === 'draw' && (
-                        <View pointerEvents="none" style={styles.instructionBanner}>
-                            <Text style={styles.instructionText}>
-                                ✏️ Use the polygon tool (top-left) to draw a farm boundary, or the stamp tool to place blocks
-                            </Text>
+                        <View pointerEvents="none" style={styles.instructionBannerWrapper}>
+                            <View style={styles.instructionBanner}>
+                                <Text style={styles.instructionText}>
+                                    ✏️ Use the polygon tool (top-left) to draw a farm boundary, or the stamp tool to place blocks
+                                </Text>
+                            </View>
                         </View>
                     )}
 
                     {/* Stamp mode instruction */}
                     {mapReady && mapMode === 'stamp' && (
-                        <View style={styles.instructionBanner}>
-                            <Text style={styles.instructionText}>
-                                📐 Click to stamp · drag vertices to resize
-                            </Text>
+                        <View pointerEvents="none" style={styles.instructionBannerWrapper}>
+                            <View style={styles.instructionBanner}>
+                                <Text style={styles.instructionText}>
+                                    📐 Click to stamp · drag vertices to resize
+                                </Text>
+                            </View>
                         </View>
                     )}
 
                     {/* Live dimension + containment badge — shown while dragging a stamp */}
                     {mapMode === 'stamp' && activeDimLabel && (
-                        <View style={styles.dimLabelBadge}>
-                            <Text style={styles.dimLabelText}>
-                                {activeDimLabel.w} ft × {activeDimLabel.h} ft
-                            </Text>
-                            <Text style={styles.dimLabelSub}>
-                                {(activeDimLabel.w * activeDimLabel.h / 43560).toFixed(3)} ac
-                            </Text>
+                        <View pointerEvents="none" style={styles.dimLabelBadgeWrapper}>
+                            <View style={styles.dimLabelBadge}>
+                                <Text style={styles.dimLabelText}>
+                                    {activeDimLabel.w} ft × {activeDimLabel.h} ft
+                                </Text>
+                                <Text style={styles.dimLabelSub}>
+                                    {(activeDimLabel.w * activeDimLabel.h / 43560).toFixed(3)} ac
+                                </Text>
+                            </View>
                         </View>
                     )}
 
@@ -2804,9 +2810,11 @@ const styles = StyleSheet.create({
     manageTokenBtn: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: Radius.full, alignItems: 'center', backgroundColor: 'rgba(183,28,28,0.10)', borderWidth: 1.5, borderColor: 'rgba(183,28,28,0.35)' },
     manageTokenBtnText: { fontSize: Typography.xs, fontWeight: '700', color: '#B71C1C' },
 
-    instructionBanner: { position: 'absolute', top: 12, left: '50%', transform: [{ translateX: '-50%' }], backgroundColor: 'rgba(45,79,30,0.88)', borderRadius: Radius.full, paddingVertical: 8, paddingHorizontal: 16, maxWidth: '80%' },
+    instructionBannerWrapper: { position: 'absolute', top: 12, left: 0, right: 0, alignItems: 'center', pointerEvents: 'none', zIndex: 10 },
+    instructionBanner: { backgroundColor: 'rgba(45,79,30,0.88)', borderRadius: Radius.full, paddingVertical: 8, paddingHorizontal: 16, maxWidth: '80%' },
     instructionText: { color: '#FFF', fontSize: Typography.xs, fontWeight: '600', textAlign: 'center' },
-    dimLabelBadge: { position: 'absolute', top: 48, left: '50%', transform: [{ translateX: '-50%' }], backgroundColor: 'rgba(15,30,10,0.82)', borderRadius: Radius.md, paddingVertical: 6, paddingHorizontal: 14, alignItems: 'center', gap: 2 },
+    dimLabelBadgeWrapper: { position: 'absolute', top: 48, left: 0, right: 0, alignItems: 'center', pointerEvents: 'none', zIndex: 10 },
+    dimLabelBadge: { backgroundColor: 'rgba(15,30,10,0.82)', borderRadius: Radius.md, paddingVertical: 6, paddingHorizontal: 14, alignItems: 'center', gap: 2 },
     dimLabelText: { color: '#C8E6C9', fontSize: Typography.sm, fontWeight: '800', letterSpacing: 0.5 },
     dimLabelSub: { color: 'rgba(200,230,201,0.7)', fontSize: 10, fontWeight: '600' },
 
