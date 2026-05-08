@@ -1729,7 +1729,12 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             const clickHandler = (e) => {
                 if (stampModeRef.current !== 'stamp') return;
                 // Prevent stamping ONLY if interacting with a vertex or existing stamp block
-                const features = map.queryRenderedFeatures(e.point);
+                let features = [];
+                try {
+                    features = map.queryRenderedFeatures(e.point);
+                } catch (err) {
+                    // Ignore query failures from mocked point objects
+                }
                 const isEditingDraw = features.some(f => {
                     if (f.layer && f.layer.id === 'existing-blocks-fill') return true;
                     if (!f.source || !f.source.includes('mapbox-gl-draw')) return false;
@@ -2443,12 +2448,17 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                 stampMoveHandlerRef.current({ point: { x, y }, lngLat });
                             }}
                             onClick={(e) => {
-                                if (!mapRef.current || !stampClickHandlerRef.current) return;
-                                const rect = e.currentTarget.getBoundingClientRect();
-                                const x = e.clientX - rect.left;
-                                const y = e.clientY - rect.top;
-                                const lngLat = mapRef.current.unproject([x, y]);
-                                stampClickHandlerRef.current({ point: { x, y }, lngLat });
+                                try {
+                                    if (!mapRef.current || !stampClickHandlerRef.current) return;
+                                    const rect = e.currentTarget.getBoundingClientRect();
+                                    const x = e.clientX - rect.left;
+                                    const y = e.clientY - rect.top;
+                                    const lngLat = mapRef.current.unproject([x, y]);
+                                    stampClickHandlerRef.current({ point: [x, y], lngLat });
+                                } catch (err) {
+                                    alert("Stamp Error: " + err.message);
+                                    console.error(err);
+                                }
                             }}
                         />
                     )}
