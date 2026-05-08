@@ -2461,29 +2461,6 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         </View>
                     )}
 
-                    {/* Undo / Redo buttons — float below the native MapboxDraw controls (top-left) */}
-                    {mapReady && (
-                        <View style={styles.undoRedoBar}>
-                            <TouchableOpacity
-                                id="map-undo-btn"
-                                onPress={handleUndo}
-                                disabled={!canUndo}
-                                style={[styles.undoRedoBtn, !canUndo && styles.undoRedoBtnDisabled]}
-                                accessibilityLabel="Undo"
-                            >
-                                <Text style={styles.undoRedoBtnText}>↩</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                                id="map-redo-btn"
-                                onPress={handleRedo}
-                                disabled={!canRedo}
-                                style={[styles.undoRedoBtn, !canRedo && styles.undoRedoBtnDisabled]}
-                                accessibilityLabel="Redo"
-                            >
-                                <Text style={styles.undoRedoBtnText}>↪</Text>
-                            </TouchableOpacity>
-                        </View>
-                    )}
 
                     {/* Auto-Fill Settings Card — persistent floating panel in auto_fill mode */}
                     {mapMode === 'auto_fill' && (
@@ -2855,15 +2832,7 @@ const styles = StyleSheet.create({
     drawZIndexRow: { flexDirection: 'column', gap: 6, paddingVertical: 6, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.1)', marginTop: 4 },
     drawZIndexLink: { fontSize: 11, color: '#81C784', textDecorationLine: 'underline' },
 
-    // Undo / Redo floating button bar (sits beside MapboxDraw's native top-left controls)
-    undoRedoBar: {
-        position: 'absolute',
-        top: 110,   // Align roughly with the top of the Mapbox controls
-        left: 60,   // Move 50px to the right so it sits BESIDE the native Mapbox tools, never overlapping
-        flexDirection: 'column',
-        gap: 2,
-        zIndex: 50,
-    },
+
     undoRedoBtn: {
         width: 29,
         height: 29,
