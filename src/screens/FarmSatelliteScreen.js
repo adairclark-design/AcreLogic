@@ -1378,8 +1378,17 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     const feat = { type: 'Feature', properties: {}, geometry: polygons['farm_total'] };
                     isProgrammaticAdd.current = true; // prevent draw.create from showing confirm dialog
                     try {
-                        if (!feat.geometry || !feat.geometry.coordinates) {
-                            throw new Error('Invalid farm boundary geometry');
+                        if (!feat.geometry || !feat.geometry.coordinates || !Array.isArray(feat.geometry.coordinates) || feat.geometry.coordinates.length === 0) {
+                            throw new Error('Invalid farm boundary geometry: missing coordinates array');
+                        }
+                        const ring = feat.geometry.coordinates[0];
+                        if (!ring || !Array.isArray(ring) || ring.length < 4) {
+                            throw new Error('Invalid farm boundary geometry: polygon must have at least 4 coordinates');
+                        }
+                        for (const coord of ring) {
+                            if (!coord || typeof coord[0] !== 'number' || typeof coord[1] !== 'number' || isNaN(coord[0]) || isNaN(coord[1])) {
+                                throw new Error('Invalid farm boundary geometry: coordinate contains NaN');
+                            }
                         }
                         const ids = drawRef.current.add(feat);
                         farmBoundaryRef.current = feat;
@@ -1453,7 +1462,22 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     isProgrammaticAdd.current = true; // prevent draw.create from showing confirm dialog
                     let ids = [];
                     try {
+                        if (!feat.geometry || !feat.geometry.coordinates || !Array.isArray(feat.geometry.coordinates) || feat.geometry.coordinates.length === 0) {
+                            throw new Error('Invalid block geometry: missing coordinates array');
+                        }
+                        const ring = feat.geometry.coordinates[0];
+                        if (!ring || !Array.isArray(ring) || ring.length < 4) {
+                            throw new Error('Invalid block geometry: polygon must have at least 4 coordinates');
+                        }
+                        for (const coord of ring) {
+                            if (!coord || typeof coord[0] !== 'number' || typeof coord[1] !== 'number' || isNaN(coord[0]) || isNaN(coord[1])) {
+                                throw new Error('Invalid block geometry: coordinate contains NaN');
+                            }
+                        }
                         ids = drawRef.current.add(feat.geometry);
+                    } catch (e) {
+                        console.error('Failed to port block into MapboxDraw due to invalid geometry:', e);
+                        // Do not register invalid blocks into MapboxDraw. They remain in blocks array as visual layers, but non-interactive.
                     } finally {
                         isProgrammaticAdd.current = false;
                     }
