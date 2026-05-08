@@ -2433,7 +2433,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
 
                     {/* Drawing instructions (shown when map ready, no active drawing, draw mode) */}
                     {mapReady && !showPanel && mapMode === 'draw' && (
-                        <View style={styles.instructionBanner}>
+                        <View pointerEvents="none" style={styles.instructionBanner}>
                             <Text style={styles.instructionText}>
                                 ✏️ Use the polygon tool (top-left) to draw a farm boundary, or the stamp tool to place blocks
                             </Text>
