@@ -2855,11 +2855,11 @@ const styles = StyleSheet.create({
     drawZIndexRow: { flexDirection: 'column', gap: 6, paddingVertical: 6, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.1)', marginTop: 4 },
     drawZIndexLink: { fontSize: 11, color: '#81C784', textDecorationLine: 'underline' },
 
-    // Undo / Redo floating button bar (sits below MapboxDraw's native top-left controls)
+    // Undo / Redo floating button bar (sits beside MapboxDraw's native top-left controls)
     undoRedoBar: {
         position: 'absolute',
-        top: 300,   // Moved significantly down to avoid any overlap with Mapbox controls
-        left: 10,
+        top: 110,   // Align roughly with the top of the Mapbox controls
+        left: 60,   // Move 50px to the right so it sits BESIDE the native Mapbox tools, never overlapping
         flexDirection: 'column',
         gap: 2,
         zIndex: 50,
