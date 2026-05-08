@@ -2851,7 +2851,7 @@ const styles = StyleSheet.create({
     // Undo / Redo floating button bar (sits below MapboxDraw's native top-left controls)
     undoRedoBar: {
         position: 'absolute',
-        top: 100,   // Mapbox nav control is ~96px tall; sit just below it
+        top: 200,   // Mapbox nav control + draw control stack is ~170px tall; sit below both
         left: 10,
         flexDirection: 'column',
         gap: 2,
