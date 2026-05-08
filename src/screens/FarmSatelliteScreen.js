@@ -1377,27 +1377,34 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 if (polygons['farm_total'] && drawRef.current) {
                     const feat = { type: 'Feature', properties: {}, geometry: polygons['farm_total'] };
                     isProgrammaticAdd.current = true; // prevent draw.create from showing confirm dialog
-                    let ids = [];
                     try {
-                        ids = drawRef.current.add(feat);
+                        if (!feat.geometry || !feat.geometry.coordinates) {
+                            throw new Error('Invalid farm boundary geometry');
+                        }
+                        const ids = drawRef.current.add(feat);
+                        farmBoundaryRef.current = feat;
+                        setActiveFeatureId(ids[0]);
+                        const sqFt = polygonAreaSqFt(feat.geometry.coordinates[0]);
+                        setDrawnSqFt(sqFt);
+                        setShowPanel(sqFt > 100);
+                        // Restore farm boundary prefs immediately so locks are active
+                        // without requiring the user to click the boundary first.
+                        const farmPrefs = loadMapPreferences('farm_total');
+                        blockPrefsRef.current['farm_total'] = farmPrefs;
+                        if (farmPrefs.isPosLocked) { setIsPosLocked(true); isPosLockedRef.current = true; }
+                        if (farmPrefs.isManipLocked) { setIsManipLocked(true); isManipLockedRef.current = true; }
+                        if (farmPrefs.allowOverlap) { setAllowDrawOverlap(true); allowOverlapRef.current = true; }
+                        if (farmPrefs.bedLengthFt) setBedLengthFt(farmPrefs.bedLengthFt);
+                        if (farmPrefs.drawBedWidthFt) setDrawBedWidthFt(farmPrefs.drawBedWidthFt);
+                        if (farmPrefs.drawPathWidthFt) setDrawPathWidthFt(farmPrefs.drawPathWidthFt);
+                    } catch (e) {
+                        console.error('Failed to restore farm boundary:', e);
+                        savePolygon('farm_total', null); // Clear corrupted data
+                        farmBoundaryRef.current = null;
+                        setDrawnSqFt(0);
                     } finally {
                         isProgrammaticAdd.current = false;
                     }
-                    farmBoundaryRef.current = feat;
-                    setActiveFeatureId(ids[0]);
-                    const sqFt = polygonAreaSqFt(feat.geometry.coordinates[0]);
-                    setDrawnSqFt(sqFt);
-                    setShowPanel(sqFt > 100);
-                    // Restore farm boundary prefs immediately so locks are active
-                    // without requiring the user to click the boundary first.
-                    const farmPrefs = loadMapPreferences('farm_total');
-                    blockPrefsRef.current['farm_total'] = farmPrefs;
-                    if (farmPrefs.isPosLocked) { setIsPosLocked(true); isPosLockedRef.current = true; }
-                    if (farmPrefs.isManipLocked) { setIsManipLocked(true); isManipLockedRef.current = true; }
-                    if (farmPrefs.allowOverlap) { setAllowDrawOverlap(true); allowOverlapRef.current = true; }
-                    if (farmPrefs.bedLengthFt) setBedLengthFt(farmPrefs.bedLengthFt);
-                    if (farmPrefs.drawBedWidthFt) setDrawBedWidthFt(farmPrefs.drawBedWidthFt);
-                    if (farmPrefs.drawPathWidthFt) setDrawPathWidthFt(farmPrefs.drawPathWidthFt);
                 }
 
                 // Initialize existing-blocks source with empty data (synced via useEffect)
