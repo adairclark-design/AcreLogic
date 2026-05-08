@@ -2430,7 +2430,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     <TokenSetup onSave={handleTokenSave} />
                 </ScrollView>
             ) : (
-                <View style={{ flex: 1 }}>
+                <View style={{ flex: 1, zIndex: 20 }}>
                     {/* Mapbox map container */}
                     <div
                         ref={mapContainerRef}
