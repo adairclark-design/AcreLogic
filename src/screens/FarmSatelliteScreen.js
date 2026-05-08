@@ -931,22 +931,9 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             // string, or null if the user cancelled the dialog.
             const promptForBlockName = (existingBlocks) => {
                 let blockNum = 1;
-                const usedNames = new Set(existingBlocks.map(b => b.name?.toLowerCase()));
+                const usedNames = new Set(existingBlocks.map(b => b?.name?.toLowerCase()).filter(Boolean));
                 while (usedNames.has(`block ${blockNum}`)) blockNum++;
-                let defaultName = `Block ${blockNum}`;
-                while (true) {
-                    const input = window.prompt('Name this new block:', defaultName);
-                    if (input === null) return null; // User cancelled
-                    const cleanName = input.trim();
-                    if (!cleanName) continue; // Prevent empty names
-                    const isDupe = existingBlocks.some(b => b.name.toLowerCase() === cleanName.toLowerCase());
-                    if (isDupe) {
-                        window.alert(`The name "${cleanName}" is already in use on this farm. Please enter a unique name.`);
-                        defaultName = cleanName;
-                    } else {
-                        return cleanName;
-                    }
-                }
+                return `Block ${blockNum}`;
             };
 
             // Polygon events
