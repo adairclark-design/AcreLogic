@@ -415,6 +415,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
     const blocksRef = useRef([]);
     const stampClickHandlerRef = useRef(null);
     const stampMoveHandlerRef = useRef(null);
+    const stampSnappedCoordsRef = useRef(null);
     const pathwayGapsRef = useRef({ horizontal: [], vertical: [] }); // pre-calculated inter-block gaps
     // Farm boundary polygon (GeoJSON Feature) for containment checks
     const farmBoundaryRef = useRef(null);
@@ -1721,6 +1722,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         }
                     }
                 }
+                stampSnappedCoordsRef.current = { lng, lt };
                 updateStampPreview(map, poly, isValid);
             };
 
@@ -1736,7 +1738,9 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     return stampDrawIdsRef.current && !!stampDrawIdsRef.current[drawId];
                 });
                 if (isEditingDraw) return;
-                const { lng, lat: lt } = e.lngLat;
+                
+                // Use the magnetically snapped coordinates, falling back to raw mouse coordinates
+                const { lng, lt } = stampSnappedCoordsRef.current || { lng: e.lngLat.lng, lt: e.lngLat.lat };
                 const { widthFt, lengthFt, orientation } = stampParamsRef.current;
                 const poly = buildStampPolygon(lng, lt, widthFt, lengthFt, orientation);
                 if (!poly) return;
