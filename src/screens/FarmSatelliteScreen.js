@@ -106,6 +106,16 @@ function suggestBeds(sqFt, bedLengthFt = 100, bedWidthFt = 2.5, pathwayFt = 4) {
     return Math.max(1, Math.round(usableSqFt / footprintSqFt));
 }
 
+// ── Reusable block-naming prompt ────────────────────────────────────
+// Prompts the user for a unique block name automatically without blocking.
+function promptForBlockName(existingBlocks) {
+    let blockNum = 1;
+    const usedNames = new Set(existingBlocks.map(b => b?.name?.toLowerCase()).filter(Boolean));
+    while (usedNames.has(`block ${blockNum}`)) blockNum++;
+    return `Block ${blockNum}`;
+}
+
+
 // ─── Token Setup Prompt ────────────────────────────────────────────────────────
 function TokenSetup({ onSave }) {
     const [token, setToken] = useState('');
@@ -928,14 +938,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             };
 
             // ── Reusable block-naming prompt ────────────────────────────────────
-            // Prompts the user for a unique block name. Returns the entered name
-            // string, or null if the user cancelled the dialog.
-            const promptForBlockName = (existingBlocks) => {
-                let blockNum = 1;
-                const usedNames = new Set(existingBlocks.map(b => b?.name?.toLowerCase()).filter(Boolean));
-                while (usedNames.has(`block ${blockNum}`)) blockNum++;
-                return `Block ${blockNum}`;
-            };
+            // Prompts the user for a unique block name automatically without blocking.
 
             // Polygon events
             const handleDrawUpdate = (e) => {
