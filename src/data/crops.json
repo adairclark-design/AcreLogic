@@ -14273,66 +14273,6 @@
       ]
     },
     {
-      "id": "basil_thai",
-      "name": "Thai Basil",
-      "variety": "Siam Queen",
-      "category": "Herb",
-      "emoji": "🌿",
-      "dtm": 65,
-      "harvest_window_days": 60,
-      "seed_type": "TP",
-      "seed_start_weeks_before_transplant": 4,
-      "season": "warm",
-      "min_frost_free_days": 65,
-      "max_temp_f": 100,
-      "rows_per_30in_bed": 3,
-      "in_row_spacing_in": 8,
-      "row_spacing_in": 10,
-      "seed_oz_per_100ft": 0.05,
-      "loss_buffer_pct": 20,
-      "yield_lbs_per_100ft": 40,
-      "yield_unit": "lbs",
-      "yield_bunches_per_100ft": null,
-      "wholesale_price_per_lb": 8,
-      "wholesale_price_per_bunch": null,
-      "organic_premium_pct": 25,
-      "feed_class": "light",
-      "rotation_cannot_follow": [
-        "basil"
-      ],
-      "rotation_prefers_after": [
-        "legume",
-        "cover_crop"
-      ],
-      "interplant_compatible": [],
-      "notes": "Anise-clove flavor; purple flowers; heat tolerant.",
-      "harvest_count": 3,
-      "harvest_notes": "",
-      "csa_lbs_per_share": 0.5,
-      "csa_share_unit": "lb",
-      "csa_note": "",
-      "harvest_frequency": "Weekly",
-      "harvest_method": "Hand harvest",
-      "harvest_expectation": "40 lbs per 100ft",
-      "frost_tolerant": false,
-      "hard_frost": false,
-      "frost_note": "Frost sensitive.",
-      "germination_rate_pct": 0.82,
-      "seeds_per_packet": 400,
-      "seed_price_usd": 3.49,
-      "seed_unit": "seeds",
-      "is_special_purchase": false,
-      "late_transplant_tolerant": true,
-      "jang_seeders": [
-        {
-          "model": "JP-1",
-          "roller": "YYJ-6",
-          "front": 11,
-          "rear": 11
-        }
-      ]
-    },
-    {
       "id": "basil_purple",
       "name": "Purple Basil",
       "variety": "Dark Opal / Red Rubin",
@@ -35705,7 +35645,7 @@
     },
     {
       "id": "tomato_pineapple",
-      "name": "Pineapple Tomato",
+      "name": "Pineapple",
       "variety": "Primary",
       "category": "Nightshade",
       "emoji": "🍅",
@@ -38079,69 +38019,6 @@
           "roller": "YYJ-12",
           "front": 11,
           "rear": 13
-        }
-      ]
-    },
-    {
-      "id": "claytonia_miner",
-      "name": "Claytonia",
-      "variety": "Miner's Lettuce",
-      "category": "Greens",
-      "emoji": "🌿",
-      "dtm": 40,
-      "harvest_window_days": 21,
-      "seed_type": "DS",
-      "seed_start_weeks_before_transplant": null,
-      "season": "cool",
-      "min_frost_free_days": 40,
-      "max_temp_f": 65,
-      "rows_per_30in_bed": 5,
-      "in_row_spacing_in": 3,
-      "row_spacing_in": 5,
-      "seed_oz_per_100ft": 0.25,
-      "loss_buffer_pct": 20,
-      "yield_lbs_per_100ft": 40,
-      "yield_unit": "lbs",
-      "yield_bunches_per_100ft": null,
-      "wholesale_price_per_lb": 12,
-      "wholesale_price_per_bunch": null,
-      "organic_premium_pct": 35,
-      "feed_class": "light",
-      "rotation_cannot_follow": [],
-      "rotation_prefers_after": [
-        "legume",
-        "cover_crop"
-      ],
-      "interplant_compatible": [
-        "radish",
-        "spinach"
-      ],
-      "notes": "Cold-hardy winter/early spring crop. Self-seeds readily. Unique round succulent leaves. Popular in winter CSA boxes and restaurant salad mix.",
-      "harvest_count": 4,
-      "harvest_notes": "Cut above crown, will regrow. Entire plant is edible.",
-      "csa_lbs_per_share": 0.2,
-      "csa_share_unit": "lb",
-      "csa_note": "Premium winter green; add to salad mix or sell as standalone.",
-      "harvest_frequency": "Every 2 weeks",
-      "harvest_method": "Scissor harvest above crown",
-      "harvest_expectation": "40 lbs per 100ft",
-      "frost_tolerant": true,
-      "hard_frost": true,
-      "frost_note": "Survives hard frost; thrives in cold frames. One of the most frost-hardy greens available.",
-      "germination_rate_pct": 0.7,
-      "seeds_per_packet": 300,
-      "seed_price_usd": 4.29,
-      "seed_unit": "seeds",
-      "is_special_purchase": false,
-      "late_transplant_tolerant": true,
-      "planting_method": "Direct Seed",
-      "seeds_per_oz": 20000,
-      "jang_seeders": [
-        {
-          "model": "JP-1",
-          "roller": "YYJ-12",
-          "front": 11,
-          "rear": 11
         }
       ]
     },
