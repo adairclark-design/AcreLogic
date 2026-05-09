@@ -2797,67 +2797,6 @@
       ]
     },
     {
-      "id": "beans_green_bush",
-      "name": "Green Beans",
-      "variety": "Provider / Blue Lake Bush",
-      "category": "Legume",
-      "emoji": "🫘",
-      "dtm": 55,
-      "harvest_window_days": 28,
-      "seed_type": "DS",
-      "seed_start_weeks_before_transplant": null,
-      "season": "warm",
-      "min_frost_free_days": 65,
-      "max_temp_f": 90,
-      "rows_per_30in_bed": 4,
-      "in_row_spacing_in": 4,
-      "row_spacing_in": 7,
-      "seed_oz_per_100ft": 10,
-      "loss_buffer_pct": 20,
-      "yield_lbs_per_100ft": 200,
-      "yield_unit": "lbs",
-      "yield_bunches_per_100ft": null,
-      "wholesale_price_per_lb": 3,
-      "wholesale_price_per_bunch": null,
-      "organic_premium_pct": 25,
-      "feed_class": "legume",
-      "rotation_cannot_follow": [
-        "peas",
-        "beans"
-      ],
-      "rotation_prefers_after": [
-        "heavy_feeder",
-        "brassica",
-        "nightshade"
-      ],
-      "interplant_compatible": [],
-      "notes": "Succession plant every 3 weeks. Pick every 3-4 days.",
-      "harvest_count": 3,
-      "harvest_notes": "",
-      "csa_lbs_per_share": 0.5,
-      "csa_share_unit": "lb",
-      "csa_note": "",
-      "harvest_frequency": "Weekly",
-      "harvest_method": "Hand harvest",
-      "harvest_expectation": "200 lbs per 100ft",
-      "germination_rate_pct": 0.9,
-      "seeds_per_packet": 100,
-      "seed_price_usd": 3.99,
-      "seed_unit": "seeds",
-      "is_special_purchase": false,
-      "late_transplant_tolerant": true,
-      "planting_method": "Direct Seed",
-      "seeds_per_oz": 100,
-      "jang_seeders": [
-        {
-          "model": "JP-1",
-          "roller": "MM-12",
-          "front": 11,
-          "rear": 13
-        }
-      ]
-    },
-    {
       "id": "edamame_besweet",
       "name": "Edamame",
       "variety": "Besweet 292",
