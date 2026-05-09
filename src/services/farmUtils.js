@@ -10,7 +10,15 @@ const DEFAULT_ROW_SPACING_BEDS = 4; // rows per 30-inch bed
 
 /**
  * Given block dimensions + path config, calculate how many beds fit.
- * Accounts for a bisecting road by splitting the block into halves.
+ *
+ * Geometric model:
+ *   - blockLengthFt = the long axis = the length of each individual bed
+ *   - blockWidthFt  = the short axis = how many beds fit ACROSS the block
+ *
+ * Bisecting road semantics:
+ *   - NS road (runs N↕S through center): eats into the WIDTH axis → fewer beds fit across
+ *   - EW road (runs E↔W through center): eats into the LENGTH axis → bed count unchanged,
+ *     only effective bed length is reduced (handled at display/yield layer, not here)
  */
 export function calculateBedsFromDimensions({
     blockLengthFt,
@@ -21,28 +29,24 @@ export function calculateBedsFromDimensions({
 }) {
     if (!blockLengthFt || !blockWidthFt || blockLengthFt <= 0 || blockWidthFt <= 0) return 0;
 
-    // Bed + one pathway = one unit of width
+    // Beds are always counted across the WIDTH axis.
     const bedPlusPath = bedWidthFt + pathwayWidthFt;
 
     if (bisectingRoad.enabled) {
-        // Road splits the block into two halves along its orientation
-        const roadW = bisectingRoad.widthFt ?? 14;
+        const roadW = bisectingRoad.widthFt ?? 4;
         if (bisectingRoad.orientation === 'NS') {
-            // Road runs N-S → splits the LENGTH axis
-            const halfLen = (blockLengthFt - roadW) / 2;
-            const bedsPerHalf = Math.floor(halfLen / bedPlusPath);
-            return bedsPerHalf * 2; // both halves × # bed rows across full width
+            // NS road runs N↕S → consumes WIDTH → fewer beds fit across
+            const usableWidth = blockWidthFt - roadW;
+            if (usableWidth <= 0) return 0;
+            return Math.floor(usableWidth / bedPlusPath);
         } else {
-            // Road runs E-W → splits the WIDTH axis
-            const halfWidth = (blockWidthFt - roadW) / 2;
-            const bedsAcross = Math.floor(halfWidth / bedPlusPath);
-            return bedsAcross * 2;
+            // EW road runs E↔W → only shortens bed length, not bed count
+            return Math.max(1, Math.floor(blockWidthFt / bedPlusPath));
         }
     }
 
-    // No bisecting road — simple fill
-    const bedsAlongWidth = Math.floor(blockWidthFt / bedPlusPath);
-    return Math.max(1, bedsAlongWidth);
+    // No bisecting road — simple fill across width
+    return Math.max(1, Math.floor(blockWidthFt / bedPlusPath));
 }
 
 /**
