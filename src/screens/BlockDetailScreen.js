@@ -553,6 +553,7 @@ const modStyles = StyleSheet.create({
     // Bed Action Popup Modal (replaces old floating action bar)
     bedActionOverlay: {
         flex: 1,
+        minHeight: '100%',
         backgroundColor: 'rgba(0,0,0,0.5)',
         justifyContent: 'center',
         alignItems: 'center',
@@ -1107,8 +1108,8 @@ export default function BlockDetailScreen({ navigation, route }) {
                     </View>
                 </View>
             </Modal>
-            {/* Delete Block Button — hidden while in select mode to avoid overlay collision */}
-            {!isSelectMode && (
+            {/* Delete Block Button — hidden while beds are selected or in select mode */}
+            {!isSelectMode && selectedBeds.length === 0 && (
                 <TouchableOpacity
                     id="block-detail-delete-btn"
                     style={styles.deleteBlockBtn}
