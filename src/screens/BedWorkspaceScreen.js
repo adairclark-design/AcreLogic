@@ -3456,33 +3456,42 @@ export default function BedWorkspaceScreen({ navigation, route }) {
                 bedShelterType={activeBed ? (bedShelter[String(activeBed)] ?? 'none') : 'none'}
                 onSetShelter={(shelterType) => {
                     if (!activeBed) return;
-                    
+
                     const bedKey = String(activeBed);
                     const prevShelter = bedShelter[bedKey] ?? 'none';
                     if (prevShelter === shelterType) return;
-                    
-                    // Shelter extensions implicitly define spring offset behavior mapping.
+
                     const getOffset = (type) => type === 'greenhouse' ? -21 : type === 'rowCover' ? -7 : 0;
                     const delta = getOffset(shelterType) - getOffset(prevShelter);
 
-                    setBedShelter(prev => ({ ...prev, [bedKey]: shelterType }));
-                    
-                    if (delta !== 0) {
-                        setBedSuccessions(prev => {
-                            const bedSuccs = prev[bedKey] || [];
-                            if (bedSuccs.length === 0) return prev;
-                            
-                            const updated = bedSuccs.map(succ => ({
-                                ...succ,
-                                start_date: succ.start_date ? addDays(succ.start_date, delta) : succ.start_date,
-                                end_date: succ.end_date ? addDays(succ.end_date, delta) : succ.end_date
-                            }));
-                            
-                            return { ...prev, [bedKey]: updated };
-                        });
+                    // Compute shifted successions EAGERLY (before any async state update)
+                    // so that openBed() gets the correct post-shift anchor immediately.
+                    // Without this, openBed reads bedSuccessionsRef.current which still
+                    // holds the old unshifted dates (React state hasn't committed yet),
+                    // causing the engine to anchor the next crop suggestion to the wrong date.
+                    const currentSuccs = bedSuccessionsRef.current[bedKey] ?? [];
+                    const shiftedSuccs = (delta !== 0 && currentSuccs.length > 0)
+                        ? currentSuccs.map(succ => ({
+                              ...succ,
+                              start_date: succ.start_date ? addDays(succ.start_date, delta) : succ.start_date,
+                              end_date:   succ.end_date   ? addDays(succ.end_date,   delta) : succ.end_date,
+                          }))
+                        : currentSuccs;
+
+                    // Write shifted dates to the ref immediately so openBed reads them
+                    if (shiftedSuccs !== currentSuccs) {
+                        bedSuccessionsRef.current = { ...bedSuccessionsRef.current, [bedKey]: shiftedSuccs };
                     }
 
-                    openBed(activeBed, shelterType);
+                    // Commit both shelter and successions to React state
+                    setBedShelter(prev => ({ ...prev, [bedKey]: shelterType }));
+                    if (shiftedSuccs !== currentSuccs) {
+                        setBedSuccessions(prev => ({ ...prev, [bedKey]: shiftedSuccs }));
+                    }
+
+                    // Pass shiftedSuccs as forcedSuccessions so the engine uses the
+                    // correct shifted anchor rather than the stale ref value.
+                    openBed(activeBed, shelterType, shiftedSuccs !== currentSuccs ? shiftedSuccs : undefined);
                 }}
                 farmProfile={farmProfile}
                 fullPage={singleBedMode}
