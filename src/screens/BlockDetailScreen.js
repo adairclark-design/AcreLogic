@@ -850,9 +850,14 @@ export default function BlockDetailScreen({ navigation, route }) {
 
     useFocusEffect(useCallback(() => {
         setBedData(loadBlockBeds(block?.id ?? ''));
-        // Always clear multi-select state when returning to this screen
+        // Clear ALL selection + modal state every time this screen gains focus.
+        // On Expo Web/PWA screens are never unmounted between navigations, so
+        // any state not reset here will persist when the user returns.
         setSelectedBeds([]);
         setIsSelectMode(false);
+        setShowCoverPicker(false);
+        setShowMimicPicker(false);
+        setMimicCandidates([]);
     }, [block?.id]));
 
     const bedCount = block?.bedCount ?? 0;
