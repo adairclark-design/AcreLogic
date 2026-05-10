@@ -23,6 +23,7 @@ import { getSuccessionCandidatesRanked } from '../services/successionEngine';
 import { addDays } from '../services/climateService';
 import CROP_IMAGES from '../data/cropImages';
 import HomeLogoButton from '../components/HomeLogoButton';
+import GlobalNavBar from '../components/GlobalNavBar';
 
 const BLOCK_DETAIL_SCROLL_ID = 'block-detail-scrollview';
 
@@ -882,6 +883,7 @@ export default function BlockDetailScreen({ navigation, route }) {
 
     return (
         <View style={styles.container}>
+            <GlobalNavBar navigation={navigation} farmProfile={farmProfile} planId={planId} activeRoute="FarmDesigner" />
             {/* Header */}
             <View style={styles.header}>
                 <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>

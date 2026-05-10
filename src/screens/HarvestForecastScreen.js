@@ -15,6 +15,7 @@ import {
 import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
 import { calculateFarmYield, buildMonthlyForecast } from '../services/yieldCalculator';
 import HomeLogoButton from '../components/HomeLogoButton';
+import GlobalNavBar from '../components/GlobalNavBar';
 
 const MONTH_COLORS = [
     '#C8E6C9', '#B2EBF2', '#FFF9C4', '#FFCCBC',
@@ -72,6 +73,7 @@ export default function HarvestForecastScreen({ navigation, route }) {
 
     return (
         <View style={styles.container}>
+            <GlobalNavBar navigation={navigation} farmProfile={farmProfile} planId={farmProfile?.planId ?? null} activeRoute="YieldSummary" />
             {/* Header */}
             <View style={styles.header}>
                 <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>

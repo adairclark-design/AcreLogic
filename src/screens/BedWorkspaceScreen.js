@@ -31,6 +31,7 @@ import AIPlanGeneratorModal from '../components/AIPlanGeneratorModal';
 import ActionThisWeekCard from '../components/ActionThisWeekCard';
 import CROP_IMAGES from '../data/cropImages';
 import AIAdvisorWidget from '../components/AIAdvisorWidget';
+import GlobalNavBar from '../components/GlobalNavBar';
 import { MEGA_CATEGORIES } from '../components/MegaMenuBar';
 
 const { width, height } = Dimensions.get('window');
@@ -3111,6 +3112,7 @@ export default function BedWorkspaceScreen({ navigation, route }) {
                     onDismiss={() => setCompanionAlert(null)}
                 />
             )}
+            <GlobalNavBar navigation={navigation} farmProfile={farmProfile} planId={planId} activeRoute="FarmDesigner" />
             {!singleBedMode && <View style={styles.header}>
                 {/* ── Row 1: back + title + progress ── */}
                 <View style={styles.headerRow1}>

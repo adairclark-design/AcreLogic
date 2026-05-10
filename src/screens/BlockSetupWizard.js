@@ -22,6 +22,7 @@ import {
     generateBlockId, GRID_POSITIONS, FAMILY_OPTIONS,
 } from '../services/farmUtils';
 import HomeLogoButton from '../components/HomeLogoButton';
+import GlobalNavBar from '../components/GlobalNavBar';
 
 const TOTAL_STEPS = 4;
 
@@ -716,6 +717,7 @@ export default function BlockSetupWizard({ route, navigation }) {
 
     return (
         <View style={styles.container}>
+            <GlobalNavBar navigation={navigation} farmProfile={farmProfile} planId={planId} activeRoute="FarmDesigner" />
             {/* Header */}
             <View style={styles.header}>
                 <TouchableOpacity style={styles.backBtn} onPress={goBack}>

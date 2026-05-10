@@ -28,6 +28,7 @@ import { generateFullCalendar } from '../services/calendarGenerator';
 import { getActiveCrops } from '../services/growthStageService';
 import CROP_IMAGES from '../data/cropImages';
 import HomeLogoButton from '../components/HomeLogoButton';
+import GlobalNavBar from '../components/GlobalNavBar';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 const ACTION_META = {
@@ -275,6 +276,7 @@ export default function DashboardScreen({ navigation, route }) {
 
     return (
         <View style={s.container}>
+            <GlobalNavBar navigation={navigation} farmProfile={farmProfile} planId={farmProfile?.planId ?? null} activeRoute="FarmDesigner" />
             {/* Header */}
             <View style={s.header}>
                 <TouchableOpacity style={s.backBtn} onPress={() => navigation.goBack()}>
