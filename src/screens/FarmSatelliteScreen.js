@@ -451,6 +451,8 @@ export default function FarmSatelliteScreen({ navigation, route }) {
     const futureStack  = useRef([]);
     const [canUndo, setCanUndo] = useState(false);
     const [canRedo, setCanRedo] = useState(false);
+    // Pre-mutation snapshot: captured on mousedown, flushed on draw.create/update/delete
+    const preSnapRef = useRef(null);
     // Guard flag: set true before any programmatic draw.add() so draw.create
     // doesn't mistake restored/ported polygons for user-drawn ones.
     const isProgrammaticAdd = useRef(false);
@@ -537,10 +539,10 @@ export default function FarmSatelliteScreen({ navigation, route }) {
     useEffect(() => { activeFeatureIdRef.current = activeFeatureId; }, [activeFeatureId]);
 
     // ── Undo / Redo helpers ───────────────────────────────────────────────────
-    // Captures full map geometry state BEFORE a mutation so we can rewind to it.
-    const pushHistory = useCallback(() => {
+    // Builds a full geometry snapshot of current map state.
+    const buildSnap = useCallback(() => {
         const draw = drawRef.current;
-        const snap = {
+        return {
             farmGeometry: farmBoundaryRef.current?.geometry ?? null,
             stamps: Object.fromEntries(
                 Object.entries(stampDrawIdsRef.current).map(([drawId, meta]) => {
@@ -549,11 +551,35 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 })
             ),
         };
+    }, []);
+
+    // Captures a pre-mutation snapshot into preSnapRef (called on mousedown).
+    const capturePreSnap = useCallback(() => {
+        if (isProgrammaticAdd.current) return; // ignore programmatic operations
+        preSnapRef.current = buildSnap();
+    }, [buildSnap]);
+
+    // Pushes preSnapRef into historyStack (called on draw.create/update/delete).
+    // Falls back to a live snapshot if no pre-snap was captured.
+    const flushPreSnap = useCallback(() => {
+        const snap = preSnapRef.current ?? buildSnap();
+        preSnapRef.current = null;
         historyStack.current = [...historyStack.current.slice(-29), snap];
-        futureStack.current = []; // clear redo branch on any new action
+        futureStack.current = [];
         setCanUndo(true);
         setCanRedo(false);
-    }, []);
+    }, [buildSnap]);
+
+    // Explicit push (used by stamp placement which is a synchronous JS event,
+    // not a draw.* event, so mousedown pre-snap is not available).
+    const pushHistory = useCallback(() => {
+        preSnapRef.current = null; // discard any stale pre-snap
+        const snap = buildSnap();
+        historyStack.current = [...historyStack.current.slice(-29), snap];
+        futureStack.current = [];
+        setCanUndo(true);
+        setCanRedo(false);
+    }, [buildSnap]);
 
     const applySnapshot = useCallback((snap) => {
         const draw = drawRef.current;
@@ -582,7 +608,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             setDrawnSqFt(0);
             setShowPanel(false);
         }
-        // Restore each stamp block
+        // Restore each stamp block whose geometry is in the snapshot
         Object.entries(snap.stamps).forEach(([blockId, geo]) => {
             const drawId = Object.keys(stampDrawIdsRef.current).find(id => stampDrawIdsRef.current[id].blockId === blockId);
             if (!drawId || !geo) return;
@@ -595,6 +621,16 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             savePolygon(blockId, geo);
             const blk = blocksRef.current.find(b => b.id === blockId);
             if (blk) saveBlock({ ...blk, geometry: geo });
+        });
+        // FIX 3: Remove any stamps that were added AFTER this snapshot point.
+        // Without this, undoing a stamp-add leaves the block visible on the map.
+        Object.entries(stampDrawIdsRef.current).forEach(([drawId, meta]) => {
+            if (!(meta.blockId in snap.stamps)) {
+                isProgrammaticAdd.current = true;
+                try { draw.delete(drawId); } finally { isProgrammaticAdd.current = false; }
+                delete stampDrawIdsRef.current[drawId];
+                deleteBlock(meta.blockId);
+            }
         });
         setBlocks(loadBlocksForPlan(planId));
     }, [planId]);
@@ -1276,7 +1312,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             });
 
             map.on('draw.create', (e) => {
-                pushHistory(); // snapshot before create commits
+                flushPreSnap(); // flush pre-mutation snapshot captured on mousedown
                 if (!e.features || !e.features[0]) { handleDrawUpdate(e); return; }
                 const feat = e.features[0];
 
@@ -1339,9 +1375,9 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 }
             });
             // draw.create handled above with immediate UI hydration
-            map.on('draw.update', (e) => { pushHistory(); handleDrawUpdate(e); });
+            map.on('draw.update', (e) => { flushPreSnap(); handleDrawUpdate(e); });
             map.on('draw.delete', (e) => {
-                pushHistory(); // snapshot before delete so we can undo it
+                flushPreSnap(); // flush pre-mutation snapshot captured on mousedown
                 let blocksDeleted = false;
                 e?.features?.forEach(f => {
                     const stampMeta = stampDrawIdsRef.current[f.id];
@@ -1362,6 +1398,9 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             // Load existing block polygons + stamp layers
             map.on('load', () => {
                 setMapReady(true);
+                // FIX 2: Capture pre-mutation snapshot on every mousedown so that
+                // draw.create / draw.update / draw.delete always have a before-state to rewind to.
+                map.getCanvas().addEventListener('mousedown', capturePreSnap);
 
                 // Restore farm boundary
                 const polygons = loadPolygons();
@@ -1731,6 +1770,10 @@ export default function FarmSatelliteScreen({ navigation, route }) {
 
             const clickHandler = (e) => {
                 if (stampModeRef.current !== 'stamp') return;
+                // FIX 1: Push history BEFORE placing the stamp so Undo can remove it.
+                // Stamps are synchronous JS (not draw.* events) so mousedown pre-snap
+                // is not available — use explicit pushHistory() instead.
+                pushHistory();
                 // Prevent stamping ONLY if interacting with a vertex or existing stamp block
                 let features = [];
                 try {
