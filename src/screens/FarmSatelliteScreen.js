@@ -542,6 +542,47 @@ export default function FarmSatelliteScreen({ navigation, route }) {
     const activeFeatureIdRef = useRef(activeFeatureId);
     useEffect(() => { activeFeatureIdRef.current = activeFeatureId; }, [activeFeatureId]);
 
+    // ── Immediate-persist helpers for checkboxes ──────────────────────────────
+    // React's useEffect fires asynchronously. If the user toggles a checkbox and
+    // immediately clicks away (deselecting the feature), the selectionchange handler
+    // reads from localStorage before the deferred useEffect can write the new value.
+    // Solution: write synchronously to localStorage at the moment of toggle.
+    const _getPrefsTargetId = () => {
+        const fid = activeFeatureIdRef.current;
+        if (fid) {
+            const stampMeta = stampDrawIdsRef.current[fid];
+            return stampMeta ? stampMeta.blockId : fid;
+        }
+        return showPanel ? 'farm_total' : null;
+    };
+
+    const handleSetIsPosLocked = (updater) => {
+        setIsPosLocked(prev => {
+            const next = typeof updater === 'function' ? updater(prev) : updater;
+            const tid = _getPrefsTargetId();
+            if (tid) saveMapPreferences(tid, { isPosLocked: next });
+            return next;
+        });
+    };
+
+    const handleSetIsManipLocked = (updater) => {
+        setIsManipLocked(prev => {
+            const next = typeof updater === 'function' ? updater(prev) : updater;
+            const tid = _getPrefsTargetId();
+            if (tid) saveMapPreferences(tid, { isManipLocked: next });
+            return next;
+        });
+    };
+
+    const handleSetAllowDrawOverlap = (updater) => {
+        setAllowDrawOverlap(prev => {
+            const next = typeof updater === 'function' ? updater(prev) : updater;
+            const tid = _getPrefsTargetId();
+            if (tid) saveMapPreferences(tid, { allowOverlap: next });
+            return next;
+        });
+    };
+
     // ── Undo / Redo helpers ───────────────────────────────────────────────────
     // Builds a full geometry snapshot of current map state.
     const buildSnap = useCallback(() => {
@@ -2791,13 +2832,13 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                 onCreateMultipleBlocks={handleCreateMultipleBlocks}
                                 onClear={handleClearDraw}
                                 isPosLocked={isPosLocked}
-                                setIsPosLocked={setIsPosLocked}
+                                setIsPosLocked={handleSetIsPosLocked}
                                 isManipLocked={isManipLocked}
-                                setIsManipLocked={setIsManipLocked}
+                                setIsManipLocked={handleSetIsManipLocked}
                                 onMoveBackward={handleMoveBoundaryBackward}
                                 onMoveForward={handleMoveBoundaryForward}
                                 allowOverlap={allowDrawOverlap}
-                                setAllowOverlap={setAllowDrawOverlap}
+                                setAllowOverlap={handleSetAllowDrawOverlap}
                                 isSavedBlock={activeFeatureId != null && !!stampDrawIdsRef.current[activeFeatureId]}
                                 onDeleteBlock={() => handleDeleteActiveFeature(activeFeatureId)}
                             />
