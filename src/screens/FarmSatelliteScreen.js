@@ -426,6 +426,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
     const stampClickHandlerRef = useRef(null);
     const stampMoveHandlerRef = useRef(null);
     const stampSnappedCoordsRef = useRef(null);
+    const stampNativeClickRef = useRef(null);
     const pathwayGapsRef = useRef({ horizontal: [], vertical: [] }); // pre-calculated inter-block gaps
     // Farm boundary polygon (GeoJSON Feature) for containment checks
     const farmBoundaryRef = useRef(null);
@@ -1887,7 +1888,23 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             stampMoveHandlerRef.current = moveHandler;
             stampClickHandlerRef.current = clickHandler;
             map.on('mousemove', moveHandler);
-            map.on('click', clickHandler);
+
+            // Attach native canvas click listener to bypass Mapbox Draw event interception
+            // without blocking the stamp controls panel via a React overlay.
+            const canvas = map.getCanvas();
+            const nativeClickHandler = (domEvent) => {
+                const rect = canvas.getBoundingClientRect();
+                const x = domEvent.clientX - rect.left;
+                const y = domEvent.clientY - rect.top;
+                const lngLat = map.unproject([x, y]);
+                try {
+                    clickHandler({ point: [x, y], lngLat });
+                } catch (err) {
+                    console.error('Stamp click error:', err);
+                }
+            };
+            canvas.addEventListener('click', nativeClickHandler);
+            stampNativeClickRef.current = { canvas, handler: nativeClickHandler };
         } else {
             // Draw mode: clear stamp preview, restore cursor and interactivity
             if (drawRef.current) drawRef.current.changeMode('simple_select');
@@ -1898,6 +1915,10 @@ export default function FarmSatelliteScreen({ navigation, route }) {
         return () => {
             if (stampMoveHandlerRef.current) map.off('mousemove', stampMoveHandlerRef.current);
             if (stampClickHandlerRef.current) map.off('click', stampClickHandlerRef.current);
+            if (stampNativeClickRef.current) {
+                stampNativeClickRef.current.canvas.removeEventListener('click', stampNativeClickRef.current.handler);
+                stampNativeClickRef.current = null;
+            }
         };
     }, [mapMode, mapReady]);
 
@@ -2481,31 +2502,10 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         style={{ flex: 1, width: '100%', height: '100%', minHeight: 500 }}
                     />
 
-                    {/* Stamp Mode Event Interceptor - Bypasses Mapbox Draw's click swallowing */}
+                    {/* Stamp Mode Cursor Overlay - pointer-events:none so controls panel remains interactive */}
                     {mapReady && mapMode === 'stamp' && (
                         <div
-                            style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 15, cursor: 'crosshair' }}
-                            onMouseMove={(e) => {
-                                if (!mapRef.current || !stampMoveHandlerRef.current) return;
-                                const rect = e.currentTarget.getBoundingClientRect();
-                                const x = e.clientX - rect.left;
-                                const y = e.clientY - rect.top;
-                                const lngLat = mapRef.current.unproject([x, y]);
-                                stampMoveHandlerRef.current({ point: { x, y }, lngLat });
-                            }}
-                            onClick={(e) => {
-                                try {
-                                    if (!mapRef.current || !stampClickHandlerRef.current) return;
-                                    const rect = e.currentTarget.getBoundingClientRect();
-                                    const x = e.clientX - rect.left;
-                                    const y = e.clientY - rect.top;
-                                    const lngLat = mapRef.current.unproject([x, y]);
-                                    stampClickHandlerRef.current({ point: [x, y], lngLat });
-                                } catch (err) {
-                                    alert("Stamp Error: " + err.message);
-                                    console.error(err);
-                                }
-                            }}
+                            style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 15, cursor: 'crosshair', pointerEvents: 'none' }}
                         />
                     )}
 
