@@ -416,6 +416,9 @@ export default function FarmSatelliteScreen({ navigation, route }) {
     const [stampOrientation, setStampOrientation] = useState('NS');
     const [stampCount, setStampCount] = useState(0);
     const [lastStampName, setLastStampName] = useState(null);
+    const [showBlockNameModal, setShowBlockNameModal] = useState(false);
+    const [pendingBlockName, setPendingBlockName] = useState('');
+    const pendingStampRef = useRef(null); // holds geometry + metadata while name modal is open
     const [allowDrawOverlap, setAllowDrawOverlap] = useState(false);
     const [allowStampOverlap, setAllowStampOverlap] = useState(false);
     const allowOverlapRef = useRef(false);
@@ -1814,75 +1817,21 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     }
                 }
 
-                // Generate block and immediately persist
+                // Compute default sequential name
                 const existingBlocks = loadBlocksForPlan(planId);
-                // Delegate name prompting to the shared helper
-                const finalName = promptForBlockName(existingBlocks);
-                if (finalName === null) return; // User cancelled, abort the stamp drop entirely
-                const blockId = generateBlockId();
-                const blockName = finalName;
-                const bedCount = suggestBeds(widthFt * lengthFt, 100, 2.5, 4);
+                const defaultName = promptForBlockName(existingBlocks);
 
-                // Run initial containment check
+                // Store all stamp data and open the name prompt modal
                 const farmBoundary = farmBoundaryRef.current;
                 let initialContainment = 'none';
-                if (turf && farmBoundary) {
+                const turf2 = window.turf;
+                if (turf2 && farmBoundary) {
                     const blockFeat = { type: 'Feature', properties: {}, geometry: poly };
-                    initialContainment = turf.booleanContains(farmBoundary, blockFeat)
-                        ? 'inside'
-                        : 'outside';
+                    initialContainment = turf2.booleanContains(farmBoundary, blockFeat) ? 'inside' : 'outside';
                 }
-
-                // Add to MapboxDraw so vertices are natively draggable
-                isProgrammaticAdd.current = true;
-                let drawFeatureId = null;
-                try {
-                    drawFeatureId = drawRef.current.add({
-                        type: 'Feature',
-                        properties: { containment: initialContainment },
-                        geometry: poly,
-                    })[0];
-                } finally {
-                    isProgrammaticAdd.current = false;
-                }
-
-                // Register this draw feature as a stamp
-                stampDrawIdsRef.current = {
-                    ...stampDrawIdsRef.current,
-                    [drawFeatureId]: { blockId, blockName },
-                };
-                // Initialize this block's prefs cache entry (blank for a new block)
-                blockPrefsRef.current[blockId] = loadMapPreferences(blockId);
-
-                const newBlock = {
-                    id: blockId,
-                    name: blockName,
-                    planId: planId ?? undefined,
-                    inputMode: 'dimensions',
-                    blockLengthFt: String(lengthFt),
-                    blockWidthFt: String(widthFt),
-                    bedLengthFt: '100',
-                    bedCount: String(bedCount),
-                    orientation,
-                    geometry: poly,
-                    createdAt: Date.now(),
-                };
-
-                saveBlock(newBlock);
-                savePolygon(blockId, poly);
-
-                // Switch draw to direct_select so the user can immediately drag vertices
-                // Use a short timeout so MapboxDraw's internal map click handlers don't immediately clear the selection
-                setTimeout(() => {
-                    if (drawRef.current) {
-                        drawRef.current.changeMode('direct_select', { featureId: drawFeatureId });
-                    }
-                }, 50);
-
-                setStampCount(c => c + 1);
-                setLastStampName(blockName);
-                setBlocks(loadBlocksForPlan(planId));
-                setActiveDimLabel({ w: widthFt, h: lengthFt });
+                pendingStampRef.current = { poly, widthFt, lengthFt, orientation, initialContainment };
+                setPendingBlockName(defaultName);
+                setShowBlockNameModal(true);
             };
 
             stampMoveHandlerRef.current = moveHandler;
@@ -2005,6 +1954,68 @@ export default function FarmSatelliteScreen({ navigation, route }) {
         const [feat] = data.features.splice(idx, 1);
         data.features.push(feat);
         drawRef.current.set(data);
+    };
+
+    // ── Confirm pending stamp with a user-supplied (or default) name ──────────
+    const confirmBlockName = (chosenName) => {
+        const pending = pendingStampRef.current;
+        if (!pending) return;
+        pendingStampRef.current = null;
+        setShowBlockNameModal(false);
+
+        const { poly, widthFt, lengthFt, orientation, initialContainment } = pending;
+        // Trim and fall back to default sequential name if blank
+        const existingBlocks = loadBlocksForPlan(planId);
+        const defaultName = promptForBlockName(existingBlocks);
+        const blockName = (chosenName && chosenName.trim()) ? chosenName.trim() : defaultName;
+        const blockId = generateBlockId();
+        const bedCount = suggestBeds(widthFt * lengthFt, 100, 2.5, 4);
+
+        // Add to MapboxDraw so vertices are natively draggable
+        isProgrammaticAdd.current = true;
+        let drawFeatureId = null;
+        try {
+            drawFeatureId = drawRef.current.add({
+                type: 'Feature',
+                properties: { containment: initialContainment },
+                geometry: poly,
+            })[0];
+        } finally {
+            isProgrammaticAdd.current = false;
+        }
+
+        stampDrawIdsRef.current = {
+            ...stampDrawIdsRef.current,
+            [drawFeatureId]: { blockId, blockName },
+        };
+        blockPrefsRef.current[blockId] = loadMapPreferences(blockId);
+
+        const newBlock = {
+            id: blockId,
+            name: blockName,
+            planId: planId ?? undefined,
+            inputMode: 'dimensions',
+            blockLengthFt: String(lengthFt),
+            blockWidthFt: String(widthFt),
+            bedLengthFt: '100',
+            bedCount: String(bedCount),
+            orientation,
+            geometry: poly,
+            createdAt: Date.now(),
+        };
+
+        // Persist
+        saveBlock(newBlock);
+        savePolygon(blockId, poly);
+
+        setTimeout(() => {
+            if (drawRef.current) drawRef.current.changeMode('direct_select', { featureId: drawFeatureId });
+        }, 50);
+
+        setStampCount(c => c + 1);
+        setLastStampName(blockName);
+        setBlocks(loadBlocksForPlan(planId));
+        setActiveDimLabel({ w: widthFt, h: lengthFt });
     };
 
     // ── Create multiple new blocks from the drawn farm boundary ──────────────
@@ -2507,6 +2518,65 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         <div
                             style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 15, cursor: 'crosshair', pointerEvents: 'none' }}
                         />
+                    )}
+
+                    {/* Block Name Modal - shown after each stamp click */}
+                    {showBlockNameModal && (
+                        <View style={{
+                            position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
+                            zIndex: 100, backgroundColor: 'rgba(0,0,0,0.55)',
+                            justifyContent: 'center', alignItems: 'center',
+                        }}>
+                            <View style={{
+                                backgroundColor: '#1a1a2e', borderRadius: 14, padding: 24,
+                                width: 320, maxWidth: '90%',
+                                borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)',
+                                shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 20,
+                            }}>
+                                <Text style={{ color: '#fff', fontSize: 17, fontWeight: '700', marginBottom: 6 }}>
+                                    Name This Block
+                                </Text>
+                                <Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 13, marginBottom: 16 }}>
+                                    Leave blank to use the default name.
+                                </Text>
+                                <TextInput
+                                    style={{
+                                        backgroundColor: 'rgba(255,255,255,0.08)',
+                                        borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)',
+                                        borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10,
+                                        color: '#fff', fontSize: 15, marginBottom: 18,
+                                    }}
+                                    value={pendingBlockName}
+                                    onChangeText={setPendingBlockName}
+                                    placeholder={pendingBlockName}
+                                    placeholderTextColor="rgba(255,255,255,0.35)"
+                                    autoFocus
+                                    selectTextOnFocus
+                                    onSubmitEditing={() => confirmBlockName(pendingBlockName)}
+                                />
+                                <View style={{ flexDirection: 'row', gap: 10 }}>
+                                    <TouchableOpacity
+                                        style={{
+                                            flex: 1, backgroundColor: 'rgba(255,255,255,0.08)',
+                                            borderRadius: 8, paddingVertical: 11, alignItems: 'center',
+                                            borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)',
+                                        }}
+                                        onPress={() => confirmBlockName('')}
+                                    >
+                                        <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 14 }}>Use Default</Text>
+                                    </TouchableOpacity>
+                                    <TouchableOpacity
+                                        style={{
+                                            flex: 2, backgroundColor: '#4CAF50',
+                                            borderRadius: 8, paddingVertical: 11, alignItems: 'center',
+                                        }}
+                                        onPress={() => confirmBlockName(pendingBlockName)}
+                                    >
+                                        <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>Save Block</Text>
+                                    </TouchableOpacity>
+                                </View>
+                            </View>
+                        </View>
                     )}
 
                     {/* Loading overlay */}
