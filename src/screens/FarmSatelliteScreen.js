@@ -22,12 +22,13 @@ import {
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
-import { loadBlocks, loadBlocksForPlan, saveBlock, normalizeBlock, deleteBlock } from '../services/persistence';
+import { loadBlocks, loadBlocksForPlan, saveBlock, normalizeBlock, deleteBlock, getUsedBlockNames, generateUniqueBlockName } from '../services/persistence';
 import {
     calculateBedsFromDimensions, generateBlockId,
     FAMILY_OPTIONS, GRID_POSITIONS,
 } from '../services/farmUtils';
 import HomeLogoButton from '../components/HomeLogoButton';
+import GlobalNavBar from '../components/GlobalNavBar';
 import { packBeds } from '../utils/geometryPacker';
 
 // ─── Constants ─────────────────────────────────────────────────────────────────
@@ -107,12 +108,12 @@ function suggestBeds(sqFt, bedLengthFt = 100, bedWidthFt = 2.5, pathwayFt = 4) {
 }
 
 // ── Reusable block-naming prompt ────────────────────────────────────
-// Prompts the user for a unique block name automatically without blocking.
-function promptForBlockName(existingBlocks) {
-    let blockNum = 1;
-    const usedNames = new Set(existingBlocks.map(b => b?.name?.toLowerCase()).filter(Boolean));
-    while (usedNames.has(`block ${blockNum}`)) blockNum++;
-    return `Block ${blockNum}`;
+// Returns the next unique default block name by consulting the global
+// name registry (reads fresh from localStorage — planId-agnostic).
+// The existingBlocks param is kept for signature compatibility but ignored;
+// generateUniqueBlockName() is authoritative.
+function promptForBlockName(_existingBlocks) {
+    return generateUniqueBlockName();
 }
 
 
@@ -243,80 +244,113 @@ function StampPanel({ widthFt, setWidthFt, lengthFt, setLengthFt, orientation, s
 }
 
 // ─── Drawn Block Info Panel ────────────────────────────────────────────────────
-function DrawingPanel({ sqFt, bedLengthFt, setBedLengthFt, bedWidthFt, setBedWidthFt, pathWidthFt, setPathWidthFt, suggestedBeds, nsCount, ewCount, onCreateBlock, onCreateMultipleBlocks, onClear, isPosLocked, setIsPosLocked, isManipLocked, setIsManipLocked, onMoveBackward, onMoveForward, allowOverlap, setAllowOverlap, onDeleteBlock, isSavedBlock }) {
+function DrawingPanel({ sqFt, bedLengthFt, setBedLengthFt, bedWidthFt, setBedWidthFt, pathWidthFt, setPathWidthFt, suggestedBeds, nsCount, ewCount, onCreateBlock, onCreateMultipleBlocks, onClear, isPosLocked, setIsPosLocked, isManipLocked, setIsManipLocked, onMoveBackward, onMoveForward, allowOverlap, setAllowOverlap, onDeleteBlock, isSavedBlock, isDraftBlock, setIsDraftBlock, onAutoFillShunt }) {
     const acres = (sqFt / 43560).toFixed(3);
-    // Build the bed count display string:
-    //   If live geometry packing is available → show both N/S and E/W counts
+    // Build the bed count display:
+    //   If live geometry packing is available → show total beds + both orientations
     //   Otherwise fall back to the area-formula estimate
-    const bedCountDisplay = (nsCount !== null && ewCount !== null)
-        ? `N/S: ${nsCount} beds | E/W: ${ewCount} beds`
+
+    const hasLiveCounts = nsCount !== null && ewCount !== null;
+    const totalBeds = hasLiveCounts ? Math.max(nsCount, ewCount) : suggestedBeds;
+    const totalLabel = hasLiveCounts
+        ? `${totalBeds} total beds`
         : `~${suggestedBeds} total beds (est.)`;
     return (
         <View style={styles.drawPanel}>
-            <Text style={styles.drawPanelTitle}>Farm Area</Text>
+            <Text style={styles.drawPanelTitle}>{isSavedBlock ? 'Block Area' : 'Farm Area'}</Text>
             <Text style={styles.drawAreaNum}>{sqFt.toLocaleString()} sq ft</Text>
-            <Text style={styles.drawAreaAcres}>{acres} acres · {bedCountDisplay}</Text>
+            <Text style={styles.drawAreaAcres}>{acres} acres {(isSavedBlock || isDraftBlock) ? `· ${totalLabel}` : ''}</Text>
 
-            <View style={styles.drawRow}>
-                <Text style={styles.drawLabel}>Bed length</Text>
-                <TextInput
-                    style={styles.drawInput}
-                    value={String(bedLengthFt)}
-                    onChangeText={setBedLengthFt}
-                    keyboardType="numeric"
-                />
-                <Text style={styles.drawUnit}>ft</Text>
-            </View>
+            {!isSavedBlock && (
+                <View style={{ flexDirection: 'row', backgroundColor: 'rgba(45,79,30,0.1)', borderRadius: 6, padding: 4, marginVertical: 8, gap: 4 }}>
+                    <TouchableOpacity 
+                        style={{ flex: 1, padding: 6, alignItems: 'center', backgroundColor: !isDraftBlock ? Colors.primaryGreen : 'transparent', borderRadius: 4 }}
+                        onPress={() => setIsDraftBlock(false)}
+                    >
+                        <Text style={{ fontSize: 11, fontWeight: '700', color: !isDraftBlock ? '#FFF' : Colors.primaryGreen }}>Boundary</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity 
+                        style={{ flex: 1, padding: 6, alignItems: 'center', backgroundColor: isDraftBlock ? Colors.primaryGreen : 'transparent', borderRadius: 4 }}
+                        onPress={() => setIsDraftBlock(true)}
+                    >
+                        <Text style={{ fontSize: 11, fontWeight: '700', color: isDraftBlock ? '#FFF' : Colors.primaryGreen }}>Block Draft</Text>
+                    </TouchableOpacity>
+                </View>
+            )}
 
-            <View style={styles.drawRow}>
-                <Text style={styles.drawLabel}>Bed width</Text>
-                <TextInput
-                    style={styles.drawInput}
-                    value={String(bedWidthFt)}
-                    onChangeText={setBedWidthFt}
-                    keyboardType="numeric"
-                />
-                <Text style={styles.drawUnit}>ft</Text>
-            </View>
+            {/* Always show precise spatial intersection counts if available */}
+            {hasLiveCounts && (
+                <Text style={styles.drawOrientationCounts}>N/S: {nsCount} beds  |  E/W: {ewCount} beds</Text>
+            )}
 
-            <View style={styles.drawRow}>
-                <Text style={styles.drawLabel}>Pathway width</Text>
-                <TextInput
-                    style={styles.drawInput}
-                    value={String(pathWidthFt)}
-                    onChangeText={setPathWidthFt}
-                    keyboardType="numeric"
-                />
-                <Text style={styles.drawUnit}>ft</Text>
-            </View>
+            {(isSavedBlock || isDraftBlock) && (
+                <>
+                    <View style={styles.drawRow}>
+                        <Text style={styles.drawLabel}>Bed length</Text>
+                        <TextInput
+                            style={styles.drawInput}
+                            value={String(bedLengthFt)}
+                            onChangeText={setBedLengthFt}
+                            keyboardType="numeric"
+                        />
+                        <Text style={styles.drawUnit}>ft</Text>
+                    </View>
+
+                    <View style={styles.drawRow}>
+                        <Text style={styles.drawLabel}>Bed width</Text>
+                        <TextInput
+                            style={styles.drawInput}
+                            value={String(bedWidthFt)}
+                            onChangeText={setBedWidthFt}
+                            keyboardType="numeric"
+                        />
+                        <Text style={styles.drawUnit}>ft</Text>
+                    </View>
+
+                    <View style={styles.drawRow}>
+                        <Text style={styles.drawLabel}>Pathway width</Text>
+                        <TextInput
+                            style={styles.drawInput}
+                            value={String(pathWidthFt)}
+                            onChangeText={setPathWidthFt}
+                            keyboardType="numeric"
+                        />
+                        <Text style={styles.drawUnit}>ft</Text>
+                    </View>
+                </>
+            )}
 
             {/* Lock controls */}
-            <TouchableOpacity
-                id="draw-lock-position"
-                style={styles.drawCheckRow}
-                onPress={() => setIsPosLocked(v => !v)}
-            >
-                <Text style={styles.drawCheckBox}>{isPosLocked ? '☑' : '☐'}</Text>
-                <Text style={styles.drawCheckLabel}>Lock Position on Map</Text>
-            </TouchableOpacity>
+            {(isSavedBlock || isDraftBlock) && (
+                <>
+                    <TouchableOpacity
+                        id="draw-lock-position"
+                        style={styles.drawCheckRow}
+                        onPress={() => setIsPosLocked(v => !v)}
+                    >
+                        <Text style={styles.drawCheckBox}>{isPosLocked ? '☑' : '☐'}</Text>
+                        <Text style={styles.drawCheckLabel}>Lock Position on Map</Text>
+                    </TouchableOpacity>
 
-            <TouchableOpacity
-                id="draw-lock-manipulation"
-                style={styles.drawCheckRow}
-                onPress={() => setIsManipLocked(v => !v)}
-            >
-                <Text style={styles.drawCheckBox}>{isManipLocked ? '☑' : '☐'}</Text>
-                <Text style={styles.drawCheckLabel}>No Manipulation of Boundary</Text>
-            </TouchableOpacity>
+                    <TouchableOpacity
+                        id="draw-lock-manipulation"
+                        style={styles.drawCheckRow}
+                        onPress={() => setIsManipLocked(v => !v)}
+                    >
+                        <Text style={styles.drawCheckBox}>{isManipLocked ? '☑' : '☐'}</Text>
+                        <Text style={styles.drawCheckLabel}>No Manipulation of Boundary</Text>
+                    </TouchableOpacity>
 
-            <TouchableOpacity
-                id="draw-allow-overlap"
-                style={styles.drawCheckRow}
-                onPress={() => setAllowOverlap(v => !v)}
-            >
-                <Text style={styles.drawCheckBox}>{allowOverlap ? '☑' : '☐'}</Text>
-                <Text style={styles.drawCheckLabel}>Allow Overlapping Boundaries</Text>
-            </TouchableOpacity>
+                    <TouchableOpacity
+                        id="draw-allow-overlap"
+                        style={styles.drawCheckRow}
+                        onPress={() => setAllowOverlap(v => !v)}
+                    >
+                        <Text style={styles.drawCheckBox}>{allowOverlap ? '☑' : '☐'}</Text>
+                        <Text style={styles.drawCheckLabel}>Allow Overlapping Boundaries</Text>
+                    </TouchableOpacity>
+                </>
+            )}
 
             {/* Z-index controls */}
             <View style={styles.drawZIndexRow}>
@@ -331,6 +365,20 @@ function DrawingPanel({ sqFt, bedLengthFt, setBedLengthFt, bedWidthFt, setBedWid
             <TouchableOpacity style={styles.drawClearBtn} onPress={onClear}>
                 <Text style={styles.drawClearBtnText}>✕ Clear drawing</Text>
             </TouchableOpacity>
+
+            {isDraftBlock && !isSavedBlock && (
+                <View style={{ gap: 6, marginTop: 12 }}>
+                    <Text style={{ fontSize: 13, color: Colors.textMuted, marginBottom: 4, fontWeight: '500' }}>
+                        What are the preferred bed dimensions, path width and bed orientation for the block?
+                    </Text>
+                    <TouchableOpacity style={styles.drawCreateBtn} onPress={onCreateBlock}>
+                        <Text style={styles.drawCreateBtnText}>Everything looks ok? - Save Block</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={[styles.drawCreateBtn, { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: Colors.primaryGreen }]} onPress={onAutoFillShunt}>
+                        <Text style={[styles.drawCreateBtnText, { color: Colors.primaryGreen }]}>No - Maximize Beds (Auto-Fill)</Text>
+                    </TouchableOpacity>
+                </View>
+            )}
 
             {/* Delete saved block button */}
             {isSavedBlock && (
@@ -374,11 +422,39 @@ function buildStampPolygon(lng, lat, widthFt, lengthFt, orientation) {
     };
 }
 
+// ─── Coordinate resolution ───────────────────────────────────────────────────
+// Tier 1: farmProfile from navigation route params (the happy path).
+// Tier 2: persisted acrelogic_farm_profile in localStorage (handles page reloads
+//         and edge cases where the Worker returned null lat/lon).
+// Tier 3: Portland-area fallback — only if the user truly has no location saved.
+// Returns { lat, lon, needsGeocode } — needsGeocode=true signals the caller
+// should attempt a Mapbox geocode using the address string.
+function resolveMapCenter(farmProfile) {
+    const routeLat = typeof farmProfile?.lat === 'number' ? farmProfile.lat : null;
+    const routeLon = typeof farmProfile?.lon === 'number' ? farmProfile.lon : null;
+    // Only use route coords if they are NOT the Portland placeholder fallback
+    if (routeLat !== null && routeLon !== null && !farmProfile?._is_fallback) {
+        return { lat: routeLat, lon: routeLon, needsGeocode: false };
+    }
+
+    // Tier 2: read from persistence
+    try {
+        const saved = JSON.parse(localStorage.getItem('acrelogic_farm_profile') ?? 'null');
+        const savedLat = typeof saved?.lat === 'number' ? saved.lat : null;
+        const savedLon = typeof saved?.lon === 'number' ? saved.lon : null;
+        if (savedLat !== null && savedLon !== null && !saved?._is_fallback) {
+            return { lat: savedLat, lon: savedLon, needsGeocode: false };
+        }
+    } catch { }
+
+    // Tier 3: Portland-area fallback — flag that we should geocode the address
+    return { lat: 45.5231, lon: -122.6765, needsGeocode: true };
+}
+
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 export default function FarmSatelliteScreen({ navigation, route }) {
     const { farmProfile, openBlockId } = route?.params ?? {};
-    const lat = farmProfile?.lat ?? 44.0;
-    const lon = farmProfile?.lon ?? -123.0;
+    const { lat, lon, needsGeocode } = resolveMapCenter(farmProfile);
 
     const mapContainerRef = useRef(null);
     const mapRef = useRef(null);   // mapboxgl.Map instance
@@ -395,6 +471,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
     const [drawPathWidthFt, setDrawPathWidthFt] = useState('2');
     const [activeFeatureId, setActiveFeatureId] = useState(null);
     const [showPanel, setShowPanel] = useState(false);
+    const [isDraftBlock, setIsDraftBlock] = useState(false);
 
     // ── Auto-fill state ──────────────────────────────────────────────────────
     const [autofillBeds, setAutofillBeds] = useState([]); // Feature[] from packBeds
@@ -419,6 +496,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
     const [showBlockNameModal, setShowBlockNameModal] = useState(false);
     const [pendingBlockName, setPendingBlockName] = useState('');
     const pendingStampRef = useRef(null); // holds geometry + metadata while name modal is open
+    const pendingDrawnBlockRef = useRef(null); // holds draw-created polygon feature while name modal is open
     const [allowDrawOverlap, setAllowDrawOverlap] = useState(false);
     const [allowStampOverlap, setAllowStampOverlap] = useState(false);
     const allowOverlapRef = useRef(false);
@@ -517,25 +595,24 @@ export default function FarmSatelliteScreen({ navigation, route }) {
     // Autosave map UI preferences for the currently selected block (or farm boundary)
     // Only runs in draw mode to avoid contaminating state during stamp mode.
     useEffect(() => {
-        if (mapMode === 'stamp') return;
-        // Use stable blockId for stamp features so prefs survive page reloads.
-        // MapboxDraw UUIDs (activeFeatureId) regenerate each session.
-        let targetId = null;
-        if (activeFeatureId) {
-            const stampMeta = stampDrawIdsRef.current[activeFeatureId];
-            targetId = stampMeta ? stampMeta.blockId : activeFeatureId;
-        } else if (showPanel && mapMode === 'draw') {
-            targetId = 'farm_total';
-        }
+        if (!activeFeatureId || mapMode !== 'draw') return;
+        const targetId = _getPrefsTargetId();
         if (targetId) {
-            saveMapPreferences(targetId, {
+            const newPrefs = {
                 isPosLocked,
                 isManipLocked,
                 allowOverlap: allowDrawOverlap,
                 bedLengthFt,
                 drawBedWidthFt,
                 drawPathWidthFt
-            });
+            };
+            saveMapPreferences(targetId, newPrefs);
+
+            // Explicitly update the local memory cache to prevent stale reads on re-click
+            blockPrefsRef.current[targetId] = {
+                ...(blockPrefsRef.current[targetId] || {}),
+                ...newPrefs
+            };
         }
     }, [activeFeatureId, isPosLocked, isManipLocked, allowDrawOverlap, bedLengthFt, drawBedWidthFt, drawPathWidthFt, showPanel, mapMode]);
 
@@ -551,7 +628,10 @@ export default function FarmSatelliteScreen({ navigation, route }) {
         const fid = activeFeatureIdRef.current;
         if (fid) {
             const stampMeta = stampDrawIdsRef.current[fid];
-            return stampMeta ? stampMeta.blockId : fid;
+            // Stamp block → use stable blockId; farm boundary → always use 'farm_total'.
+            // MapboxDraw UUIDs are regenerated every session, so saving under fid directly
+            // would lose prefs on page reload (and on deselect→reselect within a session).
+            return stampMeta ? stampMeta.blockId : 'farm_total';
         }
         return showPanel ? 'farm_total' : null;
     };
@@ -560,7 +640,11 @@ export default function FarmSatelliteScreen({ navigation, route }) {
         setIsPosLocked(prev => {
             const next = typeof updater === 'function' ? updater(prev) : updater;
             const tid = _getPrefsTargetId();
-            if (tid) saveMapPreferences(tid, { isPosLocked: next });
+            if (tid) {
+                saveMapPreferences(tid, { isPosLocked: next });
+                // Update local memory cache to prevent stale reads on re-click
+                blockPrefsRef.current[tid] = { ...(blockPrefsRef.current[tid] || {}), isPosLocked: next };
+            }
             return next;
         });
     };
@@ -569,7 +653,11 @@ export default function FarmSatelliteScreen({ navigation, route }) {
         setIsManipLocked(prev => {
             const next = typeof updater === 'function' ? updater(prev) : updater;
             const tid = _getPrefsTargetId();
-            if (tid) saveMapPreferences(tid, { isManipLocked: next });
+            if (tid) {
+                saveMapPreferences(tid, { isManipLocked: next });
+                // Update local memory cache to prevent stale reads on re-click
+                blockPrefsRef.current[tid] = { ...(blockPrefsRef.current[tid] || {}), isManipLocked: next };
+            }
             return next;
         });
     };
@@ -578,7 +666,11 @@ export default function FarmSatelliteScreen({ navigation, route }) {
         setAllowDrawOverlap(prev => {
             const next = typeof updater === 'function' ? updater(prev) : updater;
             const tid = _getPrefsTargetId();
-            if (tid) saveMapPreferences(tid, { allowOverlap: next });
+            if (tid) {
+                saveMapPreferences(tid, { allowOverlap: next });
+                // Update local memory cache to prevent stale reads on re-click
+                blockPrefsRef.current[tid] = { ...(blockPrefsRef.current[tid] || {}), allowOverlap: next };
+            }
             return next;
         });
     };
@@ -659,10 +751,12 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             if (!drawId || !geo) return;
             isProgrammaticAdd.current = true;
             try {
-                draw.add({ id: drawId, type: 'Feature', properties: {}, geometry: geo });
+                draw.add({ id: drawId, type: 'Feature', properties: { isBlock: 'true' }, geometry: geo });
             } finally {
                 isProgrammaticAdd.current = false;
             }
+            // Ensure block styling applies after restore
+            draw.setFeatureProperty(drawId, 'isBlock', 'true');
             savePolygon(blockId, geo);
             const blk = blocksRef.current.find(b => b.id === blockId);
             if (blk) saveBlock({ ...blk, geometry: geo });
@@ -889,10 +983,32 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             // Destroy existing map if re-initializing
             if (mapRef.current) { mapRef.current.remove(); mapRef.current = null; }
 
+            let mapCenter = [lon, lat];
+            
+            // If resolveMapCenter couldn't find real GPS coordinates (needsGeocode=true),
+            // use the Mapbox Geocoding API on the address string to find the farm's location.
+            // This handles full addresses like "13390 SW Morgan St, Sherwood, OR 97140"
+            // where the Worker fails to geocode but Mapbox can resolve precisely.
+            if (needsGeocode && farmProfile) {
+                const query = farmProfile.address || farmProfile.zip || farmProfile.zipCode;
+                if (query) {
+                    try {
+                        const geoRes = await fetch(`https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(query)}.json?access_token=${accessToken}&limit=1&types=address,postcode,place,locality`);
+                        const geoData = await geoRes.json();
+                        if (geoData.features && geoData.features.length > 0) {
+                            mapCenter = geoData.features[0].center; // [lng, lat]
+                            console.log('[FarmSatellite] Mapbox geocoded to:', mapCenter, 'for query:', query);
+                        }
+                    } catch (e) {
+                        console.warn('[FarmSatellite] Geocoding fallback failed:', e);
+                    }
+                }
+            }
+
             const map = new mapboxgl.Map({
                 container: mapContainerRef.current,
                 style: 'mapbox://styles/mapbox/satellite-streets-v12',
-                center: [lon, lat],
+                center: mapCenter,
                 zoom: 16,
                 attributionControl: false,
             });
@@ -912,6 +1028,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 controls: { polygon: true, trash: true },
                 defaultMode: 'simple_select',
                 styles: [
+                    // Farm boundary fill (non-block polygons)
                     {
                         id: 'gl-draw-polygon-fill',
                         type: 'fill',
@@ -919,17 +1036,49 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         paint: {
                             'fill-color': [
                                 'case',
+                                // Block polygons → orange palette
+                                ['all', ['==', ['get', 'user_isBlock'], 'true'], ['==', ['get', 'user_containment'], 'outside']], '#B71C1C',
+                                ['==', ['get', 'user_isBlock'], 'true'], '#FF8F00',
+                                // Farm boundary → green palette
                                 ['==', ['get', 'user_containment'], 'inside'],  '#1B5E20',
                                 ['==', ['get', 'user_containment'], 'outside'], '#B71C1C',
                                 '#2D4F1E',
                             ],
-                            'fill-opacity': 0.30,
+                            'fill-opacity': [
+                                'case',
+                                ['==', ['get', 'user_isBlock'], 'true'], 0.40,
+                                0.30,
+                            ],
                         },
                     },
+                    // Stroke: farm boundary (solid green) vs block (black dashed)
                     {
                         id: 'gl-draw-polygon-stroke',
                         type: 'line',
                         filter: ['all', ['==', '$type', 'Polygon'], ['!=', 'mode', 'static']],
+                        paint: {
+                            'line-color': [
+                                'case',
+                                // Block polygons → black stroke
+                                ['==', ['get', 'user_isBlock'], 'true'], '#111111',
+                                // Farm boundary → green/red stroke
+                                ['==', ['get', 'user_containment'], 'inside'],  '#43A047',
+                                ['==', ['get', 'user_containment'], 'outside'], '#E53935',
+                                '#2D4F1E',
+                            ],
+                            'line-width': [
+                                'case',
+                                ['==', ['get', 'user_isBlock'], 'true'], 2.5,
+                                2.5,
+                            ],
+                            'line-dasharray': [6, 3],
+                        },
+                    },
+                    // Solid stroke for farm boundary only (drawn on top; blocks get dashed above)
+                    {
+                        id: 'gl-draw-polygon-stroke-solid',
+                        type: 'line',
+                        filter: ['all', ['==', '$type', 'Polygon'], ['!=', 'mode', 'static'], ['!=', ['get', 'user_isBlock'], 'true']],
                         paint: {
                             'line-color': [
                                 'case',
@@ -1322,10 +1471,13 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     setActiveFeatureId(activeFeature.id);
                     setShowPanel(polygonAreaSqFt(coords) > 100);
 
-                    // Load UI preferences: use stable blockId for stamps (MapboxDraw UUID
-                    // regenerates each session so prefs saved under it are lost on reload).
+                    // Load UI preferences: use stable keys so prefs survive page reloads.
+                    // Stamp blocks → stable blockId; farm boundary → 'farm_total'.
+                    // MapboxDraw UUIDs regenerate every session, so we must never use them as prefs keys.
                     const stampMeta = stampDrawIdsRef.current[activeFeature.id];
-                    const prefsKey = stampMeta ? stampMeta.blockId : activeFeature.id;
+                    if (!stampMeta) setIsDraftBlock(false); // Reset to boundary mode for unsaved features
+
+                    const prefsKey = stampMeta ? stampMeta.blockId : 'farm_total';
                     const prefs = loadMapPreferences(prefsKey);
                     setIsPosLocked(prefs.isPosLocked ?? false);
                     setIsManipLocked(prefs.isManipLocked ?? false);
@@ -1353,6 +1505,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     setIsPosLocked(false);
                     setIsManipLocked(false);
                     setAllowDrawOverlap(false);
+                    setIsDraftBlock(false);
                 }
             });
 
@@ -1361,54 +1514,13 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 if (!e.features || !e.features[0]) { handleDrawUpdate(e); return; }
                 const feat = e.features[0];
 
-                // Intercept only plain user-drawn polygons (not stamps / autofill injections)
-                // isProgrammaticAdd guards against draw.create firing for drawRef.current.add()
-                // calls during page restore — those should never show the confirm dialog.
-                if (!stampDrawIdsRef.current[feat.id] && !isProgrammaticAdd.current) {
-                    const wantsBlock = window.confirm('Create A New Block?');
-                    if (wantsBlock) {
-                        const existingBlocks = loadBlocksForPlan(planId);
-                        const blockName = promptForBlockName(existingBlocks);
-                        if (blockName !== null) {
-                            const blockId = generateBlockId();
-                            // Register into stampDrawIdsRef so handleDrawUpdate styles it as
-                            // a block (orange dashed) and does NOT overwrite the farm boundary.
-                            stampDrawIdsRef.current = {
-                                ...stampDrawIdsRef.current,
-                                [feat.id]: { blockId, blockName },
-                            };
-                            blockPrefsRef.current[blockId] = {};
-                            const newBlock = {
-                                id: blockId,
-                                name: blockName,
-                                planId: planId ?? undefined,
-                                inputMode: 'dimensions',
-                                geometry: feat.geometry,
-                                createdAt: Date.now(),
-                            };
-                            saveBlock(newBlock);
-                            savePolygon(blockId, feat.geometry);
-                            setBlocks(loadBlocksForPlan(planId));
-                            const sqFt = polygonAreaSqFt(feat.geometry.coordinates[0]);
-                            setActiveFeatureId(feat.id);
-                            setDrawnSqFt(sqFt);
-                            setShowPanel(sqFt > 100);
-                            // Switch to direct_select so vertices are immediately adjustable
-                            setTimeout(() => {
-                                if (drawRef.current) drawRef.current.changeMode('direct_select', { featureId: feat.id });
-                            }, 50);
-                            return;
-                        }
-                        // Cancelled the name prompt — fall through as a farm boundary
-                    }
-                }
-
                 // Default farm-boundary path
                 if (feat.geometry?.coordinates) {
                     const sqFt = polygonAreaSqFt(feat.geometry.coordinates[0]);
                     setActiveFeatureId(feat.id);
                     setDrawnSqFt(sqFt);
                     setShowPanel(sqFt > 100);
+                    setIsDraftBlock(false); // Reset to boundary mode
                 }
                 // Skip handleDrawUpdate for programmatic adds (page restore via drawRef.current.add()).
                 // At this point draw.getAll() is empty — MapboxDraw hasn't committed the feature yet.
@@ -1491,6 +1603,55 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     }
                 }
 
+                // ── Pre-load ALL block prefs so locks enforce and checkboxes restore on first click ──
+                const allBlocks = loadBlocksForPlan(planId);
+                allBlocks.forEach(b => {
+                    if (b.id) {
+                        blockPrefsRef.current[b.id] = loadMapPreferences(b.id);
+                    }
+                });
+
+                // ── Auto-port openBlockId block (deeplink from FarmDesigner) ──
+                if (openBlockId && drawRef.current) {
+                    const targetBlock = allBlocks.find(b => b.id === openBlockId);
+                    if (targetBlock && targetBlock.geometry) {
+                        isProgrammaticAdd.current = true;
+                        try {
+                            const ids = drawRef.current.add({
+                                type: 'Feature', properties: { isBlock: 'true' }, geometry: targetBlock.geometry,
+                            });
+                            // Mark as block for orange/dashed styling
+                            drawRef.current.setFeatureProperty(ids[0], 'isBlock', 'true');
+                            stampDrawIdsRef.current = {
+                                ...stampDrawIdsRef.current,
+                                [ids[0]]: { blockId: openBlockId, blockName: targetBlock.name || `Block` },
+                            };
+                            // Load and apply prefs for this block
+                            const prefs = loadMapPreferences(openBlockId);
+                            blockPrefsRef.current[openBlockId] = prefs;
+                            setIsPosLocked(prefs.isPosLocked ?? false);
+                            isPosLockedRef.current = prefs.isPosLocked ?? false;
+                            setIsManipLocked(prefs.isManipLocked ?? false);
+                            isManipLockedRef.current = prefs.isManipLocked ?? false;
+                            setAllowDrawOverlap(prefs.allowOverlap ?? false);
+                            allowOverlapRef.current = prefs.allowOverlap ?? false;
+                            if (prefs.bedLengthFt) setBedLengthFt(prefs.bedLengthFt);
+                            if (prefs.drawBedWidthFt) setDrawBedWidthFt(prefs.drawBedWidthFt);
+                            if (prefs.drawPathWidthFt) setDrawPathWidthFt(prefs.drawPathWidthFt);
+                            // Select and show panel
+                            drawRef.current.changeMode('direct_select', { featureId: ids[0] });
+                            setActiveFeatureId(ids[0]);
+                            const sqFt = polygonAreaSqFt(targetBlock.geometry.coordinates[0]);
+                            setDrawnSqFt(sqFt);
+                            setShowPanel(sqFt > 100);
+                        } catch (portErr) {
+                            console.error('Failed to auto-port openBlockId:', portErr);
+                        } finally {
+                            isProgrammaticAdd.current = false;
+                        }
+                    }
+                }
+
                 // Initialize existing-blocks source with empty data (synced via useEffect)
                 map.addSource('existing-blocks', {
                     type: 'geojson',
@@ -1562,6 +1723,8 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         ...stampDrawIdsRef.current,
                         [ids[0]]: { blockId, blockName: feat.properties.name || `Block ${blockId}` },
                     };
+                    // Mark as block for orange/dashed styling
+                    drawRef.current.setFeatureProperty(ids[0], 'isBlock', 'true');
                     // Cache this block's prefs so lock enforcement works before
                     // the user has clicked/selected it via draw.selectionchange.
                     blockPrefsRef.current[blockId] = loadMapPreferences(blockId);
@@ -1997,66 +2160,153 @@ export default function FarmSatelliteScreen({ navigation, route }) {
         drawRef.current.set(data);
     };
 
-    // ── Confirm pending stamp with a user-supplied (or default) name ──────────
+    // ── Confirm pending block with a user-supplied (or default) name ──────────
+    // Handles BOTH stamp blocks (pendingStampRef) and draw-created blocks (pendingDrawnBlockRef).
     const confirmBlockName = (chosenName) => {
-        const pending = pendingStampRef.current;
-        if (!pending) return;
+        const pendingDraw = pendingDrawnBlockRef.current;
+        const pendingStamp = pendingStampRef.current;
+
+        if (!pendingDraw && !pendingStamp) return;
+
+        const trimmedName = chosenName ? chosenName.trim() : '';
+
+        // Prevent duplicate names — check against ALL blocks in storage (planId-agnostic)
+        if (trimmedName) {
+            const usedNames = getUsedBlockNames();
+            if (usedNames.has(trimmedName.toLowerCase())) {
+                const msg = `"${trimmedName}" is already in use. Please choose a different name.`;
+                if (Platform.OS === 'web') {
+                    window.alert(msg);
+                } else {
+                    import('react-native').then(({ Alert }) => Alert.alert('Duplicate Name', msg));
+                }
+                return; // Abort save, keep modal open
+            }
+        }
+
+        // Validation passed: clear refs and close modal
+        pendingDrawnBlockRef.current = null;
         pendingStampRef.current = null;
         setShowBlockNameModal(false);
 
-        const { poly, widthFt, lengthFt, orientation, initialContainment } = pending;
-        // Trim and fall back to default sequential name if blank
-        const existingBlocks = loadBlocksForPlan(planId);
+        // Fall back to default sequential name if blank
         const defaultName = promptForBlockName(existingBlocks);
-        const blockName = (chosenName && chosenName.trim()) ? chosenName.trim() : defaultName;
+        const blockName = trimmedName ? trimmedName : defaultName;
         const blockId = generateBlockId();
-        const bedCount = suggestBeds(widthFt * lengthFt, 100, 2.5, 4);
 
-        // Add to MapboxDraw so vertices are natively draggable
-        isProgrammaticAdd.current = true;
-        let drawFeatureId = null;
-        try {
-            drawFeatureId = drawRef.current.add({
-                type: 'Feature',
-                properties: { containment: initialContainment },
+        if (pendingDraw) {
+            // ── Draw-created block: feature already exists in MapboxDraw ──
+            const { featureId, geometry } = pendingDraw;
+
+            stampDrawIdsRef.current = {
+                ...stampDrawIdsRef.current,
+                [featureId]: { blockId, blockName },
+            };
+            blockPrefsRef.current[blockId] = {};
+
+            // Set isBlock property so Draw styles render orange fill + black dashed stroke
+            if (drawRef.current) {
+                drawRef.current.setFeatureProperty(featureId, 'isBlock', 'true');
+            }
+
+            const newBlock = {
+                id: blockId,
+                name: blockName,
+                planId: planId ?? undefined,
+                inputMode: 'dimensions',
+                geometry,
+                createdAt: Date.now(),
+            };
+            saveBlock(newBlock);
+            savePolygon(blockId, geometry);
+            setBlocks(loadBlocksForPlan(planId));
+
+            const sqFt = polygonAreaSqFt(geometry.coordinates[0]);
+            setActiveFeatureId(featureId);
+            setDrawnSqFt(sqFt);
+            setShowPanel(sqFt > 100);
+
+            // Switch to direct_select so vertices are immediately adjustable
+            setTimeout(() => {
+                if (drawRef.current) drawRef.current.changeMode('direct_select', { featureId });
+            }, 50);
+
+        } else if (pendingStamp) {
+            // ── Stamp block: add new feature to MapboxDraw ──
+            const { poly, widthFt, lengthFt, orientation, initialContainment } = pendingStamp;
+            const bedCount = suggestBeds(widthFt * lengthFt, 100, 2.5, 4);
+
+            isProgrammaticAdd.current = true;
+            let drawFeatureId = null;
+            try {
+                drawFeatureId = drawRef.current.add({
+                    type: 'Feature',
+                    properties: { containment: initialContainment, isBlock: 'true' },
+                    geometry: poly,
+                })[0];
+            } finally {
+                isProgrammaticAdd.current = false;
+            }
+
+            // Also set via setFeatureProperty to ensure data-driven styles apply immediately
+            if (drawRef.current && drawFeatureId) {
+                drawRef.current.setFeatureProperty(drawFeatureId, 'isBlock', 'true');
+            }
+
+            stampDrawIdsRef.current = {
+                ...stampDrawIdsRef.current,
+                [drawFeatureId]: { blockId, blockName },
+            };
+            blockPrefsRef.current[blockId] = loadMapPreferences(blockId);
+
+            const newBlock = {
+                id: blockId,
+                name: blockName,
+                planId: planId ?? undefined,
+                inputMode: 'dimensions',
+                blockLengthFt: String(lengthFt),
+                blockWidthFt: String(widthFt),
+                bedLengthFt: '100',
+                bedCount: String(bedCount),
+                orientation,
                 geometry: poly,
-            })[0];
-        } finally {
-            isProgrammaticAdd.current = false;
+                createdAt: Date.now(),
+            };
+
+            saveBlock(newBlock);
+            savePolygon(blockId, poly);
+
+            setTimeout(() => {
+                if (drawRef.current) drawRef.current.changeMode('direct_select', { featureId: drawFeatureId });
+            }, 50);
+
+            setStampCount(c => c + 1);
+            setLastStampName(blockName);
+            setBlocks(loadBlocksForPlan(planId));
+            setActiveDimLabel({ w: widthFt, h: lengthFt });
+        }
+    };
+
+    // ── Cancel pending block from modal (drawn block reverts to farm boundary) ──
+    const cancelBlockNameModal = () => {
+        setShowBlockNameModal(false);
+
+        if (pendingDrawnBlockRef.current) {
+            // The polygon already exists in MapboxDraw as a farm boundary — just leave it
+            const { featureId, geometry } = pendingDrawnBlockRef.current;
+            pendingDrawnBlockRef.current = null;
+            // Treat it as the farm boundary
+            if (geometry?.coordinates) {
+                const sqFt = polygonAreaSqFt(geometry.coordinates[0]);
+                setActiveFeatureId(featureId);
+                setDrawnSqFt(sqFt);
+                setShowPanel(sqFt > 100);
+            }
         }
 
-        stampDrawIdsRef.current = {
-            ...stampDrawIdsRef.current,
-            [drawFeatureId]: { blockId, blockName },
-        };
-        blockPrefsRef.current[blockId] = loadMapPreferences(blockId);
-
-        const newBlock = {
-            id: blockId,
-            name: blockName,
-            planId: planId ?? undefined,
-            inputMode: 'dimensions',
-            blockLengthFt: String(lengthFt),
-            blockWidthFt: String(widthFt),
-            bedLengthFt: '100',
-            bedCount: String(bedCount),
-            orientation,
-            geometry: poly,
-            createdAt: Date.now(),
-        };
-
-        // Persist
-        saveBlock(newBlock);
-        savePolygon(blockId, poly);
-
-        setTimeout(() => {
-            if (drawRef.current) drawRef.current.changeMode('direct_select', { featureId: drawFeatureId });
-        }, 50);
-
-        setStampCount(c => c + 1);
-        setLastStampName(blockName);
-        setBlocks(loadBlocksForPlan(planId));
-        setActiveDimLabel({ w: widthFt, h: lengthFt });
+        if (pendingStampRef.current) {
+            pendingStampRef.current = null;
+        }
     };
 
     // ── Create multiple new blocks from the drawn farm boundary ──────────────
@@ -2081,9 +2331,10 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 window.alert('Block name cannot be empty. Please try again.');
                 continue;
             }
-            const existingBlocks = loadBlocksForPlan(planId);
+            // Check against global registry + names already collected in this batch
+            const usedNames = getUsedBlockNames();
             const isDuplicate =
-                existingBlocks.some(b => b.name.toLowerCase() === name.toLowerCase()) ||
+                usedNames.has(name.toLowerCase()) ||
                 collectedNames.some(n => n.toLowerCase() === name.toLowerCase());
             if (isDuplicate) {
                 window.alert(`"${name}" is already in use. Please choose a different name.`);
@@ -2148,7 +2399,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 blockWidthFt: String(Math.min(heightFt, widthFt)),
                 bedLengthFt: bedLengthFt,
                 bedWidthFt: String(parseFloat(drawBedWidthFt) || 2.5),
-                bedCount: String(suggestedBeds),
+                bedCount: String((livePackedBeds.ns !== null && livePackedBeds.ew !== null) ? Math.max(livePackedBeds.ns, livePackedBeds.ew) : suggestedBeds),
             },
         });
         activeBlockIdRef.current = null;
@@ -2309,12 +2560,13 @@ export default function FarmSatelliteScreen({ navigation, route }) {
     // for future visual workspace rendering.
     const handleGenerateAutofillBlock = useCallback(() => {
         if (autofillBeds.length === 0) return;
-        const name = autofillBlockName.trim() || `Block ${loadBlocksForPlan(planId).length + 1}`;
+        const name = autofillBlockName.trim() || generateUniqueBlockName();
         const orientation = autofillOrientation ?? 'NS';
 
-        // Guard against duplicate names
-        const isDuplicate = blocks.some(b => b.id !== activeBlockIdRef.current && b.name.toLowerCase() === name.toLowerCase());
-        if (isDuplicate) {
+        // Guard against duplicate names — use global registry so stale React state
+        // can't allow a name that was just saved by another flow.
+        const _usedForAutofill = getUsedBlockNames(activeBlockIdRef.current /* exclude self if editing */);
+        if (_usedForAutofill.has(name.toLowerCase())) {
             window.alert('⚠️ A block with this name already exists. Please choose a unique name.');
             return;
         }
@@ -2357,6 +2609,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             bedWidthFt: 4,
             pathwayWidthFt: 2,
             customBedLengths,
+            bedCount: String(customBedLengths.length), // <-- THIS OVERRIDES STALE DATA
             geometry,
             bedGeometries,
             createdAt: existingBlock?.createdAt ?? Date.now(),
@@ -2436,7 +2689,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     <Text style={[
                         styles.autofillSettingsSub,
                         { marginBottom: 0 },
-                        isHovered && { fontWeight: '900', color: '#00E5FF' }
+                        isHovered && { fontWeight: '900', color: Colors.primaryGreen }
                     ]}>
                         {count} beds x {len}ft
                     </Text>
@@ -2451,42 +2704,39 @@ export default function FarmSatelliteScreen({ navigation, route }) {
 
     return (
         <View style={styles.container}>
-            {/* Header */}
-            <View style={styles.header}>
-                <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-                    <Text style={styles.backArrow}>‹</Text>
-                </TouchableOpacity>
-                <HomeLogoButton navigation={navigation} />
-                <View style={{ flex: 1 }}>
-                    <Text style={styles.stepLabel}>FARM DESIGNER · PRO</Text>
-                    <Text style={styles.heading}>Satellite Layout</Text>
-                </View>
-                {token && (
-                    <View style={styles.headerActions}>
-                        {/* Undo / Redo — wired to existing history stack */}
-                        <TouchableOpacity
-                            style={[styles.headerBtn, !canUndo && { opacity: 0.35 }]}
-                            onPress={handleUndo}
-                            disabled={!canUndo}
-                        >
-                            <Text style={styles.headerBtnText}>↩ Undo</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                            style={[styles.headerBtn, !canRedo && { opacity: 0.35 }]}
-                            onPress={handleRedo}
-                            disabled={!canRedo}
-                        >
-                            <Text style={styles.headerBtnText}>↪ Redo</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity style={styles.headerBtn} onPress={zoomToFarm}>
-                            <Text style={styles.headerBtnText}>⌖ Farm</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity style={styles.headerBtnAlt} onPress={() => setToken('')}>
-                            <Text style={styles.headerBtnAltText}>Token</Text>
-                        </TouchableOpacity>
-                    </View>
-                )}
-            </View>
+            {/* Global Tab Bar — replaces bespoke header so tabs are always reachable */}
+            <GlobalNavBar
+                navigation={navigation}
+                farmProfile={farmProfile}
+                planId={planId}
+                activeRoute="FarmSatellite"
+                rightAction={
+                    token ? (
+                        <View style={styles.headerActions}>
+                            <TouchableOpacity
+                                style={[styles.headerBtn, !canUndo && { opacity: 0.35 }]}
+                                onPress={handleUndo}
+                                disabled={!canUndo}
+                            >
+                                <Text style={styles.headerBtnText}>↩ Undo</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                style={[styles.headerBtn, !canRedo && { opacity: 0.35 }]}
+                                onPress={handleRedo}
+                                disabled={!canRedo}
+                            >
+                                <Text style={styles.headerBtnText}>↪ Redo</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity style={styles.headerBtn} onPress={zoomToFarm}>
+                                <Text style={styles.headerBtnText}>⌖ Farm</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity style={styles.headerBtnAlt} onPress={() => setToken('')}>
+                                <Text style={styles.headerBtnAltText}>Token</Text>
+                            </TouchableOpacity>
+                        </View>
+                    ) : <View />
+                }
+            />
 
             {/* Mode Toggle Bar */}
             {token && (
@@ -2561,59 +2811,34 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         />
                     )}
 
-                    {/* Block Name Modal - shown after each stamp click */}
+                    {/* Block Name Modal — shown for stamp blocks AND draw-created blocks */}
                     {showBlockNameModal && (
-                        <View style={{
-                            position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
-                            zIndex: 100, backgroundColor: 'rgba(0,0,0,0.55)',
-                            justifyContent: 'center', alignItems: 'center',
-                        }}>
-                            <View style={{
-                                backgroundColor: '#1a1a2e', borderRadius: 14, padding: 24,
-                                width: 320, maxWidth: '90%',
-                                borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)',
-                                shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 20,
-                            }}>
-                                <Text style={{ color: '#fff', fontSize: 17, fontWeight: '700', marginBottom: 6 }}>
-                                    Name This Block
-                                </Text>
-                                <Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 13, marginBottom: 16 }}>
-                                    Leave blank to use the default name.
-                                </Text>
+                        <View style={styles.modalOverlay}>
+                            <View style={styles.modalCard}>
+                                <Text style={styles.modalTitle}>Name This Block</Text>
+                                <Text style={styles.modalSubtext}>Leave blank to use the default name.</Text>
                                 <TextInput
-                                    style={{
-                                        backgroundColor: 'rgba(255,255,255,0.08)',
-                                        borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)',
-                                        borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10,
-                                        color: '#fff', fontSize: 15, marginBottom: 18,
-                                    }}
+                                    style={styles.modalInput}
                                     value={pendingBlockName}
                                     onChangeText={setPendingBlockName}
                                     placeholder={pendingBlockName}
-                                    placeholderTextColor="rgba(255,255,255,0.35)"
+                                    placeholderTextColor="rgba(45,79,30,0.35)"
                                     autoFocus
                                     selectTextOnFocus
                                     onSubmitEditing={() => confirmBlockName(pendingBlockName)}
                                 />
-                                <View style={{ flexDirection: 'row', gap: 10 }}>
+                                <View style={styles.modalButtonRow}>
                                     <TouchableOpacity
-                                        style={{
-                                            flex: 1, backgroundColor: 'rgba(255,255,255,0.08)',
-                                            borderRadius: 8, paddingVertical: 11, alignItems: 'center',
-                                            borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)',
-                                        }}
-                                        onPress={() => confirmBlockName('')}
+                                        style={styles.modalCancelBtn}
+                                        onPress={cancelBlockNameModal}
                                     >
-                                        <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 14 }}>Use Default</Text>
+                                        <Text style={styles.modalCancelBtnText}>Cancel</Text>
                                     </TouchableOpacity>
                                     <TouchableOpacity
-                                        style={{
-                                            flex: 2, backgroundColor: '#4CAF50',
-                                            borderRadius: 8, paddingVertical: 11, alignItems: 'center',
-                                        }}
+                                        style={styles.modalSaveBtn}
                                         onPress={() => confirmBlockName(pendingBlockName)}
                                     >
-                                        <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>Save Block</Text>
+                                        <Text style={styles.modalSaveBtnText}>Save Block</Text>
                                     </TouchableOpacity>
                                 </View>
                             </View>
@@ -2715,7 +2940,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                     onChangeText={setAfTargetBedWidthFt}
                                     keyboardType="numeric"
                                     placeholder="2.5"
-                                    placeholderTextColor="rgba(255,255,255,0.35)"
+                                    placeholderTextColor="rgba(45,79,30,0.35)"
                                     selectTextOnFocus
                                 />
                                 <Text style={styles.autofillSettingsUnit}>ft</Text>
@@ -2781,7 +3006,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                             value={autofillBlockName}
                                             onChangeText={setAutofillBlockName}
                                             placeholder={`Block ${blocks.length + 1}`}
-                                            placeholderTextColor="rgba(255,255,255,0.5)"
+                                            placeholderTextColor="rgba(45,79,30,0.4)"
                                             autoCapitalize="words"
                                             autoCorrect={false}
                                             returnKeyType="done"
@@ -2841,25 +3066,45 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                 setAllowOverlap={handleSetAllowDrawOverlap}
                                 isSavedBlock={activeFeatureId != null && !!stampDrawIdsRef.current[activeFeatureId]}
                                 onDeleteBlock={() => handleDeleteActiveFeature(activeFeatureId)}
+                                isDraftBlock={isDraftBlock}
+                                setIsDraftBlock={setIsDraftBlock}
+                                onAutoFillShunt={() => setMapMode('auto_fill')}
                             />
                         </View>
                     )}
 
                     {/* Stamp controls panel */}
                     {mapMode === 'stamp' && (
-                        <View style={styles.stampPanelContainer}>
-                            <StampPanel
-                                widthFt={stampWidthFt}
-                                setWidthFt={setStampWidthFt}
-                                lengthFt={stampLengthFt}
-                                setLengthFt={setStampLengthFt}
-                                orientation={stampOrientation}
-                                setOrientation={setStampOrientation}
-                                stampCount={stampCount}
-                                lastStampName={lastStampName}
-                                allowOverlap={allowStampOverlap}
-                                setAllowOverlap={setAllowStampOverlap}
-                            />
+                        <View style={styles.stampPanelContainer} pointerEvents="box-none">
+                            {Platform.OS === 'web' ? (
+                                <div onMouseDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()}>
+                                    <StampPanel
+                                        widthFt={stampWidthFt}
+                                        setWidthFt={setStampWidthFt}
+                                        lengthFt={stampLengthFt}
+                                        setLengthFt={setStampLengthFt}
+                                        orientation={stampOrientation}
+                                        setOrientation={setStampOrientation}
+                                        stampCount={stampCount}
+                                        lastStampName={lastStampName}
+                                        allowOverlap={allowDrawOverlap}
+                                        setAllowOverlap={handleSetAllowDrawOverlap}
+                                    />
+                                </div>
+                            ) : (
+                                <StampPanel
+                                    widthFt={stampWidthFt}
+                                    setWidthFt={setStampWidthFt}
+                                    lengthFt={stampLengthFt}
+                                    setLengthFt={setStampLengthFt}
+                                    orientation={stampOrientation}
+                                    setOrientation={setStampOrientation}
+                                    stampCount={stampCount}
+                                    lastStampName={lastStampName}
+                                    allowOverlap={allowDrawOverlap}
+                                    setAllowOverlap={handleSetAllowDrawOverlap}
+                                />
+                            )}
                         </View>
                     )}
 
@@ -2873,79 +3118,113 @@ export default function FarmSatelliteScreen({ navigation, route }) {
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#F0EDE6' },
 
+    // ── Block Name Modal ──────────────────────────────────────────────────────
+    modalOverlay: {
+        position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
+        zIndex: 100, backgroundColor: 'rgba(45, 79, 30, 0.50)',
+        justifyContent: 'center', alignItems: 'center',
+    },
+    modalCard: {
+        backgroundColor: '#F5F5DC', borderRadius: Radius.lg,
+        padding: 24, width: 320, maxWidth: '90%',
+        ...Shadows.card,
+    },
+    modalTitle: {
+        color: Colors.primaryGreen, fontSize: 17, fontWeight: '700', marginBottom: 6,
+    },
+    modalSubtext: {
+        color: Colors.mutedText, fontSize: 13, marginBottom: 16,
+    },
+    modalInput: {
+        backgroundColor: '#FAF7F0',
+        borderWidth: 1.5, borderColor: '#D2B48C',
+        borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10,
+        color: Colors.darkText, fontSize: 15, marginBottom: 18,
+    },
+    modalButtonRow: { flexDirection: 'row', gap: 10 },
+    modalCancelBtn: {
+        flex: 1, backgroundColor: 'transparent',
+        borderRadius: 8, paddingVertical: 11, alignItems: 'center',
+        borderWidth: 1.5, borderColor: 'rgba(45,79,30,0.18)',
+    },
+    modalCancelBtnText: { color: Colors.mutedText, fontSize: 14 },
+    modalSaveBtn: {
+        flex: 2, backgroundColor: Colors.primaryGreen,
+        borderRadius: 8, paddingVertical: 11, alignItems: 'center',
+    },
+    modalSaveBtnText: { color: Colors.cream, fontSize: 14, fontWeight: '700' },
+
     // Auto-fill settings card (persistent floating panel)
     autofillSettingsCard: {
         position: 'absolute', top: 12, right: 12, width: 320,
-        backgroundColor: 'rgba(0,33,43,0.95)', borderRadius: 14,
+        backgroundColor: '#F5F5DC', borderRadius: 14,
         paddingVertical: 14, paddingHorizontal: 16, zIndex: 30,
-        borderWidth: 1, borderColor: 'rgba(0,188,212,0.4)',
-        shadowColor: '#000', shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.45, shadowRadius: 10,
         // Cap total card height so it never overflows the viewport
         maxHeight: '85%',
+        ...Shadows.card,
     },
-    autofillSettingsTitle: { color: '#00BCD4', fontWeight: '800', fontSize: 14, marginBottom: 2 },
+    autofillSettingsTitle: { color: Colors.primaryGreen, fontWeight: '800', fontSize: 14, marginBottom: 2 },
     // autofillSettingsSub is reused for bed breakdown rows — bumped to 14pt per design request
-    autofillSettingsSub: { color: 'rgba(255,255,255,0.55)', fontSize: 14, marginBottom: 12 },
+    autofillSettingsSub: { color: Colors.mutedText, fontSize: 14, marginBottom: 12 },
     autofillSettingsRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 10, gap: 6 },
-    autofillSettingsLabel: { color: 'rgba(255,255,255,0.8)', fontSize: 12, flex: 1 },
+    autofillSettingsLabel: { color: Colors.darkText, fontSize: 12, flex: 1 },
     autofillSettingsInput: {
-        backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 6,
+        backgroundColor: '#FFF', borderRadius: 6,
         paddingHorizontal: 8, paddingVertical: 4,
-        color: '#fff', fontSize: 13, fontWeight: '700',
+        color: Colors.darkText, fontSize: 13, fontWeight: '700',
         width: 52, textAlign: 'center',
-        borderWidth: 1, borderColor: 'rgba(0,188,212,0.3)',
+        borderWidth: 1.5, borderColor: 'rgba(45,79,30,0.18)',
     },
-    autofillSettingsUnit: { color: 'rgba(255,255,255,0.5)', fontSize: 11, width: 14 },
+    autofillSettingsUnit: { color: Colors.mutedText, fontSize: 11, width: 14 },
     autofillMaximizeBtn: {
         borderRadius: 8, paddingVertical: 7, paddingHorizontal: 10,
-        borderWidth: 1, borderColor: 'rgba(0,188,212,0.35)',
+        borderWidth: 1, borderColor: 'rgba(45,79,30,0.25)',
         marginBottom: 12, alignItems: 'center',
     },
-    autofillMaximizeBtnActive: { backgroundColor: 'rgba(0,188,212,0.2)', borderColor: '#00BCD4' },
-    autofillMaximizeBtnText: { color: 'rgba(255,255,255,0.6)', fontSize: 12 },
-    autofillMaximizeBtnTextActive: { color: '#00BCD4', fontWeight: '700' },
+    autofillMaximizeBtnActive: { backgroundColor: 'rgba(45,79,30,0.1)', borderColor: Colors.primaryGreen },
+    autofillMaximizeBtnText: { color: Colors.mutedText, fontSize: 12 },
+    autofillMaximizeBtnTextActive: { color: Colors.primaryGreen, fontWeight: '700' },
     autofillRunBtn: {
-        backgroundColor: '#00BCD4', borderRadius: 8,
+        backgroundColor: Colors.primaryGreen, borderRadius: 8,
         paddingVertical: 10, alignItems: 'center',
     },
     autofillRunBtnDisabled: { opacity: 0.5 },
-    autofillRunBtnText: { color: '#00212B', fontWeight: '800', fontSize: 13 },
-    autofillResultSection: { marginTop: 10, borderTopWidth: 1, borderTopColor: 'rgba(0,188,212,0.25)', paddingTop: 10 },
-    autofillResultTitle: { color: '#00BCD4', fontSize: 12, fontWeight: '700', marginBottom: 8 },
+    autofillRunBtnText: { color: Colors.cream, fontWeight: '800', fontSize: 13 },
+    autofillResultSection: { marginTop: 10, borderTopWidth: 1, borderTopColor: 'rgba(45,79,30,0.15)', paddingTop: 10 },
+    autofillResultTitle: { color: Colors.primaryGreen, fontSize: 12, fontWeight: '700', marginBottom: 8 },
     // Auto-fill panel (legacy bottom panel — kept for non-auto_fill mode fallback)
     autofillPanel: {
         position: 'absolute', bottom: 100, left: 12, right: 12,
-        backgroundColor: 'rgba(0,121,134,0.96)', borderRadius: 12,
+        backgroundColor: '#FAFAF7', borderRadius: 12,
         paddingVertical: 10, paddingHorizontal: 14,
-        zIndex: 20,
+        zIndex: 20, ...Shadows.card,
     },
-    autofillPanelTitle: { color: '#fff', fontWeight: '700', fontSize: 14, marginBottom: 2 },
-    autofillPanelSub: { color: 'rgba(255,255,255,0.75)', fontSize: 11, marginBottom: 8 },
+    autofillPanelTitle: { color: Colors.darkText, fontWeight: '700', fontSize: 14, marginBottom: 2 },
+    autofillPanelSub: { color: Colors.mutedText, fontSize: 11, marginBottom: 8 },
     autofillNameRow: { flexDirection: 'row', gap: 6, alignItems: 'center' },
     autofillNameInput: {
-        flex: 1, backgroundColor: 'rgba(255,255,255,0.15)',
+        flex: 1, backgroundColor: '#FFF',
         borderRadius: 7, paddingVertical: 7, paddingHorizontal: 10,
-        color: '#fff', fontSize: 13, borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)',
+        color: Colors.darkText, fontSize: 13, borderWidth: 1.5, borderColor: 'rgba(45,79,30,0.18)',
     },
     autofillGenerateBtn: {
-        backgroundColor: '#00E5FF', borderRadius: 7,
+        backgroundColor: Colors.primaryGreen, borderRadius: 7,
         paddingVertical: 7, paddingHorizontal: 12,
     },
-    autofillGenerateBtnText: { color: '#00212B', fontWeight: '800', fontSize: 12 },
-    autofillClearLink: { color: 'rgba(255,255,255,0.55)', fontSize: 11, marginTop: 8, textAlign: 'center' },
+    autofillGenerateBtnText: { color: Colors.cream, fontWeight: '800', fontSize: 12 },
+    autofillClearLink: { color: Colors.mutedText, fontSize: 11, marginTop: 8, textAlign: 'center' },
     // Legacy badge styles
     autofillBadge: {
         position: 'absolute', bottom: 130, left: 12, right: 12,
-        backgroundColor: 'rgba(0,151,167,0.92)', borderRadius: 10,
+        backgroundColor: '#FAFAF7', borderRadius: 10,
         paddingVertical: 8, paddingHorizontal: 14,
         flexDirection: 'column', alignItems: 'center',
-        zIndex: 20,
+        zIndex: 20, ...Shadows.card,
     },
-    autofillBadgeTitle: { color: '#fff', fontWeight: '700', fontSize: 13 },
-    autofillBadgeSub: { color: 'rgba(255,255,255,0.8)', fontSize: 11, marginTop: 2 },
-    modeToggleBtnAutofill: { borderColor: '#00BCD4', borderWidth: 1.5 },
-    modeToggleBtnAutofillActive: { backgroundColor: '#00BCD4' },
+    autofillBadgeTitle: { color: Colors.darkText, fontWeight: '700', fontSize: 13 },
+    autofillBadgeSub: { color: Colors.mutedText, fontSize: 11, marginTop: 2 },
+    modeToggleBtnAutofill: { borderColor: Colors.primaryGreen, borderWidth: 1.5 },
+    modeToggleBtnAutofillActive: { backgroundColor: Colors.primaryGreen },
 
     header: {
         flexDirection: 'row', alignItems: 'center', gap: Spacing.sm,
@@ -3002,7 +3281,7 @@ const styles = StyleSheet.create({
 
     // Stamp panel
     stampPanelContainer: { position: 'absolute', bottom: 80, right: 12 },
-    stampPanel: { backgroundColor: '#FAFAF7', borderRadius: Radius.lg, padding: Spacing.md, gap: 8, width: 200, ...Shadows.card },
+    stampPanel: { backgroundColor: '#F5F5DC', borderRadius: Radius.lg, padding: Spacing.md, gap: 8, width: 200, ...Shadows.card },
     stampPanelTitle: { fontSize: Typography.xs, fontWeight: '800', color: '#E65100', textTransform: 'uppercase', letterSpacing: 1 },
     stampPanelSub: { fontSize: 10, color: Colors.mutedText, marginTop: -4 },
     stampRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -3018,10 +3297,11 @@ const styles = StyleSheet.create({
     stampLastBadgeText: { fontSize: 10, color: '#2E7D32', fontWeight: '700' },
 
     panelContainer: { position: 'absolute', bottom: 80, right: 12 },
-    drawPanel: { backgroundColor: '#FAFAF7', borderRadius: Radius.lg, padding: Spacing.md, gap: 8, width: 220, ...Shadows.card },
+    drawPanel: { backgroundColor: '#F5F5DC', borderRadius: Radius.lg, padding: Spacing.md, gap: 8, width: 220, ...Shadows.card },
     drawPanelTitle: { fontSize: Typography.xs, fontWeight: '800', color: Colors.primaryGreen, textTransform: 'uppercase', letterSpacing: 1 },
     drawAreaNum: { fontSize: 22, fontWeight: '900', color: Colors.primaryGreen },
     drawAreaAcres: { fontSize: Typography.xs, color: Colors.mutedText, marginTop: -4 },
+    drawOrientationCounts: { fontSize: 10, color: Colors.primaryGreen, fontWeight: '600', marginTop: -2, letterSpacing: 0.3 },
     drawRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     drawLabel: { fontSize: Typography.xs, color: Colors.mutedText, flex: 1 },
     drawInput: { width: 52, borderWidth: 1.5, borderColor: 'rgba(45,79,30,0.2)', borderRadius: 6, padding: 6, fontSize: Typography.sm, color: Colors.primaryGreen, textAlign: 'right', backgroundColor: '#FFF' },
@@ -3053,7 +3333,7 @@ const styles = StyleSheet.create({
         backgroundColor: '#fff',
         borderRadius: 4,
         borderWidth: 1,
-        borderColor: 'rgba(0,0,0,0.25)',
+        borderColor: '#D2B48C',
         alignItems: 'center',
         justifyContent: 'center',
         // Subtle drop shadow to match Mapbox control style
