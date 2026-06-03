@@ -19,12 +19,12 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
     View, Text, StyleSheet, TouchableOpacity,
-    FlatList, ScrollView, TextInput, Image,
+    FlatList, ScrollView, TextInput, Image as RNImage,
     Animated, Platform, useWindowDimensions, Alert,
-    ActivityIndicator,
+    ActivityIndicator, Linking,
 } from 'react-native';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
-import { checkFamilyGate, LIMITS, TIER, getActiveTier, HARD_FAMILY_CAP } from '../services/tierLimits';
+import { checkFamilyGate, LIMITS, TIER, getActiveTier, HARD_FAMILY_CAP, BETA_MODE } from '../services/tierLimits';
 import { calculateGardenPlan, getCropEarliestActionOffset } from '../services/homeGardenCalculator';
 import { fetchFarmProfile } from '../services/climateService';
 import UpgradeModal from '../components/UpgradeModal';
@@ -77,9 +77,8 @@ const PLANTABLE_CROPS = CROPS; // Cover Crops included — visible under the "Co
 // CropCard is now SharedCropCard — see src/components/SharedCropCard.js
 const CropCard = SharedCropCard;
 
-
-// ─── Compact Settings Bar (location + family size in one row) ────────────────
-function SettingsBar({ gardenProfile, onProfileFetched, familySize, onAdjustFamily, onSetFamily, limits, selectedCount }) {
+// ─── Compact Settings Bar (location + family size + growing goal in two rows) ──────────
+function SettingsBar({ gardenProfile, onProfileFetched, familySize, onAdjustFamily, onSetFamily, limits, selectedCount, coveragePct, onCoverageChange, coverageSteps }) {
     const [modalVisible, setModalVisible] = useState(false);
     const [address, setAddress] = useState('');
     const [loading, setLoading] = useState(false);
@@ -114,7 +113,7 @@ function SettingsBar({ gardenProfile, onProfileFetched, familySize, onAdjustFami
 
     return (
         <>
-            {/* ── Compact single-row bar ── */}
+            {/* ── Row 1: location + family size + crop count ── */}
             <View style={styles.settingsBar}>
                 {/* Location pill */}
                 <TouchableOpacity
@@ -151,13 +150,34 @@ function SettingsBar({ gardenProfile, onProfileFetched, familySize, onAdjustFami
                     </TouchableOpacity>
                 </View>
 
-
                 <View style={styles.settingsDivider} />
 
                 {/* Crop count */}
                 <Text style={styles.settingsCropCount}>
                     {selectedCount}/{limits.maxCropsSelected} crops
                 </Text>
+            </View>
+
+            {/* ── Row 2: Growing Goal segmented control ── */}
+            <View style={styles.coverageBar}>
+                <Text style={styles.coverageLabel}>Growing Goal:</Text>
+                <View style={styles.coverageSteps}>
+                    {(coverageSteps ?? [10,20,30,40,50,60,70,80,90,100]).map(step => {
+                        const isActive = step === (coveragePct ?? 100);
+                        return (
+                            <TouchableOpacity
+                                key={step}
+                                style={[styles.coverageStep, isActive && styles.coverageStepActive]}
+                                onPress={() => onCoverageChange && onCoverageChange(step)}
+                                activeOpacity={0.7}
+                            >
+                                <Text style={[styles.coverageStepText, isActive && styles.coverageStepTextActive]}>
+                                    {step}%
+                                </Text>
+                            </TouchableOpacity>
+                        );
+                    })}
+                </View>
             </View>
 
             {/* ── Location Modal ── */}
@@ -223,7 +243,7 @@ function ReportCard({ item, cardWidth, onDelete }) {
             {/* Header row */}
             <View style={styles.reportCardHeader}>
                 {CROP_IMAGES[item.cropId] ? (
-                    <Image
+                    <RNImage
                         source={CROP_IMAGES[item.cropId]}
                         style={{ width: 36, height: 36, borderRadius: 6 }}
                         resizeMode="cover"
@@ -484,6 +504,8 @@ export default function FamilyPlannerScreen({ navigation }) {
     const STORAGE_KEY_PLAN     = 'acrelogic_family_planner_planResult';
     const STORAGE_KEY_EXCLUDED = 'acrelogic_family_planner_excludedIds';
     const STORAGE_KEY_GARDEN   = 'acrelogic_family_planner_gardenProfile';
+    const STORAGE_KEY_COVERAGE = 'acrelogic_family_planner_coveragePct';
+    const COVERAGE_STEPS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
 
     // ── State ──────────────────────────────────────────────────────────────
     // Smart re-entry: if a saved plan exists, start on step 2 (plan view)
@@ -528,6 +550,14 @@ export default function FamilyPlannerScreen({ navigation }) {
         } catch { return null; }
     });
     const [viewMode, setViewMode] = useState('calendar');
+    // Growing Goal: what % of the family's food needs to grow (10–100, default 100)
+    const [coveragePct, setCoveragePct] = useState(() => {
+        try {
+            const saved = typeof localStorage !== 'undefined' && localStorage.getItem(STORAGE_KEY_COVERAGE);
+            const n = saved ? parseInt(saved, 10) : 100;
+            return [10,20,30,40,50,60,70,80,90,100].includes(n) ? n : 100;
+        } catch { return 100; }
+    });
     // Crops excluded from the plan by the user via the × button
     const [excludedCropIds, setExcludedCropIds] = useState(() => {
         try {
@@ -556,6 +586,14 @@ export default function FamilyPlannerScreen({ navigation }) {
             }
         } catch {}
     }, [familySize]);
+
+    useEffect(() => {
+        try {
+            if (typeof localStorage !== 'undefined') {
+                localStorage.setItem(STORAGE_KEY_COVERAGE, String(coveragePct));
+            }
+        } catch {}
+    }, [coveragePct]);
 
     useEffect(() => {
         try {
@@ -687,7 +725,7 @@ export default function FamilyPlannerScreen({ navigation }) {
     // ── Generate plan and advance to Step 2 ───────────────────────────────
     const generatePlan = () => {
         const selectedCrops = CROPS.filter(c => selectedIds.has(c.id));
-        const result = calculateGardenPlan(selectedCrops, familySize, gardenProfile?._raw ?? null);
+        const result = calculateGardenPlan(selectedCrops, familySize, gardenProfile?._raw ?? null, coveragePct);
         setPlanResult(result);
         Animated.sequence([
             Animated.timing(slideAnim, { toValue: -width, duration: 220, useNativeDriver: true }),
@@ -727,10 +765,12 @@ export default function FamilyPlannerScreen({ navigation }) {
                 localStorage.removeItem(STORAGE_KEY_PLAN);
                 localStorage.removeItem(STORAGE_KEY_EXCLUDED);
                 localStorage.removeItem(STORAGE_KEY_GARDEN);
+                localStorage.removeItem(STORAGE_KEY_COVERAGE);
             }
         } catch {}
         setSelectedIds(new Set());
         setFamilySize(2);
+        setCoveragePct(100);
         setPlanResult(null);
         setGardenProfile(null);
         setViewMode('calendar');
@@ -765,8 +805,8 @@ export default function FamilyPlannerScreen({ navigation }) {
 
     // ── Full PDF — subscriber benefit with 10/month cap ───────────────────
     const handleFullExport = () => {
-        // Must be a subscriber
-        if (activeTier === TIER.FREE) {
+        // Must be a subscriber (bypassed during beta — all tiers have full access)
+        if (!BETA_MODE && activeTier === TIER.FREE) {
             setUpgradeBlockedBy('fullPdf');
             setUpgradeModalVisible(true);
             return;
@@ -817,6 +857,13 @@ export default function FamilyPlannerScreen({ navigation }) {
                             <Text style={styles.countBadgeText}>{selectedIds.size}</Text>
                         </View>
                     )}
+                    <TouchableOpacity
+                        style={styles.feedbackBtn}
+                        onPress={() => Linking.openURL('https://tally.so/r/68WBDA')}
+                        activeOpacity={0.7}
+                    >
+                        <Text style={styles.feedbackBtnText}>Beta Feedback</Text>
+                    </TouchableOpacity>
                 </View>
             </View>
 
@@ -848,7 +895,7 @@ export default function FamilyPlannerScreen({ navigation }) {
                 {/* ════════ STEP 1 ════════ */}
                 {step === 1 && (
                     <View style={{ flex: 1 }}>
-                        {/* Compact settings bar: location + family size + crop count */}
+                        {/* Compact settings bar: location + family size + crop count + growing goal */}
                         <SettingsBar
                             gardenProfile={gardenProfile}
                             onProfileFetched={setGardenProfile}
@@ -857,6 +904,9 @@ export default function FamilyPlannerScreen({ navigation }) {
                             onSetFamily={setFamily}
                             limits={limits}
                             selectedCount={selectedIds.size}
+                            coveragePct={coveragePct}
+                            onCoverageChange={setCoveragePct}
+                            coverageSteps={COVERAGE_STEPS}
                         />
 
                         {isDesktop ? (
@@ -1004,6 +1054,12 @@ export default function FamilyPlannerScreen({ navigation }) {
                             <SumStat label="Crops" value={planResult.supported.filter(c => !excludedCropIds.has(c.cropId)).length} />
                             <View style={styles.summaryDivider} />
                             <SumStat label="Family of" value={planResult.familySize} />
+                            {planResult.coveragePct != null && planResult.coveragePct !== 100 && (
+                                <>
+                                    <View style={styles.summaryDivider} />
+                                    <SumStat label="Growing Goal" value={`${planResult.coveragePct}%`} />
+                                </>
+                            )}
                             <View style={{ flex: 1 }} />
                             <TouchableOpacity
                                 style={styles.resetBtn}
@@ -1315,6 +1371,19 @@ const styles = StyleSheet.create({
     countBadgeText: { color: Colors.white, fontSize: Typography.xs, fontWeight: Typography.bold },
     headerRight: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
 
+    feedbackBtn: { 
+        backgroundColor: 'rgba(255,255,255,0.15)', 
+        paddingHorizontal: 10, 
+        paddingVertical: 4, 
+        borderRadius: 12,
+        marginLeft: 8
+    },
+    feedbackBtnText: { 
+        fontSize: 10, 
+        fontWeight: '700', 
+        color: Colors.cream 
+    },
+
     // ── Body ──────────────────────────────────────────────────────────────────
     body: { flex: 1 },
 
@@ -1371,6 +1440,53 @@ const styles = StyleSheet.create({
     settingsCropCount: {
         fontSize: 11, color: Colors.mutedText, fontWeight: Typography.medium,
         whiteSpace: 'nowrap',
+    },
+
+    // ── Growing Goal bar (Row 2 of SettingsBar) ───────────────────────────────
+    coverageBar: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: Colors.white,
+        paddingHorizontal: Spacing.lg,
+        paddingVertical: 6,
+        borderBottomWidth: 1,
+        borderBottomColor: 'rgba(45,79,30,0.1)',
+        gap: 8,
+        flexWrap: 'nowrap',
+    },
+    coverageLabel: {
+        fontSize: 11,
+        fontWeight: Typography.bold,
+        color: Colors.primaryGreen,
+        whiteSpace: 'nowrap',
+        flexShrink: 0,
+    },
+    coverageSteps: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 4,
+        flex: 1,
+    },
+    coverageStep: {
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: 'rgba(45,79,30,0.25)',
+        backgroundColor: 'transparent',
+    },
+    coverageStepActive: {
+        backgroundColor: Colors.primaryGreen,
+        borderColor: Colors.primaryGreen,
+    },
+    coverageStepText: {
+        fontSize: 11,
+        fontWeight: Typography.medium,
+        color: Colors.primaryGreen,
+    },
+    coverageStepTextActive: {
+        color: Colors.cream,
+        fontWeight: Typography.bold,
     },
 
     // ── Location Modal ────────────────────────────────────────────────────────

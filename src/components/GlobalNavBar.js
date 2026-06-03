@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Linking } from 'react-native';
+import { CommonActions } from '@react-navigation/native';
 import { Colors, Spacing } from '../theme';
 import HomeLogoButton from './HomeLogoButton';
 
@@ -12,7 +13,19 @@ const NAV_TABS = [
     { label: 'Yield', route: 'YieldSummary' },
 ];
 
+// Screens that are sub-features of a primary tab route.
+// If activeRoute matches an alias, the parent tab highlights as active.
+const ACTIVE_ROUTE_ALIASES = {
+    FarmSatellite: 'FarmDesigner',
+    BedWorkspace: 'FarmDesigner',
+    BlockDetail: 'FarmDesigner',
+    BlockSetupWizard: 'FarmDesigner',
+    FarmCanvas: 'FarmDesigner',
+    HarvestForecast: 'YieldSummary',
+};
+
 export default function GlobalNavBar({ navigation, farmProfile, planId, activeRoute, rightAction }) {
+    const resolvedActive = ACTIVE_ROUTE_ALIASES[activeRoute] ?? activeRoute;
     return (
         <View style={styles.topNavContainer}>
             {/* Left — back chevron correctly returns to previous screen (FarmPlanList or Dashboard) */}
@@ -35,23 +48,42 @@ export default function GlobalNavBar({ navigation, farmProfile, planId, activeRo
             {/* Nav links */}
             <View style={styles.topNavLinks}>
                 {NAV_TABS.map((tab) => {
-                    const isActive = tab.route === activeRoute;
+                    // isActive governs the styling (highlights the tab even if on a nested alias page)
+                    const isActive = tab.route === resolvedActive;
+                    // isStrictlyActive governs the routing (only true if we are exactly on the root tab page)
+                    const isStrictlyActive = tab.route === activeRoute;
+
                     return (
                         <TouchableOpacity
                             key={tab.label}
                             style={[styles.navLinkWrap, isActive && styles.navLinkActive]}
                             onPress={() => {
-                                if (!isActive) {
-                                    navigation.navigate(tab.route, { farmProfile, planId });
-                                }
+                                // Always navigate to the root tab route.
+                                // We use CommonActions.navigate to forcefully jump to the tab, 
+                                // avoiding React Navigation 'same-route' silences.
+                                navigation.dispatch(
+                                    CommonActions.navigate({
+                                        name: tab.route,
+                                        params: { farmProfile, planId }
+                                    })
+                                );
                             }}
-                            activeOpacity={isActive ? 1 : 0.7}
+                            activeOpacity={isActive ? 0.85 : 0.7}
                         >
                             <Text style={[styles.navLinkText, isActive && styles.navLinkTextActive]}>{tab.label}</Text>
                         </TouchableOpacity>
                     );
                 })}
             </View>
+
+            {/* Beta Feedback Button */}
+            <TouchableOpacity
+                style={styles.feedbackBtn}
+                onPress={() => Linking.openURL('https://tally.so/r/68WBDA')}
+                activeOpacity={0.7}
+            >
+                <Text style={styles.feedbackBtnText}>Beta Feedback</Text>
+            </TouchableOpacity>
 
             {/* Right Action slot (e.g. Print Button) or default Satellite Icon */}
             {rightAction ? rightAction : (
@@ -87,4 +119,17 @@ const styles = StyleSheet.create({
 
     droneIconBtn: { padding: 6 },
     droneIcon: { fontSize: 18, color: Colors.cream },
+
+    feedbackBtn: { 
+        backgroundColor: 'rgba(255,255,255,0.15)', 
+        paddingHorizontal: 12, 
+        paddingVertical: 6, 
+        borderRadius: 12,
+        marginRight: 8
+    },
+    feedbackBtnText: { 
+        fontSize: 12, 
+        fontWeight: '700', 
+        color: Colors.cream 
+    },
 });

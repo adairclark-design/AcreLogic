@@ -5,7 +5,7 @@ import {
     TextInput, Animated, Platform, Alert, KeyboardAvoidingView,
 } from 'react-native';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
-import { loadJournalEntries, saveJournalEntry, deleteJournalEntry, saveActualHarvest, loadBlocks, loadBlocksForPlan, loadBlockBeds } from '../services/persistence';
+import { loadJournalEntries, saveJournalEntry, deleteJournalEntry, updateJournalEntryDate, saveActualHarvest, updateActualHarvestDate, loadBlocks, loadBlocksForPlan, loadBlockBeds } from '../services/persistence';
 import GlobalNavBar from '../components/GlobalNavBar';
 
 function formatDate(isoString) {
@@ -21,7 +21,7 @@ function formatTime(isoString) {
 }
 
 // ─── Entry Card ───────────────────────────────────────────────────────────────
-const EntryCard = ({ entry, onDelete }) => {
+const EntryCard = ({ entry, onDelete, onUpdateDate }) => {
     const scaleAnim = useRef(new Animated.Value(1)).current;
 
     const confirmDelete = () => {
@@ -48,11 +48,32 @@ const EntryCard = ({ entry, onDelete }) => {
         bgStyle = { backgroundColor: 'rgba(198,101,30,0.1)' };
     }
 
+    // Extract YYYY-MM-DD from ISO string for the input
+    const dateValue = entry.date ? entry.date.split('T')[0] : '';
+
     return (
         <Animated.View style={[styles.entryCard, Shadows.card, { transform: [{ scale: scaleAnim }] }]}>
             <View style={styles.entryHeader}>
                 <View style={styles.entryMeta}>
-                    <Text style={styles.entryDate}>{formatDate(entry.date)}</Text>
+                    {Platform.OS === 'web' ? (
+                        <div style={{ position: 'relative', display: 'inline-block' }}>
+                            <input
+                                type="date"
+                                value={dateValue}
+                                onChange={(e) => onUpdateDate(entry.id, e.target.value)}
+                                style={{
+                                    position: 'absolute',
+                                    opacity: 0,
+                                    width: '100%',
+                                    height: '100%',
+                                    cursor: 'pointer',
+                                }}
+                            />
+                            <Text style={[styles.entryDate, { textDecorationLine: 'underline', textDecorationStyle: 'dotted' }]}>{formatDate(entry.date)}</Text>
+                        </div>
+                    ) : (
+                        <Text style={styles.entryDate}>{formatDate(entry.date)}</Text>
+                    )}
                     <Text style={styles.entryTime}>{formatTime(entry.date)}</Text>
                 </View>
                 {entry.bedTag && (
@@ -92,6 +113,7 @@ export default function FieldJournalScreen({ navigation, route }) {
     const [hasIssue, setHasIssue] = useState(null);    
     const [issueCategories, setIssueCategories] = useState([]);
     const [issueNote, setIssueNote] = useState('');
+    const [entryDate, setEntryDate] = useState(() => new Date().toISOString().split('T')[0]);
 
     const formAnim = useRef(new Animated.Value(0)).current;
     const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -169,6 +191,7 @@ export default function FieldJournalScreen({ navigation, route }) {
         setHasIssue(null);
         setIssueCategories([]);
         setIssueNote('');
+        setEntryDate(new Date().toISOString().split('T')[0]);
         Animated.spring(formAnim, { toValue: 1, tension: 60, friction: 11, useNativeDriver: true }).start();
     };
 
@@ -179,13 +202,18 @@ export default function FieldJournalScreen({ navigation, route }) {
     const handleSave = useCallback(() => {
         setSaving(true);
         try {
+            // Append current time to the selected date string to get a valid ISO string,
+            // preserving the user's selected day but keeping sortability by time.
+            const nowTime = new Date().toISOString().split('T')[1];
+            const finalISODate = `${entryDate}T${nowTime}`;
+
             if (entryType === 'harvest') {
                 const crop = harvestCrop.trim();
                 const lbs = parseFloat(harvestLbs);
                 if (!crop || isNaN(lbs) || lbs <= 0) return;
                 
                 const bedLogNum = activeBedNum === 'General' ? 0 : parseInt(activeBedNum);
-                saveActualHarvest({
+                const actualHarvestEntry = saveActualHarvest({
                     bedNum: bedLogNum,
                     cropName: crop,
                     actualLbs: lbs,
@@ -193,25 +221,54 @@ export default function FieldJournalScreen({ navigation, route }) {
                     hasIssue: hasIssue === true,
                     issueCategories: hasIssue === true ? issueCategories : [],
                     issueNote: hasIssue === true ? issueNote : '',
+                    date: finalISODate,
                 });
 
                 const issueSuffix = hasIssue === true && issueCategories.length > 0
                     ? ` · Issue: ${issueCategories.join(', ')}` : '';
                 const text = `⛶️ Harvest logged: ${lbs} ${harvestUnit} of ${crop}${issueSuffix}`;
                 
-                const journalEntry = saveJournalEntry({ bedTag: currentBedTag, text });
+                const journalEntry = saveJournalEntry({ 
+                    bedTag: currentBedTag, 
+                    text, 
+                    date: finalISODate,
+                    harvestId: actualHarvestEntry?.id 
+                });
                 if (journalEntry) setEntries(prev => [journalEntry, ...prev]);
             } else {
                 const text = newText.trim();
                 if (!text) return;
-                const entry = saveJournalEntry({ bedTag: currentBedTag, text });
+                const entry = saveJournalEntry({ bedTag: currentBedTag, text, date: finalISODate });
                 if (entry) setEntries(prev => [entry, ...prev]);
             }
             closeForm();
         } finally {
             setSaving(false);
         }
-    }, [newText, currentBedTag, entryType, harvestCrop, harvestLbs, harvestUnit, hasIssue, issueCategories, issueNote, activeBedNum]);
+    }, [newText, currentBedTag, entryType, harvestCrop, harvestLbs, harvestUnit, hasIssue, issueCategories, issueNote, activeBedNum, entryDate]);
+
+    const handleUpdateDate = useCallback((id, newDateStr) => {
+        if (!newDateStr) return;
+        setEntries(prev => {
+            const next = [...prev];
+            const idx = next.findIndex(e => e.id === id);
+            if (idx >= 0) {
+                // Keep original time, just change the date part
+                const oldTime = next[idx].date.split('T')[1];
+                const newISODate = `${newDateStr}T${oldTime}`;
+                
+                next[idx].date = newISODate;
+                updateJournalEntryDate(id, newISODate);
+                
+                // Sync underlying harvest record if applicable
+                if (next[idx].harvestId) {
+                    updateActualHarvestDate(next[idx].harvestId, newISODate);
+                }
+            }
+            // Re-sort in place so UI updates immediately
+            return next.sort((a, b) => new Date(b.date || b.createdAt) - new Date(a.date || a.createdAt));
+        });
+    }, []);
 
     const handleDelete = useCallback((id) => {
         deleteJournalEntry(id);
@@ -348,23 +405,25 @@ export default function FieldJournalScreen({ navigation, route }) {
                             if (activeBlockId === 'ALL' || activeBedNum !== 'General') {
                                 // ALL tab or individual bed: flat list sorted by date
                                 return filteredEntries.map(entry => (
-                                    <EntryCard key={entry.id} entry={entry} onDelete={handleDelete} />
+                                    <EntryCard key={entry.id} entry={entry} onDelete={handleDelete} onUpdateDate={handleUpdateDate} />
                                 ));
                             }
                             // Build month-grouped sections for roll-up view
                             const monthSections = [];
                             const seenKeys = {};
                             for (const e of filteredEntries) {
-                                const label = new Date(e.createdAt || e.date).toLocaleString('default', { month: 'long', year: 'numeric' });
+                                const label = new Date(e.date || e.createdAt).toLocaleString('default', { month: 'long', year: 'numeric' });
                                 if (!seenKeys[label]) { seenKeys[label] = true; monthSections.push({ label, entries: [] }); }
                                 monthSections[monthSections.length - 1].entries.push(e);
                             }
                             return monthSections.map(section => (
-                                <View key={section.label}>
+                                <View key={section.label} style={{ width: '100%' }}>
                                     <Text style={styles.monthHeader}>{section.label}</Text>
-                                    {section.entries.map(entry => (
-                                        <EntryCard key={entry.id} entry={entry} onDelete={handleDelete} />
-                                    ))}
+                                    <View style={styles.listContentFlat}>
+                                        {section.entries.map(entry => (
+                                            <EntryCard key={entry.id} entry={entry} onDelete={handleDelete} onUpdateDate={handleUpdateDate} />
+                                        ))}
+                                    </View>
                                 </View>
                             ));
                         })()}
@@ -383,7 +442,20 @@ export default function FieldJournalScreen({ navigation, route }) {
                     ]}>
                         <View style={styles.formContentOuter}>
                             <View style={styles.formHeaderRow}>
-                                <Text style={styles.formTitle}>Add to {currentBedTag}</Text>
+                                <View>
+                                    <Text style={styles.formTitle}>Add to {currentBedTag}</Text>
+                                    {Platform.OS === 'web' && (
+                                        <View style={styles.datePickerWrap}>
+                                            <Text style={styles.datePickerLabel}>Date:</Text>
+                                            <input 
+                                                type="date" 
+                                                value={entryDate} 
+                                                onChange={e => setEntryDate(e.target.value)}
+                                                style={{ border: 'none', background: 'transparent', outline: 'none', color: Colors.mutedText, fontSize: 12, fontWeight: '600', cursor: 'pointer' }}
+                                            />
+                                        </View>
+                                    )}
+                                </View>
                                 <TouchableOpacity style={styles.closeX} onPress={closeForm}>
                                     <Text style={styles.closeXText}>✕</Text>
                                 </TouchableOpacity>
@@ -566,9 +638,10 @@ const styles = StyleSheet.create({
     addBtnSmallText: { color: Colors.cream, fontWeight: '700', fontSize: 11 },
     
     listContent: { padding: Spacing.md, gap: Spacing.sm, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start' },
+    listContentFlat: { gap: Spacing.sm, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start' },
     monthHeader: {
         fontSize: 11, fontWeight: '800', color: Colors.mutedText, letterSpacing: 0.8,
-        textTransform: 'uppercase', marginTop: Spacing.md, marginBottom: 6,
+        textTransform: 'uppercase', marginTop: Spacing.md, marginBottom: 8,
         paddingBottom: 4, borderBottomWidth: 1, borderBottomColor: 'rgba(45,79,30,0.1)',
         width: '100%',
     },
@@ -600,8 +673,10 @@ const styles = StyleSheet.create({
     formOverlay: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.4)', zIndex: 100 },
     form: { backgroundColor: Colors.cardBg ?? '#FAFAF7', borderRadius: 24, shadowColor: '#000', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.2, shadowRadius: 30, width: '92%', maxWidth: 600, ...Platform.select({ web: { maxHeight: '85vh', display: 'flex', flexDirection: 'column' } }) },
     formContentOuter: { paddingBottom: Spacing.lg, paddingTop: Spacing.lg, paddingHorizontal: Spacing.lg, width: '100%' },
-    formHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.sm },
-    formTitle: { fontSize: Typography.sm, fontWeight: Typography.bold, color: Colors.primaryGreen },
+    formHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: Spacing.sm },
+    formTitle: { fontSize: Typography.sm, fontWeight: Typography.bold, color: Colors.primaryGreen, marginBottom: 2 },
+    datePickerWrap: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+    datePickerLabel: { fontSize: 11, color: Colors.mutedText, fontWeight: '600' },
     closeX: { padding: 4 },
     closeXText: { fontSize: 18, color: Colors.mutedText, fontWeight: '800' },
     

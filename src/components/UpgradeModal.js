@@ -16,7 +16,7 @@ import {
     Modal, Animated, ScrollView, Platform,
 } from 'react-native';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
-import { getUpgradePrompt } from '../services/tierLimits';
+import { getUpgradePrompt, BETA_MODE } from '../services/tierLimits';
 
 // Premium features listed in the modal body
 const PREMIUM_BULLETS = [
@@ -29,6 +29,12 @@ const PREMIUM_BULLETS = [
 ];
 
 export default function UpgradeModal({ visible, blockedBy, onDismiss, onUpgrade }) {
+    // ── Beta mode: never show the upgrade modal during beta testing ──────────
+    // All features are free during beta. If a gate check fires and tries to
+    // open this modal, we silently return null so testers are never blocked.
+    // TODO: Remove this guard when BETA_MODE is set to false and billing goes live.
+    if (BETA_MODE) return null;
+
     const slideAnim = useRef(new Animated.Value(400)).current;
     const fadeAnim  = useRef(new Animated.Value(0)).current;
 

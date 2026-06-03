@@ -457,9 +457,17 @@ export default function CropCalendarScreen({ navigation, route }) {
                     
                     for (const [bedNumStr, bedData] of Object.entries(blockBeds)) {
                         if (bedData && Array.isArray(bedData.successions)) {
+                            // Resolve per-bed length: prefer customBedLengths[idx] for tapered
+                            // fields, then block scalar, then 100ft default.
+                            const bedIdx = parseInt(bedNumStr) - 1; // customBedLengths is 0-indexed
+                            const bedLengthFt = Array.isArray(block.customBedLengths) && block.customBedLengths.length > 0
+                                ? (block.customBedLengths[bedIdx] ?? block.bedLengthFt ?? 100)
+                                : (block.bedLengthFt ?? 100);
+
                             allSuccessionsData.push({
                                 blockName: block.name || `Block ${block.id.slice(0, 4)}`,
                                 bed_number: parseInt(bedNumStr),
+                                bedLengthFt,
                                 successions: bedData.successions
                             });
                         }

@@ -13,10 +13,10 @@
 import React, { useState, useRef, useMemo } from 'react';
 import {
     View, Text, StyleSheet, TextInput, TouchableOpacity,
-    ScrollView, Animated, Platform, Switch,
+    ScrollView, Animated, Platform, Switch, Linking
 } from 'react-native';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
-import { saveBlock, loadBlocks } from '../services/persistence';
+import { saveBlock, loadBlocks, getUsedBlockNames } from '../services/persistence';
 import {
     calculateBedsFromDimensions, blockSummaryLine,
     generateBlockId, GRID_POSITIONS, FAMILY_OPTIONS,
@@ -103,14 +103,15 @@ export default function BlockSetupWizard({ route, navigation }) {
         return s;
     }, [existingPlanBlocks]);
 
-    // Set of lowercase block names already in use
+    // Set of lowercase block names already in use — global registry, planId-agnostic.
+    // This is the SINGLE SOURCE OF TRUTH for duplicate-name enforcement across all
+    // creation flows (wizard, satellite stamp, draw-boundary, autofill).
+    // Uses useMemo so it only rebuilds if the editing target changes, but the
+    // underlying call hits localStorage fresh on each render cycle via React's
+    // normal reconciliation — good enough for a sequential UI flow.
     const takenNames = useMemo(() => {
-        const s = new Set();
-        existingPlanBlocks.forEach(b => {
-            if (b.name) s.add(b.name.trim().toLowerCase());
-        });
-        return s;
-    }, [existingPlanBlocks]);
+        return getUsedBlockNames(existingBlock?.id ?? null);
+    }, [existingBlock?.id]);
 
     const [step, setStep] = useState(0);
     const slideAnim = useRef(new Animated.Value(0)).current;
@@ -729,6 +730,13 @@ export default function BlockSetupWizard({ route, navigation }) {
                     <Text style={styles.heading}>{existingBlock ? 'Edit Block' : 'New Block'}</Text>
                     <StepDots step={step} />
                 </View>
+                <TouchableOpacity
+                    style={styles.feedbackBtn}
+                    onPress={() => Linking.openURL('https://tally.so/r/68WBDA')}
+                    activeOpacity={0.7}
+                >
+                    <Text style={styles.feedbackBtnText}>Beta Feedback</Text>
+                </TouchableOpacity>
                 {step < effectiveTotalSteps - 1 && (
                     <TouchableOpacity
                         style={[styles.headerNextBtn, !canAdvance && styles.headerNextBtnDisabled]}
@@ -779,6 +787,20 @@ const styles = StyleSheet.create({
     stepLabel: { fontSize: Typography.xs, fontWeight: Typography.bold, color: Colors.warmTan, letterSpacing: 2 },
     heading: { fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.cream },
 
+    feedbackBtn: { 
+        backgroundColor: 'rgba(255,255,255,0.15)', 
+        paddingHorizontal: 10, 
+        paddingVertical: 4, 
+        borderRadius: 12,
+        marginLeft: 8,
+        marginRight: 4
+    },
+    feedbackBtnText: { 
+        fontSize: 10, 
+        fontWeight: '700', 
+        color: Colors.cream 
+    },
+
     stepDots: { flexDirection: 'row', gap: 5, marginTop: 3 },
     dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.3)' },
     dotActive: { backgroundColor: Colors.cream },
@@ -793,7 +815,7 @@ const styles = StyleSheet.create({
     bigInput: {
         borderWidth: 2, borderColor: 'rgba(45,79,30,0.25)', borderRadius: Radius.md,
         padding: Spacing.md, fontSize: Typography.lg, fontWeight: '700', color: Colors.primaryGreen,
-        backgroundColor: Colors.white ?? '#FFF',
+        backgroundColor: '#FAF7F0',
     },
 
     fieldLabel: { fontSize: Typography.xs, fontWeight: '800', color: Colors.primaryGreen, letterSpacing: 0.5, textTransform: 'uppercase' },
@@ -803,7 +825,7 @@ const styles = StyleSheet.create({
     fieldInputWrap: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
     fieldInput: {
         flex: 1, borderWidth: 1.5, borderColor: 'rgba(45,79,30,0.18)', borderRadius: Radius.sm,
-        padding: 10, fontSize: Typography.sm, color: Colors.primaryGreen, backgroundColor: Colors.white ?? '#FFF',
+        padding: 10, fontSize: Typography.sm, color: Colors.primaryGreen, backgroundColor: '#FAF7F0',
     },
     fieldUnit: { fontSize: Typography.xs, color: Colors.mutedText, width: 28 },
 
@@ -948,7 +970,7 @@ const styles = StyleSheet.create({
     },
     dupeGridCellActive: { backgroundColor: Colors.primaryGreen, borderColor: Colors.primaryGreen },
     // Taken by another card in the same batch
-    dupeGridCellTaken: { backgroundColor: 'rgba(0,0,0,0.04)', borderColor: 'rgba(0,0,0,0.08)', opacity: 0.4 },
+    dupeGridCellTaken: { backgroundColor: 'rgba(210, 180, 140, 0.15)', borderColor: 'rgba(210, 180, 140, 0.35)', opacity: 0.4 },
     // Occupied by a pre-existing farm block
     dupeGridCellOccupied: { backgroundColor: 'rgba(180,30,30,0.07)', borderColor: 'rgba(180,30,30,0.25)', opacity: 0.55 },
     dupeGridCellText: { fontSize: 10, fontWeight: '700', color: Colors.primaryGreen },

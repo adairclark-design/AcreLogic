@@ -10,7 +10,7 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import {
     View, Text, TouchableOpacity, ScrollView,
-    StyleSheet, Platform, Animated, Pressable,
+    StyleSheet, Platform, Animated, Pressable, Image as RNImage,
 } from 'react-native';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
 import CATEGORY_IMAGES from '../data/categoryImages';
@@ -334,7 +334,7 @@ export default function MegaMenuBar({ onFilterChange }) {
                             } : {})}
                         >
                             {CATEGORY_IMAGES[cat.label] ? (
-                                <Image source={CATEGORY_IMAGES[cat.label]} style={styles.tabCategoryImg} />
+                                <RNImage source={CATEGORY_IMAGES[cat.label]} style={styles.tabCategoryImg} />
                             ) : (
                                 <Text style={styles.tabEmoji}>{cat.emoji}</Text>
                             )}
@@ -375,7 +375,7 @@ export default function MegaMenuBar({ onFilterChange }) {
                         onPress={() => selectTopAll(openCat)}
                     >
                         {CATEGORY_IMAGES[openCat.label] ? (
-                            <Image source={CATEGORY_IMAGES[openCat.label]} style={styles.panelHeaderCategoryImg} />
+                            <RNImage source={CATEGORY_IMAGES[openCat.label]} style={styles.panelHeaderCategoryImg} />
                         ) : (
                             <Text style={styles.panelHeaderEmoji}>{openCat.emoji}</Text>
                         )}
@@ -445,6 +445,16 @@ const styles = StyleSheet.create({
         borderColor: 'rgba(45,79,30,0.25)',
     },
     tabEmoji: { fontSize: 13 },
+    tabCategoryImg: {
+        width: 18,
+        height: 18,
+        borderRadius: 3,
+    },
+    panelHeaderCategoryImg: {
+        width: 24,
+        height: 24,
+        borderRadius: 4,
+    },
     tabText: {
         fontSize: 12,
         fontWeight: Typography.semiBold,

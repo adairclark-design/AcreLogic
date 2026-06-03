@@ -65,12 +65,20 @@ export default function YieldSummaryScreen({ navigation, route }) {
                     Object.entries(blockBeds).forEach(([bedNum, bData]) => {
                         const succs = Array.isArray(bData) ? bData : (bData.successions ?? []);
                         if (succs.length > 0) {
+                            // Resolve true per-bed length: prefer customBedLengths[idx],
+                            // then block-level bedLengthFt scalar, then 100ft default.
+                            const bedIdx = parseInt(bedNum) - 1; // customBedLengths is 0-indexed
+                            const bed_length_ft = Array.isArray(block.customBedLengths) && block.customBedLengths.length > 0
+                                ? (block.customBedLengths[bedIdx] ?? block.bedLengthFt ?? 100)
+                                : (block.bedLengthFt ?? 100);
+
                             allBeds.push({
                                 bed_number: parseInt(bedNum),
                                 block_id: block.id,
                                 block_name: block.name,
                                 global_id: `${block.name} - Bed ${bedNum}`,
                                 bed_label: `Bed ${bedNum}`,
+                                bed_length_ft,
                                 successions: succs,
                             });
                         }

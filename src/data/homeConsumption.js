@@ -1234,6 +1234,105 @@ shoots:                     { lbs_per_person_season: 2,   unit_label: 'lbs', not
     florence_fennel_perfection: { lbs_per_person_season: 4, unit_label: 'lbs', notes: '[est.] Fennel proxy. Same target as bronze.' },
     sweet_fennel_standard: { lbs_per_person_season: 4, unit_label: 'lbs', notes: '[est.] Fennel proxy. Same target as bronze.' },
 
+    // ─── Brussels Sprouts variety proxies ────────────────────────────────────
+    // Base: brussels_sprouts = 3 lbs/person (USDA / Cornell Cooperative Extension)
+    // Each plant yields 1–2 lbs of sprouts; 3 lbs/person is a generous family target.
+    brussels_sprouts_long_island: { lbs_per_person_season: 3, unit_label: 'lbs', notes: '[est.] Same as brussels_sprouts base. Long Island Improved is the classic open-pollinated standard; identical yield pattern and consumption.' },
+    brussels_sprouts_diablo:      { lbs_per_person_season: 3, unit_label: 'lbs', notes: '[est.] Same as brussels_sprouts base. Diablo is a uniform hybrid with the same per-plant yield of 1–2 lbs; same 3 lbs/person target.' },
+
+    // ─── Cauliflower variety proxies ─────────────────────────────────────────
+    // Base: cauliflower_snowball = 4 lbs/person (Cornell: 1 plant = 1 head ~1.5–2 lbs; 4 lbs/person = 2–3 heads)
+    // Colored varieties have the same per-head weights and culinary use.
+    cauliflower_cheddar:  { lbs_per_person_season: 4, unit_label: 'lbs', notes: '[est.] Same as cauliflower_snowball. Orange Cheddar cauliflower; same head size (~1.5–2 lbs) and use pattern. 4 lbs/person = 2–3 heads.' },
+    cauliflower_graffiti: { lbs_per_person_season: 4, unit_label: 'lbs', notes: '[est.] Same as cauliflower_snowball. Purple Graffiti cauliflower; same head weight and roasting/fresh use. 4 lbs/person.' },
+    cauliflower_amazing:  { lbs_per_person_season: 4, unit_label: 'lbs', notes: '[est.] Same as cauliflower_snowball. Amazing is a standard white hybrid with reliable 1.5–2 lb heads; 4 lbs/person.' },
+    cauliflower_vitaverde: { lbs_per_person_season: 4, unit_label: 'lbs', notes: '[est.] Same as cauliflower_snowball. Green (broccoflower-type) cauliflower; same head size and culinary use. 4 lbs/person.' },
+
+    // ─── Cabbage variety proxies ──────────────────────────────────────────────
+    // Base: cabbage_storage = 4 lbs/person (Cornell: 1 head = 2–3 lbs; 4 lbs/person covers fresh use)
+    cabbage_farao: { lbs_per_person_season: 4, unit_label: 'lbs', notes: '[est.] Same as cabbage_storage. Farao is an early-season pointed green cabbage (1.5–2.5 lb heads); same household target as storage cabbage.' },
+
+    // ─── Chicory variety proxies ──────────────────────────────────────────────
+    // Base: chicory_catalogna = 3 lbs/person (bitter chicory for salads and braising)
+    // All chicory varieties share the same low-to-moderate bitter green consumption pattern.
+    chicory_frisee:               { lbs_per_person_season: 3, unit_label: 'lbs', notes: '[est.] Same as chicory_catalogna. Frisée (curly endive-type chicory); used as bitter salad base. 3 lbs/person per USDA per-capita leafy green data adjusted for specialty bitter greens.' },
+    chicory_sugarloaf:            { lbs_per_person_season: 3, unit_label: 'lbs', notes: '[est.] Same as chicory_catalogna. Sugarloaf forms a compact head like romaine; slightly milder. 3 lbs/person as a seasonal salad and braising green.' },
+    chicory_grumolo_verde:        { lbs_per_person_season: 2, unit_label: 'lbs', notes: '[est.] Small rosette chicory; overwinters and used as early spring green. 2 lbs/person reflects its small-leaf, low-volume harvest pattern (similar to mache).' },
+    chicory_grumolo_rosso:        { lbs_per_person_season: 2, unit_label: 'lbs', notes: '[est.] Same as chicory_grumolo_verde. Red rosette form; identical small harvest pattern. 2 lbs/person.' },
+    chicory_italiko_rosso:        { lbs_per_person_season: 3, unit_label: 'lbs', notes: '[est.] Same as chicory_catalogna. Italiko Rosso (red-veined Catalogna type); cut-and-come-again dandelion-leaf chicory used in salads and braising. 3 lbs/person.' },
+    chicory_catalogna_frastagliata: { lbs_per_person_season: 3, unit_label: 'lbs', notes: '[est.] Same as chicory_catalogna. Frastagliata is a jagged-leaf Catalogna type; identical use in salads and sautéed. 3 lbs/person.' },
+    chicoree_sauvage:             { lbs_per_person_season: 2, unit_label: 'lbs', notes: '[est.] Wild/sauvage chicory; very bitter and used sparingly as a salad accent. 2 lbs/person reflects low-volume specialty use.' },
+
+    // ─── Endive variety proxies ───────────────────────────────────────────────
+    // Base: endive_frisee = 4 lbs/person (specialty salad green; includes all curly and broad-leaf endive)
+    // Cornet d'Anjou is a heading Belgian-style endive (closer to belgian_endive = 3 lbs/person)
+    endive_cornet_danjou:     { lbs_per_person_season: 3, unit_label: 'lbs', notes: "[est.] Cornet d'Anjou is an elongated heading endive similar to Belgian endive. 3 lbs/person (same as belgian_endive proxy) — used in salads and braised dishes." },
+    endive_riccia_pancalieri: { lbs_per_person_season: 4, unit_label: 'lbs', notes: '[est.] Same as endive_frisee base. Riccia Pancalieri is a curly-leafed Italian frisée endive; identical use pattern. 4 lbs/person.' },
+
+    // ─── Escarole variety proxies ─────────────────────────────────────────────
+    // Escarole is the broad-leafed endive; consumption is similar to endive/chicory.
+    // Batavian (existing entry in some bases) = ~3–4 lbs/person.
+    escarole_batavian: { lbs_per_person_season: 4, unit_label: 'lbs', notes: '[est.] Batavian escarole (broad-leaf endive); the most common escarole type. 4 lbs/person — used fresh in salads and cooked in soups (Italian cuisine). Same as endive_frisee base.' },
+    escarole_natacha:  { lbs_per_person_season: 4, unit_label: 'lbs', notes: '[est.] Same as endive_frisee. Natacha is a heat-tolerant escarole; same broad-leaf use in salads and Italian soups. 4 lbs/person.' },
+    escarole_eros:     { lbs_per_person_season: 4, unit_label: 'lbs', notes: '[est.] Same as endive_frisee. Eros escarole; broad-leaf type used identically to Batavian and Natacha. 4 lbs/person.' },
+
+    // ─── Radicchio variety proxies ────────────────────────────────────────────
+    // Base: radicchio_rossa = 3 lbs/person (bitter; used in small amounts for salads)
+    radicchio_di_chioggia:     { lbs_per_person_season: 3, unit_label: 'lbs', notes: '[est.] Same as radicchio_rossa. Di Chioggia is the classic round red radicchio; same bitter salad use. 3 lbs/person — 1 head (~0.5 lb) every 2–3 weeks through the season.' },
+    radicchio_di_castelfranco: { lbs_per_person_season: 3, unit_label: 'lbs', notes: '[est.] Same as radicchio_rossa. Di Castelfranco is a speckled, mild radicchio; consumed in same volume as other radicchio types. 3 lbs/person.' },
+    radicchio_di_verona:       { lbs_per_person_season: 3, unit_label: 'lbs', notes: '[est.] Same as radicchio_rossa. Di Verona is an elongated compact radicchio; same bitter salad and braising use. 3 lbs/person.' },
+    radicchio_tardivo:         { lbs_per_person_season: 2, unit_label: 'lbs', notes: '[est.] Tardivo is a late-season specialty radicchio (forced/blanched). Slightly lower target (2 lbs/person) reflecting its premium specialty use and smaller forced heads.' },
+
+    // ─── Mizuna variety proxies ───────────────────────────────────────────────
+    // Base: mizuna_standard = 2 lbs/person (cut-and-come-again salad accent green)
+    mizuna_red:   { lbs_per_person_season: 2, unit_label: 'lbs', notes: '[est.] Same as mizuna_standard. Red Mizuna; identical cut-and-come-again harvest pattern and culinary use. 2 lbs/person (salad accent alongside primary greens).' },
+    mizuna_green: { lbs_per_person_season: 2, unit_label: 'lbs', notes: '[est.] Same as mizuna_standard. Standard green mizuna; identical harvest pattern to mizuna_standard. 2 lbs/person.' },
+
+    // ─── Mustard variety proxies ──────────────────────────────────────────────
+    // Base: mustard_red_giant = 1.5 lbs/person (strong flavour limits volume — used as accent only)
+    mustard_golden_frills: { lbs_per_person_season: 1.5, unit_label: 'lbs', notes: '[est.] Same as mustard_red_giant. Golden Frills is a mild-flavoured yellow mustard; slightly milder than Red Giant but still used as a salad/cooking accent. 1.5 lbs/person.' },
+    mustard_miz_america:   { lbs_per_person_season: 1.5, unit_label: 'lbs', notes: '[est.] Same as mustard_red_giant. Miz America is a mizuna×mustard hybrid; mild peppery flavour used in salad mixes. 1.5 lbs/person.' },
+    mustard_purple_frills: { lbs_per_person_season: 1.5, unit_label: 'lbs', notes: '[est.] Same as mustard_red_giant. Purple Frills is a decorative purple mustard; same peppery accent use. 1.5 lbs/person.' },
+
+    // ─── Radish variety proxies ───────────────────────────────────────────────
+    // Base: radish_french_breakfast = 3 lbs/person (2–3 rounds of succession sowings)
+    radish_cherry_belle: { lbs_per_person_season: 3, unit_label: 'lbs', notes: '[est.] Same as radish_french_breakfast. Cherry Belle is the most common round red radish; identical succession-sow pattern. 3 lbs/person (Cornell Cooperative Extension).' },
+    radish_easter_egg:   { lbs_per_person_season: 3, unit_label: 'lbs', notes: '[est.] Same as radish_french_breakfast. Easter Egg mix (multiple colors); same small round radish with identical harvest pattern. 3 lbs/person.' },
+    radish_white_icicle: { lbs_per_person_season: 3, unit_label: 'lbs', notes: '[est.] Same as radish_french_breakfast. White Icicle is a longer mild radish; same succession pattern, 3 lbs/person.' },
+    radish_sparkler:     { lbs_per_person_season: 3, unit_label: 'lbs', notes: '[est.] Same as radish_french_breakfast. Sparkler (red-tipped white) is a standard salad radish type; identical use. 3 lbs/person.' },
+
+    // ─── Garlic variety proxies ───────────────────────────────────────────────
+    // Base: garlic_music = 5 lbs/person (culinary households average 5+ lbs from garden)
+    garlic_chesnok_red:      { lbs_per_person_season: 5, unit_label: 'lbs', notes: '[est.] Same as garlic_music. Chesnok Red is a hardneck Marbled Purple Stripe variety with exceptional flavor; same household garlic target. 5 lbs/person.' },
+    garlic_softneck_silverskin: { lbs_per_person_season: 5, unit_label: 'lbs', notes: '[est.] Same as garlic_music. Silverskin softneck is the standard long-storing garlic; same 5 lbs/person culinary household target.' },
+
+    // ─── Pearl/Spring Onion proxies ───────────────────────────────────────────
+    pearl_onion_white:       { lbs_per_person_season: 3, unit_label: 'lbs', notes: '[est.] Pearl onions; used pickled and in stews. Lower per-person volume than full-size onions (3 lbs/person reflects specialty pickling/garnish use).' },
+    spring_onion_white_lisbon: { lbs_per_person_season: 2, unit_label: 'lbs', notes: '[est.] Same as scallions_evergreen. White Lisbon spring onion; identical bunching onion use as scallions. 2 lbs/person.' },
+
+    // ─── Shoots proxy ─────────────────────────────────────────────────────────
+    shoots: { lbs_per_person_season: 2, unit_label: 'lbs', notes: '[est.] Pea shoots, sunflower shoots, or mixed microgreen-style shoots; used as a salad accent. 2 lbs/person reflects low-volume specialty use (similar to mache/watercress).' },
+
+    // ─── Fingerling Potato proxies ────────────────────────────────────────────
+    // Base: potato_red_norland = 15 lbs/person (backyard yield target)
+    potato_fingerling_la_ratte:        { lbs_per_person_season: 15, unit_label: 'lbs', notes: "[est.] Same as potato_red_norland. La Ratte fingerling is a premium French variety; same 15 lbs/person backyard yield target. Fingerlings have identical planting and harvest patterns to standard potatoes." },
+    potato_fingerling_rose_finn:       { lbs_per_person_season: 15, unit_label: 'lbs', notes: '[est.] Same as potato_red_norland. Rose Finn Apple fingerling; same 15 lbs/person target. Popular at farmers markets; identical production to standard potatoes.' },
+    potato_fingerling_purple_peruvian: { lbs_per_person_season: 15, unit_label: 'lbs', notes: '[est.] Same as potato_red_norland. Purple Peruvian fingerling; same 15 lbs/person target. Identical production and culinary use to standard fingerlings.' },
+
+    // ─── Cucumber variety proxies ─────────────────────────────────────────────
+    // Base: cucumber_marketmore = 6 lbs/person (1–2 plants per person; cucumbers are prolific)
+    cucumber_straight_eight:   { lbs_per_person_season: 6, unit_label: 'lbs', notes: '[est.] Same as cucumber_marketmore. Straight Eight is the classic American slicing cucumber; identical yield and fresh-eating use. 6 lbs/person.' },
+    cucumber_spacemaster:      { lbs_per_person_season: 6, unit_label: 'lbs', notes: '[est.] Same as cucumber_marketmore. Spacemaster is a compact-vine slicing cucumber; same fresh eating target. 6 lbs/person.' },
+    cucumber_muncher:          { lbs_per_person_season: 6, unit_label: 'lbs', notes: '[est.] Same as cucumber_marketmore. Muncher is a mild, thin-skinned slicing cucumber; same use pattern. 6 lbs/person.' },
+    cucumber_national_pickling: { lbs_per_person_season: 8, unit_label: 'lbs', notes: '[est.] Pickling cucumber proxy (same as cucumber_boston_pickling). National Pickling is a standard processing variety; higher target (8 lbs/person) since most goes to jars.' },
+
+    // ─── Delicata / Acorn / Sugar Pumpkin proxies ────────────────────────────
+    // Delicata base: delicata_squash = 4 lbs/person; Acorn proxy = 5 lbs/person; Pie pumpkin = 5 lbs/person
+    delicata_squash_jester:         { lbs_per_person_season: 4, unit_label: 'lbs', notes: '[est.] Same as delicata_squash. Jester is a Cornell-developed delicata variety (sweeter); same no-peel quick-roasting use. 4 lbs/person = 2–3 fruits per person.' },
+    acorn_squash_honey_bear:        { lbs_per_person_season: 5, unit_label: 'lbs', notes: '[est.] Same as squash_acorn proxy. Honey Bear is a compact single-serving acorn squash (~1 lb per fruit); 5 lbs/person = 4–5 fruits per person for autumn roasting.' },
+    sugar_pumpkin_new_england_pie:  { lbs_per_person_season: 5, unit_label: 'lbs', notes: '[est.] Same as pumpkin_jack proxy. New England Pie is the classic pie pumpkin (~4–6 lbs per fruit); 5 lbs/person = 1 fruit per person for baking.' },
+
 };
 
 export default HOME_CONSUMPTION;
+

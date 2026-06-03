@@ -19,7 +19,7 @@ import React, {
 } from 'react';
 import {
     View, Text, StyleSheet, ScrollView, TouchableOpacity,
-    Image, Animated, Platform,
+    Image as RNImage, Animated, Platform,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
@@ -98,7 +98,7 @@ function GrowingNowCard({ item }) {
     return (
         <View style={[s.growCard, stage.urgent && s.growCardUrgent]}>
             {img
-                ? <Image source={img} style={s.growImg} resizeMode="cover" />
+                ? <RNImage source={img} style={s.growImg} resizeMode="cover" />
                 : <View style={s.growImgPlaceholder}><Text style={{ fontSize: 28 }}>{succession.emoji ?? '🌱'}</Text></View>
             }
             <View style={s.growBody}>
@@ -287,6 +287,15 @@ export default function DashboardScreen({ navigation, route }) {
                     <Text style={s.headerSub}>{todayLabel.toUpperCase()}</Text>
                     <Text style={s.headerTitle} numberOfLines={1}>{farmName}</Text>
                 </View>
+                {/* ⚙️ Settings — Edit Farm Profile */}
+                <TouchableOpacity
+                    style={s.settingsBtn}
+                    onPress={() => navigation.navigate('EditFarmProfile', { farmProfile })}
+                    accessibilityLabel="Edit Farm Profile"
+                    accessibilityRole="button"
+                >
+                    <Text style={s.settingsBtnIcon}>⚙️</Text>
+                </TouchableOpacity>
                 <TouchableOpacity
                     style={s.workspaceBtn}
                     onPress={() => navigation.navigate('FarmDesigner', { farmProfile })}
@@ -405,6 +414,17 @@ const s = StyleSheet.create({
     headerText: { flex: 1 },
     headerSub: { fontSize: 9, fontWeight: '700', color: 'rgba(255,248,240,0.55)', letterSpacing: 1.5 },
     headerTitle: { fontSize: 18, fontWeight: '800', color: '#FFF8F0', marginTop: 1 },
+    settingsBtn: {
+        width: 36,
+        height: 36,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: 'rgba(255,248,240,0.12)',
+        borderRadius: Radius.full,
+        borderWidth: 1,
+        borderColor: 'rgba(255,248,240,0.22)',
+    },
+    settingsBtnIcon: { fontSize: 17, lineHeight: 20 },
     workspaceBtn: {
         backgroundColor: 'rgba(255,248,240,0.15)',
         borderRadius: Radius.full, paddingVertical: 7, paddingHorizontal: 14,

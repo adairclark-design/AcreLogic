@@ -74,21 +74,81 @@ export function generateCategoricalPricing(seedList) {
  * searchBase: URL prefix — append an encoded query string to build a search URL.
  */
 export const SEED_VENDORS = [
-    { id: 'johnnys',        name: "Johnny's Selected Seeds",   city: 'Winslow',       state: 'ME', lat: 44.5333, lon: -69.6042, searchBase: 'https://www.johnnyseeds.com/search?q=' },
-    { id: 'territorial',   name: 'Territorial Seed Company',  city: 'Cottage Grove', state: 'OR', lat: 43.7985, lon: -123.0578, searchBase: 'https://www.territorialseed.com/search?q=' },
-    { id: 'bakercreek',    name: 'Baker Creek Heirloom Seeds',city: 'Mansfield',     state: 'MO', lat: 37.1009, lon: -92.5807, searchBase: 'https://www.rareseeds.com/store/search?q=' },
-    { id: 'highmowing',    name: 'High Mowing Organic Seeds', city: 'Wolcott',       state: 'VT', lat: 44.5623, lon: -72.4398, searchBase: 'https://www.highmowingseeds.com/catalogsearch/result/?q=' },
-    { id: 'fedco',         name: 'Fedco Seeds',               city: 'Clinton',       state: 'ME', lat: 44.6395, lon: -69.4942, searchBase: 'https://www.fedcoseeds.com/seeds/search?q=' },
-    { id: 'southernexposure', name: 'Southern Exposure Seed Exchange', city: 'Mineral', state: 'VA', lat: 37.8857, lon: -77.9063, searchBase: 'https://www.southernexposure.com/search/?q=' },
-    { id: 'siskiyou',      name: 'Siskiyou Seeds',            city: 'Williams',      state: 'OR', lat: 42.1490, lon: -123.3787, searchBase: 'https://www.siskiyouseeds.com/search?type=product&q=' },
-    { id: 'seedsavers',    name: 'Seed Savers Exchange',      city: 'Decorah',       state: 'IA', lat: 43.3031, lon: -91.7857, searchBase: 'https://shop.seedsavers.org/search?q=' },
-    { id: 'reneesgarden',  name: "Renee's Garden Seeds",      city: 'Felton',        state: 'CA', lat: 37.0513, lon: -122.0577, searchBase: 'https://www.reneesgarden.com/search?q=' },
-    { id: 'burpee',        name: 'Burpee Seeds',              city: 'Warminster',    state: 'PA', lat: 40.1887, lon: -75.0938, searchBase: 'https://www.burpee.com/search/results/?q=' },
-    { id: 'nativeseeds',   name: 'Native Seeds/SEARCH',       city: 'Tucson',        state: 'AZ', lat: 32.2540, lon: -110.9742, searchBase: 'https://www.nativeseeds.org/search?q=' },
-    { id: 'truelove',      name: 'True Love Seeds',           city: 'Philadelphia',  state: 'PA', lat: 39.9526, lon: -75.1652, searchBase: 'https://trueloveseeds.com/search?q=' },
-    { id: 'kitazawa',      name: 'Kitazawa Seed Co.',         city: 'Oakland',       state: 'CA', lat: 37.8044, lon: -122.2712, searchBase: 'https://www.kitazawaseed.com/search?q=' },
-    { id: 'outsidepride',  name: 'Outside Pride',             city: 'Independence',  state: 'OR', lat: 44.8498, lon: -123.1878, searchBase: 'https://www.outsidepride.com/search?search=' },
-    { id: 'localharvest',  name: 'Local Harvest (Directory)', city: 'Santa Cruz',    state: 'CA', lat: 36.9741, lon: -122.0308, searchBase: 'https://www.localharvest.org/search.jsp?scale=6&ty=15&q=' },
+    {
+        id: 'johnnys', name: "Johnny's Selected Seeds", city: 'Winslow', state: 'ME',
+        lat: 44.5333, lon: -69.6042, searchBase: 'https://www.johnnyseeds.com/search?q=',
+        specialties: ['Brassica', 'Greens', 'Root', 'Legume', 'Nightshade', 'Cucurbit', 'Herb', 'Flower', 'Allium'],
+    },
+    {
+        id: 'territorial', name: 'Territorial Seed Company', city: 'Cottage Grove', state: 'OR',
+        lat: 43.7985, lon: -123.0578, searchBase: 'https://www.territorialseed.com/search?q=',
+        specialties: ['Brassica', 'Greens', 'Root', 'Cucurbit', 'Nightshade', 'Legume', 'Flower', 'Herb', 'Allium'],
+    },
+    {
+        id: 'bakercreek', name: 'Baker Creek Heirloom Seeds', city: 'Mansfield', state: 'MO',
+        lat: 37.1009, lon: -92.5807, searchBase: 'https://www.rareseeds.com/store/search?q=',
+        specialties: ['Nightshade', 'Cucurbit', 'Greens', 'Root', 'Legume', 'Herb', 'Flower', 'Brassica', 'Allium'],
+    },
+    {
+        id: 'highmowing', name: 'High Mowing Organic Seeds', city: 'Wolcott', state: 'VT',
+        lat: 44.5623, lon: -72.4398, searchBase: 'https://www.highmowingseeds.com/catalogsearch/result/?q=',
+        specialties: ['Greens', 'Brassica', 'Root', 'Nightshade', 'Cucurbit', 'Flower', 'Herb', 'Allium'],
+    },
+    {
+        id: 'fedco', name: 'Fedco Seeds', city: 'Clinton', state: 'ME',
+        lat: 44.6395, lon: -69.4942, searchBase: 'https://www.fedcoseeds.com/seeds/search?q=',
+        specialties: ['Greens', 'Brassica', 'Root', 'Allium', 'Legume', 'Flower'],
+    },
+    {
+        id: 'southernexposure', name: 'Southern Exposure Seed Exchange', city: 'Mineral', state: 'VA',
+        lat: 37.8857, lon: -77.9063, searchBase: 'https://www.southernexposure.com/search/?q=',
+        specialties: ['Nightshade', 'Legume', 'Cucurbit', 'Herb', 'Greens', 'Root'],
+    },
+    {
+        id: 'siskiyou', name: 'Siskiyou Seeds', city: 'Williams', state: 'OR',
+        lat: 42.1490, lon: -123.3787, searchBase: 'https://www.siskiyouseeds.com/search?type=product&q=',
+        specialties: ['Greens', 'Herb', 'Flower', 'Specialty', 'Brassica', 'Root'],
+    },
+    {
+        id: 'seedsavers', name: 'Seed Savers Exchange', city: 'Decorah', state: 'IA',
+        lat: 43.3031, lon: -91.7857, searchBase: 'https://shop.seedsavers.org/search?q=',
+        specialties: ['Nightshade', 'Cucurbit', 'Greens', 'Brassica', 'Root', 'Legume', 'Herb', 'Flower', 'Allium'],
+    },
+    {
+        id: 'reneesgarden', name: "Renee's Garden Seeds", city: 'Felton', state: 'CA',
+        lat: 37.0513, lon: -122.0577, searchBase: 'https://www.reneesgarden.com/search?q=',
+        specialties: ['Greens', 'Flower', 'Herb', 'Nightshade', 'Cucurbit', 'Root'],
+    },
+    {
+        id: 'burpee', name: 'Burpee Seeds', city: 'Warminster', state: 'PA',
+        lat: 40.1887, lon: -75.0938, searchBase: 'https://www.burpee.com/search/results/?q=',
+        specialties: ['Nightshade', 'Cucurbit', 'Flower', 'Greens', 'Brassica', 'Root', 'Legume'],
+    },
+    {
+        id: 'nativeseeds', name: 'Native Seeds/SEARCH', city: 'Tucson', state: 'AZ',
+        lat: 32.2540, lon: -110.9742, searchBase: 'https://www.nativeseeds.org/search?q=',
+        specialties: ['Legume', 'Cucurbit', 'Nightshade', 'Specialty', 'Herb'],
+    },
+    {
+        id: 'truelove', name: 'True Love Seeds', city: 'Philadelphia', state: 'PA',
+        lat: 39.9526, lon: -75.1652, searchBase: 'https://trueloveseeds.com/search?q=',
+        specialties: ['Greens', 'Herb', 'Specialty', 'Brassica', 'Root'],
+    },
+    {
+        id: 'kitazawa', name: 'Kitazawa Seed Co.', city: 'Oakland', state: 'CA',
+        lat: 37.8044, lon: -122.2712, searchBase: 'https://www.kitazawaseed.com/search?q=',
+        specialties: ['Greens', 'Brassica', 'Root', 'Herb', 'Allium'],
+    },
+    {
+        id: 'outsidepride', name: 'Outside Pride', city: 'Independence', state: 'OR',
+        lat: 44.8498, lon: -123.1878, searchBase: 'https://www.outsidepride.com/search?search=',
+        specialties: ['Flower', 'Cover', 'Specialty'],
+    },
+    {
+        id: 'localharvest', name: 'Local Harvest (Directory)', city: 'Santa Cruz', state: 'CA',
+        lat: 36.9741, lon: -122.0308, searchBase: 'https://www.localharvest.org/search.jsp?scale=6&ty=15&q=',
+        specialties: ['Greens', 'Brassica', 'Root', 'Nightshade', 'Cucurbit', 'Herb', 'Flower', 'Legume', 'Allium'],
+    },
 ];
 
 /**
@@ -193,26 +253,82 @@ function zipToLatLon(zip) {
 }
 
 /**
- * Returns SEED_VENDORS sorted with local vendors (≤ 200 mi) first, then by distance.
+ * Returns SEED_VENDORS sorted with local vendors (≤ 250 mi) first, then by distance.
  * Each vendor gains a `distanceMiles` field and an `isLocal` flag.
- * Falls back to original order if zip cannot be resolved.
+ * Falls back to original order if no usable location data can be resolved.
  *
- * @param {string} zip  5-digit US zip code
+ * @param {Object} profile  farmProfile object (uses lat/lon GPS first, then zip fallback)
  * @returns {Array}
  */
-export function getSortedVendors(zip) {
-    const coords = zipToLatLon(String(zip ?? '').trim());
+export function getSortedVendors(profile) {
+    let coords = null;
+
+    // 1. Try to use explicit GPS coordinates first (highest accuracy)
+    if (profile && profile.lat && profile.lon) {
+        coords = { lat: parseFloat(profile.lat), lon: parseFloat(profile.lon) };
+    } else {
+        // 2. Fall back to extracting a zip code string from various fields
+        const zip = profile?.zip || profile?.zipCode || profile?._raw?.zip || profile?._raw?.zipCode || '';
+        const zipStr = String(zip).trim();
+
+        let extractedZip = zipStr;
+        // Regex fallback on address/location text
+        if (!extractedZip && profile) {
+            const addrMatch = (profile.address ?? profile.location ?? '').match(/\b(\d{5})(?:-\d{4})?\b/);
+            if (addrMatch) extractedZip = addrMatch[1];
+        }
+
+        coords = zipToLatLon(extractedZip);
+    }
     if (!coords) {
         return SEED_VENDORS.map(v => ({ ...v, distanceMiles: null, isLocal: false }));
     }
+
     const withDist = SEED_VENDORS.map(v => {
         const dist = haversineDistance(coords.lat, coords.lon, v.lat, v.lon);
-        return { ...v, distanceMiles: Math.round(dist), isLocal: dist <= 200 };
+        return { ...v, distanceMiles: Math.round(dist), isLocal: dist <= 250 };
     });
+
     // Local vendors rise to the top; within each tier, sort by ascending distance.
     withDist.sort((a, b) => {
         if (a.isLocal !== b.isLocal) return a.isLocal ? -1 : 1;
         return a.distanceMiles - b.distanceMiles;
     });
+
     return withDist;
+}
+
+/**
+ * Determines whether a vendor is likely to carry a given crop.
+ * Uses the vendor's `specialties` array matched against the crop's category.
+ * Also checks for Asian-greens specialty (Kitazawa) by name keywords.
+ *
+ * @param {Object} vendor  — a SEED_VENDORS entry (with specialties[])
+ * @param {Object} item    — a seed list item with { category, name }
+ * @returns {boolean}
+ */
+export function vendorCarriesCrop(vendor, item) {
+    if (!vendor.specialties || !item) return true; // default to yes if no data
+    const cat = item.category ?? '';
+    const name = (item.name ?? '').toLowerCase();
+
+    // Direct category match
+    if (vendor.specialties.includes(cat)) return true;
+
+    // Kitazawa: explicitly strong on Asian greens by name
+    if (vendor.id === 'kitazawa') {
+        const asianKeywords = ['bok choy', 'pac choi', 'tatsoi', 'mizuna', 'komatsuna',
+            'shiso', 'daikon', 'edamame', 'chrysanthemum', 'napa', 'chinese', 'asian',
+            'hakurei', 'mibuna', 'yu choy', 'gai lan', 'amaranth'];
+        if (asianKeywords.some(k => name.includes(k))) return true;
+    }
+
+    // Outside Pride: cover crops and grasses by name
+    if (vendor.id === 'outsidepride') {
+        const coverKeywords = ['clover', 'rye', 'vetch', 'buckwheat', 'oat', 'sunflower',
+            'phacelia', 'mustard', 'crimson', 'annual', 'grass'];
+        if (coverKeywords.some(k => name.includes(k))) return true;
+    }
+
+    return false;
 }

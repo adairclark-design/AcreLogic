@@ -24,8 +24,8 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import {
     View, Text, StyleSheet, TouchableOpacity, ScrollView,
-    FlatList, TextInput, Image, Switch, Animated,
-    Platform, useWindowDimensions, Alert, ActivityIndicator,
+    FlatList, TextInput, Image as RNImage, Switch, Animated,
+    Platform, useWindowDimensions, Alert, ActivityIndicator, Linking
 } from 'react-native';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
 import {
@@ -146,7 +146,7 @@ function ReportCard({ item }) {
             {/* Header row */}
             <View style={styles.reportCardHeader}>
                 {CROP_IMAGES[item.cropId] ? (
-                    <Image
+                    <RNImage
                         source={CROP_IMAGES[item.cropId]}
                         style={{ width: 36, height: 36, borderRadius: 6 }}
                         resizeMode="cover"
@@ -794,6 +794,13 @@ export default function GardenSpacePlannerScreen({ navigation }) {
                         <Text style={styles.countBadgeText}>{selectedIds.size}</Text>
                     </View>
                 )}
+                <TouchableOpacity
+                    style={styles.feedbackBtn}
+                    onPress={() => Linking.openURL('https://tally.so/r/68WBDA')}
+                    activeOpacity={0.7}
+                >
+                    <Text style={styles.feedbackBtnText}>Beta Feedback</Text>
+                </TouchableOpacity>
             </View>
 
             {/* ── Animated body ── */}

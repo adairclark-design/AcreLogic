@@ -10,7 +10,7 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
     View, Text, StyleSheet, TouchableOpacity, ScrollView,
-    Animated, Platform, ActivityIndicator, useWindowDimensions, Dimensions, Image,
+    Animated, Platform, ActivityIndicator, useWindowDimensions, Dimensions, Image as RNImage,
 } from 'react-native';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
 import CROP_IMAGES from '../data/cropImages';
@@ -155,7 +155,7 @@ const CropCard = ({ crop, selected, onPress, onDragStart }) => {
             {...webProps}
         >
             {imgSrc
-                ? <Image
+                ? <RNImage
                     source={imgSrc}
                     style={styles.cropCardImage}
                     resizeMode="cover"

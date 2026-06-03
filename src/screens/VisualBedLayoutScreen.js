@@ -23,7 +23,7 @@ import React, {
 } from 'react';
 import {
     View, Text, StyleSheet, TouchableOpacity, Platform, Modal,
-    ScrollView, Image, TextInput, useWindowDimensions,
+    ScrollView, Image as RNImage, TextInput, useWindowDimensions,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
@@ -329,7 +329,7 @@ function CellGridOverlay({ visible, bed, onAssignCell, onClose }) {
                                                             onPress={() => { setSearch(''); setPickingCell({ col: c, row: r }); }}
                                                         >
                                                             {img
-                                                                ? <Image source={img} style={{ width: CELL_PX - 10, height: CELL_PX - 10, borderRadius: 4 }} resizeMode="cover" />
+                                                                ? <RNImage source={img} style={{ width: CELL_PX - 10, height: CELL_PX - 10, borderRadius: 4 }} resizeMode="cover" />
                                                                 : crop ? <Text style={{ fontSize: Math.max(12, CELL_PX / 4) }}>{crop.emoji ?? '🌱'}</Text>
                                                                 : null
                                                             }
@@ -392,7 +392,7 @@ function CellGridOverlay({ visible, bed, onAssignCell, onClose }) {
                                             style={[cgo.cropCard, isSel && cgo.cropCardSel]}
                                             onPress={() => { onAssignCell(`${pickingCell.col}_${pickingCell.row}`, crop.id); setPickingCell(null); }}
                                         >
-                                            {img ? <Image source={img} style={cgo.cropImg} resizeMode="cover" /> : <Text style={{ fontSize: 26 }}>{crop.emoji ?? '🌱'}</Text>}
+                                            {img ? <RNImage source={img} style={cgo.cropImg} resizeMode="cover" /> : <Text style={{ fontSize: 26 }}>{crop.emoji ?? '🌱'}</Text>}
                                             <Text style={cgo.cropName} numberOfLines={1}>{crop.name}</Text>
                                             {isSel && <View style={cgo.check}><Text style={{ color: '#FFF', fontSize: 9, fontWeight: '800' }}>✓</Text></View>}
                                         </TouchableOpacity>
@@ -644,7 +644,7 @@ function CropPickerModal({ visible, onSelect, onClose, currentCropId, conflictCr
                                     onPress={() => onSelect(crop.id)}
                                 >
                                     {img
-                                        ? <Image source={img} style={picker.cropImg} resizeMode="cover" />
+                                        ? <RNImage source={img} style={picker.cropImg} resizeMode="cover" />
                                         : <Text style={{ fontSize: 28 }}>{crop.emoji ?? '🌱'}</Text>
                                     }
                                     <Text style={picker.cropName} numberOfLines={1}>{crop.name}</Text>
@@ -703,7 +703,7 @@ function BedRowSheet({ visible, bed, onAssignRow, onClose, allCropIds }) {
                                             {crop ? (
                                                 <>
                                                     {img
-                                                        ? <Image source={img} style={rowSheet.rowImg} />
+                                                        ? <RNImage source={img} style={rowSheet.rowImg} />
                                                         : <Text style={{ fontSize: 18 }}>{crop.emoji ?? '🌱'}</Text>
                                                     }
                                                     <Text style={rowSheet.rowCrop} numberOfLines={1}>{crop.name}</Text>
@@ -750,7 +750,7 @@ function BedRowSheet({ visible, bed, onAssignRow, onClose, allCropIds }) {
                                             onPress={() => { onAssignRow(pickingRow, crop.id); setPickingRow(null); }}
                                         >
                                             {img
-                                                ? <Image source={img} style={rowSheet.cropImg} resizeMode="cover" />
+                                                ? <RNImage source={img} style={rowSheet.cropImg} resizeMode="cover" />
                                                 : <Text style={{ fontSize: 28 }}>{crop.emoji ?? '🌱'}</Text>
                                             }
                                             <Text style={rowSheet.cropName} numberOfLines={1}>{crop.name}</Text>
@@ -1231,10 +1231,11 @@ function BedLayoutCanvas({ beds, selectedIds, onBedDrop, onBedClick, width, heig
         return null;
     }
 
-    // ── Collect unique cropIds for the hidden image bridge ───────────────────
-    // We render hidden <Image> components (below) that let React Native's pipeline
-    // resolve Expo asset URIs correctly. On load, we grab the DOM img element and
-    // store it in stateRef.cropImages for ctx.drawImage().
+    // ── Preload crop images directly via browser Image API ──────────────────
+    // Using new window.Image() instead of RN's <Image> component avoids the
+    // "Failed to construct 'Image'" error caused by a name collision between
+    // React Native's Image and the browser's native Image constructor in
+    // minified Expo web builds.
     const uniqueCropIds = useMemo(() => {
         const ids = new Set();
         for (const bed of beds) {
@@ -1245,6 +1246,24 @@ function BedLayoutCanvas({ beds, selectedIds, onBedDrop, onBedClick, width, heig
         }
         return [...ids];
     }, [beds]);
+
+    useEffect(() => {
+        if (Platform.OS !== 'web') return;
+        for (const cropId of uniqueCropIds) {
+            // Skip if already loaded
+            if (stateRef.current.cropImages[cropId]) continue;
+            const src = CROP_IMAGES[cropId];
+            // Expo asset objects have a `uri` property; plain strings are used directly
+            const uri = src?.uri ?? (typeof src === 'string' ? src : null);
+            if (!uri) continue;
+            const img = new window.Image();
+            img.onload = () => {
+                stateRef.current.cropImages[cropId] = img;
+                redraw();
+            };
+            img.src = uri;
+        }
+    }, [uniqueCropIds]);
 
     // ── Mouse / touch events ──────────────────────────────────────────────────
     useEffect(() => {
@@ -1512,36 +1531,8 @@ function BedLayoutCanvas({ beds, selectedIds, onBedDrop, onBedClick, width, heig
                 tabIndex={0}
                 style={{ display: 'block', cursor: 'default', outline: 'none' }}
             />
-            {/* Hidden 1×1 Image elements — let React Native's asset pipeline resolve
-                each cropId's real URI, then capture the underlying DOM <img> element
-                for ctx.drawImage(). This is the only reliable way to get asset URLs
-                from Expo's Metro web bundler. */}
-            {uniqueCropIds.map(cropId => {
-                const src = CROP_IMAGES[cropId];
-                if (!src) return null;
-                const nid = `cimg-${cropId}`;
-                return (
-                    <Image
-                        key={cropId}
-                        source={src}
-                        nativeID={nid}
-                        style={{
-                            position: 'absolute', width: 1, height: 1,
-                            opacity: 0, pointerEvents: 'none',
-                        }}
-                        onLoad={() => {
-                            // Grab the underlying DOM <img> element by nativeID
-                            const el = document.getElementById(nid);
-                            // RN web renders Image as a div wrapper; find the inner <img>
-                            const imgEl = el?.tagName === 'IMG' ? el : el?.querySelector('img');
-                            if (imgEl) {
-                                stateRef.current.cropImages[cropId] = imgEl;
-                                redraw();
-                            }
-                        }}
-                    />
-                );
-            })}
+            {/* Crop images are now preloaded imperatively via new window.Image()
+                in a useEffect above — no hidden RN <Image> components needed. */}
             {/* Zoom overlay — bottom-right corner of the canvas */}
             <View style={zoomOverlay.wrap}>
                 <TouchableOpacity style={zoomOverlay.btn} onPress={() => doZoom(1.3)} activeOpacity={0.75}>

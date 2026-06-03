@@ -8,10 +8,10 @@
     "ios": "expo start --ios",
     "web": "node node_modules/@expo/cli/build/bin/cli start -c --web",
     "build:web": "expo export --platform web",
-    "build:pwa": "npm_config_cache=/tmp/npm-cache npx expo export -p web && cp -r public/crops dist/crops && node scripts/pwa-inject.js",
+    "build:pwa": "npm_config_cache=/tmp/npm-cache npx expo export -c -p web && cp -r public/crops dist/crops && node scripts/pwa-inject.js",
     "build:cloudflare": "npm run build:pwa",
     "pwa:inject": "node scripts/pwa-inject.js",
-    "deploy": "npm run build:pwa && wrangler pages deploy dist --project-name acrelogic --commit-dirty=true",
+    "deploy": "npm run build:pwa && NODE_OPTIONS=--dns-result-order=ipv4first npx wrangler pages deploy dist --project-name acrelogic-preview --commit-dirty=true",
     "wrangler:login": "wrangler login"
   },
   "dependencies": {

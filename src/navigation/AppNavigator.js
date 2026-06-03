@@ -30,6 +30,7 @@ import VisualBedLayoutScreen from '../screens/VisualBedLayoutScreen';
 import BedDesignerSetupScreen from '../screens/BedDesignerSetupScreen';
 import DashboardScreen from '../screens/DashboardScreen';
 import GardenHealthScreen from '../screens/GardenHealthScreen';
+import EditFarmProfileScreen from '../screens/EditFarmProfileScreen';
 
 const Stack = createStackNavigator();
 
@@ -154,6 +155,7 @@ export default function AppNavigator() {
                 <Stack.Screen name="BedDesignerSetup" component={BedDesignerSetupScreen} />
                 <Stack.Screen name="Dashboard" component={DashboardScreen} />
                 <Stack.Screen name="GardenHealth" component={GardenHealthScreen} />
+                <Stack.Screen name="EditFarmProfile" component={EditFarmProfileScreen} />
             </Stack.Navigator>
         </NavigationContainer>
 

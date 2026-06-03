@@ -11,7 +11,7 @@
 import React, { useEffect, useRef } from 'react';
 import {
     View, Text, StyleSheet, TouchableOpacity,
-    Animated, Image, ScrollView, Platform, Dimensions, StatusBar, ImageBackground
+    Animated, Image as RNImage, ScrollView, Platform, Dimensions, StatusBar, ImageBackground
 } from 'react-native';
 import { LinearGradient } from '../components/LinearGradient';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
@@ -92,7 +92,7 @@ export default function RoleSelectScreen({ navigation }) {
 
     return (
         <View style={[styles.container, Platform.OS === 'web' && { height: '100vh', overflow: 'hidden' }]}>
-            <Image 
+            <RNImage 
                 source={require('../../assets/hero-garden-v3.png')}
                 style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]}
                 resizeMode="cover"

@@ -13,7 +13,7 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import {
     View, Text, StyleSheet, TouchableOpacity, ScrollView,
-    Animated, Platform, Dimensions, StatusBar, ImageBackground, Image
+    Animated, Platform, Dimensions, StatusBar, ImageBackground, Image as RNImage
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { LinearGradient } from '../components/LinearGradient';
@@ -151,7 +151,7 @@ export default function FarmPlanListScreen({ navigation }) {
 
     return (
         <View style={[styles.container, Platform.OS === 'web' && { height: '100vh', overflow: 'hidden' }]}>
-            <Image 
+            <RNImage 
                 source={require('../../assets/greenhouse-rows.jpg')}
                 style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]}
                 resizeMode="cover"

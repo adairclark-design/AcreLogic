@@ -14,18 +14,18 @@
  *   - Copy-to-clipboard for the full order list
  *   - Expandable planting-day breakdown per crop
  */
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import {
     View, Text, StyleSheet, ScrollView, TouchableOpacity,
-    ActivityIndicator, Platform, Clipboard, Image, Modal, Linking,
+    ActivityIndicator, Platform, Clipboard, Image as RNImage, Modal, Linking,
 } from 'react-native';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
 import cropData from '../data/crops.json';
 import CROP_IMAGES from '../data/cropImages';
 import GlobalNavBar from '../components/GlobalNavBar';
 import { loadBlocks, loadBlockBeds } from '../services/persistence';
-import { buildMockPriceData, saveScanResult, loadSavedScanResult, fetchVendorPrices, getSortedVendors } from '../services/seedProcurementService';
+import { buildMockPriceData, saveScanResult, loadSavedScanResult, fetchVendorPrices, getSortedVendors, vendorCarriesCrop } from '../services/seedProcurementService';
 import { VENDOR_CONFIG, solveOptimalCart } from '../services/seedCostOptimizer';
 
 const CROPS_MAP = Object.fromEntries(cropData.crops.map(c => [c.id, c]));
@@ -209,11 +209,16 @@ async function buildSeedList(planId) {
         for (const block of activeBlocks) {
             const blockData = loadBlockBeds(block.id);
             if (!blockData) continue;
-            const bedLengthFt = block.bedLengthFt || block.blockLengthFt || 30; // fallback per block
-            
+
             for (const [bedNum, data] of Object.entries(blockData)) {
                 if (data && Array.isArray(data.successions)) {
-                    accumulateSeeds(seedMap, data.successions, bedNum, block.name || `Block ${block.id.slice(0, 4)}`, bedLengthFt);
+                    // Resolve per-bed length: prefer customBedLengths[idx] for tapered fields,
+                    // fall back to block-level bedLengthFt scalar, then a 100ft default.
+                    const bedIdx = parseInt(bedNum) - 1; // customBedLengths is 0-indexed
+                    const perBedLengthFt = Array.isArray(block.customBedLengths) && block.customBedLengths.length > 0
+                        ? (block.customBedLengths[bedIdx] ?? block.bedLengthFt ?? 100)
+                        : (block.bedLengthFt ?? block.blockLengthFt ?? 100);
+                    accumulateSeeds(seedMap, data.successions, bedNum, block.name || `Block ${block.id.slice(0, 4)}`, perBedLengthFt);
                 }
             }
         }
@@ -345,19 +350,18 @@ const WaveHeader = ({ label, waveNum, itemCount }) => (
     </View>
 );
 
-const SeedCard = ({ item, farmZip }) => {
+const SeedCard = ({ item, precomputedVendors }) => {
     const packets = recommendPackets(item);
     const daysUntilBuy = item.earliestBuyDate ? daysDiff(item.earliestBuyDate) : null;
     const isUrgent = daysUntilBuy !== null && daysUntilBuy <= 14;
     const [vendorOpen, setVendorOpen] = useState(false);
-    const [sortedVendors, setSortedVendors] = useState([]);
+
+    // Vendors are pre-computed by the parent via useMemo — no recalculation on open
+    const sortedVendors = precomputedVendors;
 
     const handleVendorToggle = useCallback(() => {
-        if (!vendorOpen) {
-            setSortedVendors(getSortedVendors(farmZip));
-        }
         setVendorOpen(v => !v);
-    }, [vendorOpen, farmZip]);
+    }, []);
 
     const handleVendorTap = useCallback((vendor) => {
         // Build search query solely from the broader crop name to guarantee search hits.
@@ -376,7 +380,7 @@ const SeedCard = ({ item, farmZip }) => {
         <View style={[styles.seedCard, isUrgent && styles.seedCardUrgent]}>
             <View style={styles.cardHeader}>
                 {CROP_IMAGES[item.cropId] ? (
-                    <Image
+                    <RNImage
                         source={CROP_IMAGES[item.cropId]}
                         style={styles.cardImage}
                         resizeMode="cover"
@@ -441,37 +445,78 @@ const SeedCard = ({ item, farmZip }) => {
                     activeOpacity={0.8}
                 >
                     <Text style={styles.vendorDropdownToggleText}>
-                        🛍️ Find Vendor {vendorOpen ? '▲' : '▼'}
+                        🛍️ Find Vendor — {item.name} {vendorOpen ? '▲' : '▼'}
                     </Text>
                 </TouchableOpacity>
 
                 {vendorOpen && (
-                    <ScrollView style={styles.vendorDropdownList} nestedScrollEnabled>
-                        {sortedVendors.map(vendor => (
-                            <TouchableOpacity
-                                key={vendor.id}
-                                style={styles.vendorDropdownRow}
-                                onPress={() => handleVendorTap(vendor)}
-                                activeOpacity={0.75}
-                            >
-                                <Text
-                                    style={[
-                                        styles.vendorDropdownName,
-                                        vendor.isLocal && styles.vendorDropdownNameLocal,
-                                    ]}
-                                    numberOfLines={1}
-                                >
-                                    {vendor.name}, {vendor.city}, {vendor.state}
-                                    {vendor.isLocal ? ' (LOCAL)' : ''}
-                                </Text>
-                                {vendor.distanceMiles !== null && (
-                                    <Text style={styles.vendorDropdownDist}>
-                                        {vendor.distanceMiles} mi
-                                    </Text>
-                                )}
-                            </TouchableOpacity>
-                        ))}
-                    </ScrollView>
+                    <View style={styles.vendorDropdownList}>
+                        {/* Column header */}
+                        <View style={styles.vendorDropdownHeader}>
+                            <Text style={styles.vendorColHdrCarries}>~CARRIES</Text>
+                            <Text style={styles.vendorColHdrName}>VENDOR</Text>
+                            <Text style={styles.vendorColHdrDist}>DIST</Text>
+                        </View>
+                        <ScrollView style={{ maxHeight: 200 }} nestedScrollEnabled>
+                            {sortedVendors.map(vendor => {
+                                const carries = vendorCarriesCrop(vendor, item);
+                                return (
+                                    <TouchableOpacity
+                                        key={vendor.id}
+                                        style={[
+                                            styles.vendorDropdownRow,
+                                            vendor.isLocal && styles.vendorDropdownRowLocal,
+                                        ]}
+                                        onPress={() => handleVendorTap(vendor)}
+                                        activeOpacity={0.75}
+                                    >
+                                        {/* YES / NO badge */}
+                                        <View style={[
+                                            styles.vendorCarriesBadge,
+                                            carries ? styles.vendorCarriesBadgeYes : styles.vendorCarriesBadgeNo,
+                                        ]}>
+                                            <Text style={[
+                                                styles.vendorCarriesBadgeText,
+                                                carries ? styles.vendorCarriesTextYes : styles.vendorCarriesTextNo,
+                                            ]}>
+                                                {carries ? 'YES' : 'NO'}
+                                            </Text>
+                                        </View>
+
+                                        {/* Vendor name + LOCAL tag */}
+                                        <View style={styles.vendorNameWrap}>
+                                            <Text
+                                                style={[
+                                                    styles.vendorDropdownName,
+                                                    vendor.isLocal && styles.vendorDropdownNameLocal,
+                                                ]}
+                                                numberOfLines={1}
+                                            >
+                                                {vendor.name}
+                                            </Text>
+                                            {vendor.isLocal && (
+                                                <View style={styles.vendorLocalPill}>
+                                                    <Text style={styles.vendorLocalPillText}>[LOCAL]</Text>
+                                                </View>
+                                            )}
+                                        </View>
+
+                                        {/* Distance pill */}
+                                        {vendor.distanceMiles !== null ? (
+                                            <Text style={styles.vendorDropdownDist}>
+                                                {vendor.distanceMiles} mi →
+                                            </Text>
+                                        ) : (
+                                            <Text style={styles.vendorDropdownDist}>—</Text>
+                                        )}
+                                    </TouchableOpacity>
+                                );
+                            })}
+                        </ScrollView>
+                        <Text style={styles.vendorCarriesDisclaimer}>
+                            ~carries = estimated by vendor catalog specialty
+                        </Text>
+                    </View>
                 )}
             </View>
         </View>
@@ -542,6 +587,11 @@ export default function SeedOrderScreen({ navigation, route }) {
     const [loading, setLoading] = useState(true);
     const [copied, setCopied] = useState(false);
 
+    // ── Pre-compute vendor distance list once (before any dropdown opens) ──────
+    // useMemo ensures this only recalculates when farmProfile changes, not per-render.
+    const precomputedVendors = useMemo(() => {
+        return getSortedVendors(farmProfile);
+    }, [farmProfile]);
 
     useFocusEffect(useCallback(() => {
         setLoading(true);
@@ -672,7 +722,7 @@ export default function SeedOrderScreen({ navigation, route }) {
                                     <SeedCard
                                         key={item.cropId}
                                         item={item}
-                                        farmZip={farmProfile?.zipCode ?? farmProfile?.zip ?? ''}
+                                        precomputedVendors={precomputedVendors}
                                     />
                                 ))}
                             </View>
@@ -810,54 +860,141 @@ const styles = StyleSheet.create({
     // ─── Find Vendor dropdown ────────────────────────────────────────────────
     vendorDropdownToggle: {
         marginTop: 10,
-        paddingVertical: 7,
+        paddingVertical: 8,
         paddingHorizontal: 10,
         borderRadius: 8,
         borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.12)',
-        backgroundColor: 'rgba(255,255,255,0.05)',
+        borderColor: 'rgba(45,79,30,0.18)',
+        backgroundColor: 'rgba(45,79,30,0.05)',
         alignSelf: 'stretch',
     },
     vendorDropdownToggleText: {
         fontSize: 12,
         fontWeight: '700',
-        color: Colors.mutedText,
-        letterSpacing: 0.4,
+        color: Colors.primaryGreen,
+        letterSpacing: 0.3,
     },
     vendorDropdownList: {
-        marginTop: 4,
-        borderRadius: 8,
+        marginTop: 6,
+        borderRadius: 10,
         overflow: 'hidden',
         borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.08)',
-        backgroundColor: 'rgba(0,0,0,0.25)',
-        maxHeight: 140, // ~4 items
+        borderColor: 'rgba(45,79,30,0.12)',
+        backgroundColor: '#FAFAF7',
+    },
+    vendorDropdownHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: 5,
+        paddingHorizontal: 10,
+        backgroundColor: Colors.primaryGreen,
+        gap: 8,
+    },
+    vendorColHdrCarries: {
+        width: 36,
+        fontSize: 7,
+        fontWeight: '800',
+        color: 'rgba(255,255,255,0.7)',
+        letterSpacing: 0.8,
+        textAlign: 'center',
+    },
+    vendorColHdrName: {
+        flex: 1,
+        fontSize: 7,
+        fontWeight: '800',
+        color: 'rgba(255,255,255,0.7)',
+        letterSpacing: 0.8,
+    },
+    vendorColHdrDist: {
+        fontSize: 7,
+        fontWeight: '800',
+        color: 'rgba(255,255,255,0.7)',
+        letterSpacing: 0.8,
+        width: 44,
+        textAlign: 'right',
     },
     vendorDropdownRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingVertical: 8,
+        paddingVertical: 9,
         paddingHorizontal: 10,
         borderBottomWidth: 1,
-        borderBottomColor: 'rgba(255,255,255,0.06)',
+        borderBottomColor: 'rgba(45,79,30,0.07)',
+        gap: 8,
+    },
+    vendorDropdownRowLocal: {
+        backgroundColor: 'rgba(45,79,30,0.04)',
+    },
+    // YES / NO badge
+    vendorCarriesBadge: {
+        width: 36,
+        paddingVertical: 3,
+        borderRadius: 4,
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: 0,
+    },
+    vendorCarriesBadgeYes: {
+        backgroundColor: 'rgba(45,79,30,0.12)',
+    },
+    vendorCarriesBadgeNo: {
+        backgroundColor: 'rgba(0,0,0,0.05)',
+    },
+    vendorCarriesBadgeText: {
+        fontSize: 9,
+        fontWeight: '900',
+        letterSpacing: 0.5,
+    },
+    vendorCarriesTextYes: { color: Colors.primaryGreen },
+    vendorCarriesTextNo:  { color: Colors.mutedText },
+    // Vendor name + local
+    vendorNameWrap: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+        overflow: 'hidden',
     },
     vendorDropdownName: {
-        flex: 1,
         fontSize: 12,
-        color: Colors.mutedText,
+        color: Colors.darkText,
         fontWeight: '500',
         flexShrink: 1,
     },
     vendorDropdownNameLocal: {
-        color: '#5DD97A',
+        color: Colors.primaryGreen,
         fontWeight: '700',
     },
+    vendorLocalPill: {
+        backgroundColor: Colors.primaryGreen,
+        borderRadius: 4,
+        paddingHorizontal: 5,
+        paddingVertical: 2,
+        flexShrink: 0,
+    },
+    vendorLocalPillText: {
+        fontSize: 8,
+        fontWeight: '900',
+        color: Colors.cream,
+        letterSpacing: 0.5,
+    },
     vendorDropdownDist: {
-        fontSize: 11,
+        fontSize: 10,
         color: Colors.mutedText,
-        marginLeft: 8,
-        opacity: 0.7,
+        fontWeight: '600',
+        width: 44,
+        textAlign: 'right',
+        flexShrink: 0,
+    },
+    vendorCarriesDisclaimer: {
+        fontSize: 8,
+        color: Colors.mutedText,
+        fontStyle: 'italic',
+        textAlign: 'center',
+        paddingVertical: 5,
+        paddingHorizontal: 10,
+        borderTopWidth: 1,
+        borderTopColor: 'rgba(45,79,30,0.07)',
     },
 });
 

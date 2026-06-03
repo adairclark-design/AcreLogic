@@ -90,16 +90,30 @@ export function totalRowFeet(block) {
 
 /**
  * Generate a human-readable summary line for a block.
+ * Groups beds by exact length in descending order (e.g., "168×100ft, 50×90ft").
  */
 export function blockSummaryLine(block) {
     const area = (totalPlantedSqFt(block) / 43560).toFixed(2);
-    const bedCount = Array.isArray(block.customBedLengths)
-        ? block.customBedLengths.length
-        : (block.bedCount ?? 0);
-    const lenLabel = Array.isArray(block.customBedLengths) && block.customBedLengths.length > 0
-        ? `~${effectiveBedLength(block)}ft avg`
-        : `${block.bedLengthFt ?? 100}ft`;
-    return `${bedCount} beds × ${lenLabel} — ${totalPlantedSqFt(block).toLocaleString()} sq ft (${area} acre)`;
+
+    let lenLabel;
+    if (Array.isArray(block.customBedLengths) && block.customBedLengths.length > 0) {
+        // Tally beds by exact length
+        const counts = {};
+        block.customBedLengths.forEach(l => {
+            const len = Number(l) || 0;
+            counts[len] = (counts[len] || 0) + 1;
+        });
+        // Sort groups descending by length, format as "168×100ft, 50×90ft"
+        lenLabel = Object.entries(counts)
+            .sort((a, b) => Number(b[0]) - Number(a[0]))
+            .map(([len, count]) => `${count}×${len}ft`)
+            .join(', ');
+    } else {
+        const bedCount = block.bedCount ?? 0;
+        lenLabel = `${bedCount} beds × ${block.bedLengthFt ?? 100}ft`;
+    }
+
+    return `${lenLabel} — ${totalPlantedSqFt(block).toLocaleString()} sq ft (${area} acre)`;
 }
 
 /**

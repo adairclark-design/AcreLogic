@@ -20,8 +20,9 @@ import {
     useWindowDimensions,
 } from 'react-native';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
+import { BETA_MODE } from '../services/tierLimits';
 
-// ─── Stripe redirect helper ───────────────────────────────────────────────────
+// ─── Stripe redirect helper (preserved for post-beta reactivation) ────────────
 // Stamps the purchased tier into localStorage BEFORE opening Stripe.
 // When Stripe redirects back (to any URL on this domain), AppNavigator detects
 // the pending flag and routes to SuccessScreen automatically — regardless of
@@ -159,9 +160,9 @@ function TierCard({ tier, delay, billingMode }) {
         if (isPremium) {
             displayPrice = `$${SEASON_PASS_PRICE.toFixed(2)}`;
             displayPriceSub = `one-time · full year · (~$${MONTHLY_EQUIV}/mo)`;
-            displayCta = 'Get Season Pass →';
-            displayOnPress = () => openStripeWithPendingFlag(STRIPE_SEASON_PASS_URL, 'premium');
-            displayDisabled = false;
+            displayCta = BETA_MODE ? 'Free During Beta 🎉' : 'Get Season Pass →';
+            displayOnPress = BETA_MODE ? null : () => openStripeWithPendingFlag(STRIPE_SEASON_PASS_URL, 'premium');
+            displayDisabled = BETA_MODE ? true : false;
             badge = 'BEST VALUE';
             badgeColor = '#F59E0B';
             extraNote = <SavingsCallout />;
@@ -249,9 +250,9 @@ function MobileTierCard({ tier, billingMode }) {
         if (isPremium) {
             displayPrice = `$${SEASON_PASS_PRICE.toFixed(2)}`;
             displayPriceSub = 'one-time';
-            displayCta = 'Get Season Pass →';
-            displayOnPress = () => openStripeWithPendingFlag(STRIPE_SEASON_PASS_URL, 'premium');
-            displayDisabled = false;
+            displayCta = BETA_MODE ? 'Free During Beta 🎉' : 'Get Season Pass →';
+            displayOnPress = BETA_MODE ? null : () => openStripeWithPendingFlag(STRIPE_SEASON_PASS_URL, 'premium');
+            displayDisabled = BETA_MODE ? true : false;
             badge = 'BEST VALUE';
             badgeColor = '#F59E0B';
         } else if (isBasic) {
@@ -353,9 +354,9 @@ const TIERS = [
         priceSub: 'per month',
         tagline: 'Perfect for serious home gardeners.',
         highlight: false,
-        cta: 'Subscribe →',
-        ctaDisabled: false,
-        onPress: () => openStripeWithPendingFlag(STRIPE_BASIC_URL, 'basic'),
+        cta: BETA_MODE ? 'Free During Beta 🎉' : 'Subscribe →',
+        ctaDisabled: BETA_MODE ? true : false,
+        onPress: BETA_MODE ? null : () => openStripeWithPendingFlag(STRIPE_BASIC_URL, 'basic'),
     },
     {
         key: 'premium',
@@ -364,9 +365,9 @@ const TIERS = [
         priceSub: 'per month',
         tagline: 'Everything for market farmers.',
         highlight: true,
-        cta: 'Subscribe →',
-        ctaDisabled: false,
-        onPress: () => openStripeWithPendingFlag(STRIPE_PREMIUM_URL, 'premium'),
+        cta: BETA_MODE ? 'Free During Beta 🎉' : 'Subscribe →',
+        ctaDisabled: BETA_MODE ? true : false,
+        onPress: BETA_MODE ? null : () => openStripeWithPendingFlag(STRIPE_PREMIUM_URL, 'premium'),
     },
 ];
 
@@ -474,16 +475,30 @@ export default function PricingScreen({ navigation }) {
 
                 {/* ── Fine print ── */}
                 <View style={styles.finePrint}>
-                    <Text style={styles.finePrintText}>
-                        {billingMode === 'season'
-                            ? 'Season Pass: one-time payment · no auto-renew · 12-month access · Secure checkout via Stripe'
-                            : 'Cancel anytime · No long-term contracts · Billed monthly\nSecure payment processing via Stripe'
-                        }
-                    </Text>
-                    <View style={styles.stripeBadge}>
-                        <Text style={styles.stripeBadgeLogo}>🔒</Text>
-                        <Text style={styles.stripeBadgeText}>Secured by Stripe</Text>
-                    </View>
+                    {BETA_MODE ? (
+                        <View style={styles.betaBanner}>
+                            <Text style={styles.betaBannerIcon}>🧪</Text>
+                            <View style={{ flex: 1 }}>
+                                <Text style={styles.betaBannerTitle}>Beta Access — Everything is Free!</Text>
+                                <Text style={styles.betaBannerBody}>
+                                    All features are unlocked during the beta period. These are the real price points launching soon — your feedback on pricing and plans is greatly appreciated!
+                                </Text>
+                            </View>
+                        </View>
+                    ) : (
+                        <>
+                            <Text style={styles.finePrintText}>
+                                {billingMode === 'season'
+                                    ? 'Season Pass: one-time payment · no auto-renew · 12-month access · Secure checkout via Stripe'
+                                    : 'Cancel anytime · No long-term contracts · Billed monthly\nSecure payment processing via Stripe'
+                                }
+                            </Text>
+                            <View style={styles.stripeBadge}>
+                                <Text style={styles.stripeBadgeLogo}>🔒</Text>
+                                <Text style={styles.stripeBadgeText}>Secured by Stripe</Text>
+                            </View>
+                        </>
+                    )}
                 </View>
 
                 <View style={{ height: Spacing.xxl }} />
@@ -623,4 +638,21 @@ const styles = StyleSheet.create({
     },
     stripeBadgeLogo: { fontSize: 13 },
     stripeBadgeText: { fontSize: 11, fontWeight: Typography.semiBold, color: '#635BFF' },
+
+    // Beta banner
+    betaBanner: {
+        flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.sm,
+        backgroundColor: 'rgba(45,79,30,0.08)',
+        borderRadius: Radius.md, padding: Spacing.md,
+        borderWidth: 1.5, borderColor: 'rgba(45,79,30,0.2)',
+        width: '100%', maxWidth: 600,
+    },
+    betaBannerIcon: { fontSize: 24, marginTop: 2 },
+    betaBannerTitle: {
+        fontSize: Typography.sm, fontWeight: Typography.bold,
+        color: Colors.primaryGreen, marginBottom: 4,
+    },
+    betaBannerBody: {
+        fontSize: Typography.xs, color: Colors.mutedText, lineHeight: 17,
+    },
 });

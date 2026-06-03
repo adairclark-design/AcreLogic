@@ -125,7 +125,7 @@ export async function fetchFarmProfile(address) {
 
     // Last resort: Portland, OR / Willamette Valley region defaults
     console.warn('[ClimateService] Returning static fallback data');
-    return PORTLAND_OR_FALLBACK;
+    return { ...PORTLAND_OR_FALLBACK, address };
 }
 
 /**
@@ -329,5 +329,7 @@ function normalizeFarmProfile(raw, address) {
         elevation_ft: raw.elevation_ft ?? null,
         sun_exposure: raw.sun_exposure ?? 'Unknown',
         fetched_at: raw.fetched_at ?? new Date().toISOString(),
+        // Preserve fallback flag so FarmSatelliteScreen can detect placeholder coordinates
+        _is_fallback: raw._is_fallback ?? false,
     };
 }

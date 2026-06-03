@@ -12,7 +12,7 @@
 import React, { useRef } from 'react';
 import {
     Animated,
-    Image,
+    Image as RNImage,
     StyleSheet,
     Text,
     TouchableOpacity,
@@ -118,7 +118,7 @@ export default function SharedCropCard({
             >
                 {/* Crop photo */}
                 {CROP_IMAGES[crop.id]
-                    ? <Image
+                    ? <RNImage
                         source={CROP_IMAGES[crop.id]}
                         style={[styles.cropImage, { height: imgHeight }]}
                         resizeMode="cover"
@@ -227,7 +227,8 @@ const styles = StyleSheet.create({
 
     // ── Name ────────────────────────────────────────────────────────────────
     cropName: {
-        fontSize: 12,
+        fontSize: 15,
+        lineHeight: 20,
         fontWeight: Typography.semiBold,
         color: Colors.darkText,
         textAlign: 'center',
@@ -246,8 +247,8 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         gap: 3,
         paddingHorizontal: 4,
-        paddingBottom: 5,
-        minHeight: 18,
+        paddingBottom: 7,
+        minHeight: 22,
     },
     dtmPill: {
         backgroundColor: 'rgba(45,79,30,0.10)',
@@ -263,7 +264,7 @@ const styles = StyleSheet.create({
         lineHeight: 10,
     },
     dtmPillText: {
-        fontSize: 8,
+        fontSize: 10,
         fontWeight: '800',
         color: Colors.primaryGreen,
     },
@@ -275,7 +276,7 @@ const styles = StyleSheet.create({
     seasonPillCool: { backgroundColor: '#dff0fa' },
     seasonPillWarm: { backgroundColor: '#fff0e0' },
     seasonPillText: {
-        fontSize: 8,
+        fontSize: 10,
         fontWeight: '700',
         color: Colors.darkText,
     },
@@ -286,7 +287,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: 4,
     },
     typePillText: {
-        fontSize: 8,
+        fontSize: 10,
         fontWeight: '700',
         color: Colors.mutedText,
     },
@@ -308,7 +309,7 @@ const styles = StyleSheet.create({
         backgroundColor: '#FFF',
     },
     pricePillText: {
-        fontSize: 9,
+        fontSize: 11,
         fontWeight: Typography.bold,
     },
 

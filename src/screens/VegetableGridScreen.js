@@ -11,7 +11,7 @@ import {
     FlatList,
     Modal,
     Platform,
-    Image,
+    Image as RNImage,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 
@@ -96,7 +96,7 @@ const CropCard = ({ crop, cardWidth }) => {
         <View style={[styles.cropCard, Shadows.card]}>
             {/* Crop photo */}
             {CROP_IMAGES[crop.id]
-                ? <Image
+                ? <RNImage
                     source={CROP_IMAGES[crop.id]}
                     style={[styles.cropImage, { height: imgHeight }]}
                     resizeMode="cover"

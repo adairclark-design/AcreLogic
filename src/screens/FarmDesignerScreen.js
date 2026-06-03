@@ -564,13 +564,13 @@ const styles = StyleSheet.create({
     fabBtnText: { color: '#FFF', fontSize: 14, fontWeight: '800' },
 
     // ── Modals ────────────────────────────────────────────────────
-    modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' },
-    contextMenuBox: { backgroundColor: '#FFF', borderRadius: 16, padding: 20, width: 300, ...Shadows.card },
+    modalOverlay: { flex: 1, backgroundColor: 'rgba(45, 79, 30, 0.55)', justifyContent: 'center', alignItems: 'center' },
+    contextMenuBox: { backgroundColor: '#F5F5DC', borderRadius: 16, padding: 20, width: 300, ...Shadows.card },
     contextMenuTitle: { fontSize: 16, fontWeight: '800', color: '#1A3B0F', marginBottom: 16, textAlign: 'center' },
     contextMenuBtn: { paddingVertical: 12, paddingHorizontal: 8 },
-    contextMenuBtnText: { fontSize: 15, fontWeight: '600', color: '#2C3E50' },
+    contextMenuBtnText: { fontSize: 15, fontWeight: '600', color: '#4A3728' },
     contextMenuBtnDanger: {},
-    renameInput: { borderWidth: 1, borderColor: '#DDD', borderRadius: 8, padding: 10, fontSize: 15, marginBottom: 16, color: '#2C3E50' },
+    renameInput: { borderWidth: 1, borderColor: '#D2B48C', borderRadius: 8, padding: 10, fontSize: 15, marginBottom: 16, color: '#4A3728' },
     renameActions: { flexDirection: 'row', gap: 8 },
 
     // ── Empty State ───────────────────────────────────────────

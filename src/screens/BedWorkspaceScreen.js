@@ -9,7 +9,7 @@ import {
     ScrollView,
     FlatList,
     ActivityIndicator,
-    Image,
+    Image as RNImage,
     Platform,
     TextInput,
     Alert,
@@ -1989,13 +1989,43 @@ const SuccessionDrawer = ({ visible, bedNumber, blockName, currentSuccessions, a
                         keyboardShouldPersistTaps="handled"
                         contentContainerStyle={styles.drawerList}
                         ListEmptyComponent={
-                            <Text style={[fpStyles.tableEmpty, { marginTop: 40, paddingHorizontal: 20 }]}>
-                                {selectedCropIds && selectedCropIds.length === 0
-                                    ? 'No crops selected. Go to the Grid to add some.'
-                                    : frostFilter
-                                        ? 'No frost-tolerant crops fit this window. Try removing the filter.'
-                                        : 'No eligible crops for this window. Consider a cover crop.'}
-                            </Text>
+                            <View style={{ alignItems: 'center', marginTop: 40, paddingHorizontal: 20 }}>
+                                {selectedCropIds && selectedCropIds.length === 0 ? (
+                                    <>
+                                        <Text style={[fpStyles.tableEmpty, { marginBottom: 20, textAlign: 'center', color: Colors.darkText }]}>
+                                            No Crops Selected Yet. Consider Adding Some Crops.
+                                        </Text>
+                                        <TouchableOpacity
+                                            style={{
+                                                backgroundColor: Colors.primaryGreen,
+                                                paddingVertical: 14,
+                                                paddingHorizontal: 24,
+                                                borderRadius: 8,
+                                                shadowColor: '#000',
+                                                shadowOpacity: 0.2,
+                                                shadowOffset: { width: 0, height: 2 },
+                                                shadowRadius: 4,
+                                                elevation: 3,
+                                            }}
+                                            onPress={() => {
+                                                // Close drawer before navigating so it's clean when returning
+                                                setDrawerOpen(false);
+                                                navigation.navigate('VegetableGrid', { farmProfile, planId });
+                                            }}
+                                        >
+                                            <Text style={{ color: '#FFF', fontSize: 16, fontWeight: '700' }}>
+                                                Go to Crop Library
+                                            </Text>
+                                        </TouchableOpacity>
+                                    </>
+                                ) : (
+                                    <Text style={[fpStyles.tableEmpty, { textAlign: 'center' }]}>
+                                        {frostFilter
+                                            ? 'No frost-tolerant crops fit this window. Try removing the filter.'
+                                            : 'No eligible crops for this window. Consider a cover crop.'}
+                                    </Text>
+                                )}
+                            </View>
                         }
                         renderItem={({ item }) => {
                             const existingIds = (currentSuccessions ?? []).map(s => s.crop_id).filter(Boolean);
@@ -2605,9 +2635,8 @@ export default function BedWorkspaceScreen({ navigation, route }) {
                 // Fitted crops first, out-of-season crops at bottom
                 setDrawerCandidates([...matching, ...missingCandidates]);
             } else {
-                // No shortlist active — show the full ranked pool so the drawer
-                // is never blank. Limit to 150 to keep render performance healthy.
-                setDrawerCandidates(engineCandidates.slice(0, 150));
+                // No shortlist active — STRICT EMPTY STATE: do NOT auto-populate crops.
+                setDrawerCandidates([]);
             }
         } catch (err) {
             console.error('[BedWorkspace] Error loading candidates:', err);
@@ -3463,7 +3492,7 @@ export default function BedWorkspaceScreen({ navigation, route }) {
                     const prevShelter = bedShelter[bedKey] ?? 'none';
                     if (prevShelter === shelterType) return;
 
-                    const getOffset = (type) => type === 'greenhouse' ? -21 : type === 'rowCover' ? -7 : 0;
+                    const getOffset = (type) => type === 'greenhouse' ? -42 : type === 'rowCover' ? -14 : 0;
                     const delta = getOffset(shelterType) - getOffset(prevShelter);
 
                     // Compute shifted successions EAGERLY (before any async state update)

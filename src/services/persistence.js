@@ -199,7 +199,7 @@ export function loadJournalEntries() {
 
 /**
  * Save a new journal entry.
- * @param {{ bedTag: string|null, text: string }} entry
+ * @param {{ bedTag: string|null, text: string, date?: string, harvestId?: string }} entry
  */
 export function saveJournalEntry(entry) {
     try {
@@ -207,14 +207,30 @@ export function saveJournalEntry(entry) {
         const existing = loadJournalEntries();
         const newEntry = {
             id: `je_${Date.now()}`,
-            date: new Date().toISOString(),
+            date: entry.date || new Date().toISOString(),
             bedTag: entry.bedTag ?? null,
             text: entry.text,
+            harvestId: entry.harvestId ?? null,
             createdAt: Date.now(),
         };
         localStorage.setItem(KEYS.JOURNAL_ENTRIES, JSON.stringify([newEntry, ...existing]));
         return newEntry;
     } catch { return null; }
+}
+
+/**
+ * Update the date of an existing journal entry.
+ */
+export function updateJournalEntryDate(id, newDateISO) {
+    try {
+        if (typeof localStorage === 'undefined') return;
+        const existing = loadJournalEntries();
+        const idx = existing.findIndex(e => e.id === id);
+        if (idx >= 0) {
+            existing[idx].date = newDateISO;
+            localStorage.setItem(KEYS.JOURNAL_ENTRIES, JSON.stringify(existing));
+        }
+    } catch {}
 }
 
 /**
@@ -281,12 +297,12 @@ export function loadActualHarvests() {
  *   issueNote: string,           // Free-text explanation (optional)
  * }
  */
-export function saveActualHarvest({ bedNum, cropId, cropName, actualLbs, harvestUnit = 'lbs', hasIssue = false, issueCategories = [], issueNote = '' }) {
+export function saveActualHarvest({ bedNum, cropId, cropName, actualLbs, harvestUnit = 'lbs', hasIssue = false, issueCategories = [], issueNote = '', date = null }) {
     try {
         const existing = loadActualHarvests();
         const entry = {
             id: `ah_${Date.now()}`,
-            date: new Date().toISOString(),
+            date: date || new Date().toISOString(),
             bedNum,
             cropId: cropId ?? null,
             cropName,
@@ -299,6 +315,20 @@ export function saveActualHarvest({ bedNum, cropId, cropName, actualLbs, harvest
         localStorage.setItem(KEYS.ACTUAL_HARVESTS, JSON.stringify([entry, ...existing]));
         return entry;
     } catch { return null; }
+}
+
+/**
+ * Update the date of an existing actual harvest.
+ */
+export function updateActualHarvestDate(id, newDateISO) {
+    try {
+        const existing = loadActualHarvests();
+        const idx = existing.findIndex(e => e.id === id);
+        if (idx >= 0) {
+            existing[idx].date = newDateISO;
+            localStorage.setItem(KEYS.ACTUAL_HARVESTS, JSON.stringify(existing));
+        }
+    } catch {}
 }
 
 
@@ -512,6 +542,56 @@ export function loadBlocks() {
         const raw = localStorage.getItem(BLOCKS_KEY);
         return raw ? JSON.parse(raw) : [];
     } catch { return []; }
+}
+
+/**
+ * getUsedBlockNames
+ * ─────────────────
+ * Returns a Set of all block names currently in use (lowercased, trimmed)
+ * across ALL blocks in localStorage — ignoring planId.
+ *
+ * This is the single source of truth for duplicate-name enforcement.
+ * Every creation flow (BlockSetupWizard, FarmSatellite stamp, draw-boundary,
+ * autofill) must consult this set before saving a new block.
+ *
+ * @param {string|null} excludeBlockId - Optional block ID to exclude from the
+ *   set (used when editing an existing block so its own current name doesn't
+ *   block a rename to the same value).
+ * @returns {Set<string>}
+ */
+export function getUsedBlockNames(excludeBlockId = null) {
+    try {
+        const blocks = loadBlocks();
+        const names = new Set();
+        for (const b of blocks) {
+            if (excludeBlockId && b.id === excludeBlockId) continue;
+            if (b.name) names.add(b.name.trim().toLowerCase());
+        }
+        return names;
+    } catch {
+        return new Set();
+    }
+}
+
+/**
+ * generateUniqueBlockName
+ * ───────────────────────
+ * Generates the next available sequential block name (e.g. "Block 1", "Block 2")
+ * that is not already in the used-names registry.
+ *
+ * Uses numeric suffixes to distinguish from the wizard's alphabetic auto-names
+ * (Block A, Block B) while still checking against ALL existing names so neither
+ * flow can produce a collision.
+ *
+ * @param {Set<string>} [usedNames] - Optional pre-fetched set of used names.
+ *   If omitted, it's fetched fresh from localStorage.
+ * @returns {string} e.g. "Block 1", "Block 2", etc.
+ */
+export function generateUniqueBlockName(usedNames = null) {
+    const names = usedNames ?? getUsedBlockNames();
+    let n = 1;
+    while (names.has(`block ${n}`)) n++;
+    return `Block ${n}`;
 }
 
 function _saveBlocks(blocks) {

@@ -14,7 +14,7 @@
  */
 import React from 'react';
 import {
-    View, Text, ScrollView, StyleSheet, Image, useWindowDimensions,
+    View, Text, ScrollView, StyleSheet, Image as RNImage, useWindowDimensions,
 } from 'react-native';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
 import CROP_IMAGES from '../data/cropImages';
@@ -220,7 +220,7 @@ function SeedCard({ crop, cardWidth }) {
             {/* Image / emoji */}
             <View style={styles.seedCardImg}>
                 {CROP_IMAGES[crop.cropId]
-                    ? <Image source={CROP_IMAGES[crop.cropId]} style={styles.seedCardImgEl} resizeMode="cover" />
+                    ? <RNImage source={CROP_IMAGES[crop.cropId]} style={styles.seedCardImgEl} resizeMode="cover" />
                     : <Text style={styles.seedCardEmoji}>{crop.emoji ?? '🌱'}</Text>
                 }
             </View>

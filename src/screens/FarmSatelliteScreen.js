@@ -479,6 +479,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
     const [autofillRunning, setAutofillRunning] = useState(false);
     const [autofillBlockName, setAutofillBlockName] = useState('');  // user-typed block name
     const [hoveredAfBedLength, setHoveredAfBedLength] = useState(null); // Tracks hovered bed length in feet
+    const [autofillSourceGeometry, setAutofillSourceGeometry] = useState(null); // the exact geometry that spawned these beds
     // Auto-fill settings (persistent, configurable before running)
     const [afPathWidthFt, setAfPathWidthFt] = useState('2');
     const [afTargetBedLengthFt, setAfTargetBedLengthFt] = useState('100');
@@ -526,8 +527,13 @@ export default function FarmSatelliteScreen({ navigation, route }) {
     const activeBlockIdRef = useRef(null);
     // Dimension label state for the most-recently-dragged stamp
     const [activeDimLabel, setActiveDimLabel] = useState(null); // { w, h } in ft
+    // ── Draw-mode Live HUD (Dynamic Dimensioning) ─────────────────────────────
+    // Updated every mousemove while in draw_polygon mode.
+    const [drawHud, setDrawHud] = useState(null);
+    // { lastSegFt, totalPerimFt, totalAreaSqFt, angleDeg, vertexCount, mouseX, mouseY }
+    const drawHudRef = useRef(null); // mirror for map event handlers (avoids stale closure)
     // ── Undo / Redo history stack ──────────────────────────────────────────
-    // Each entry: { farmGeometry: GeoJSON|null, stamps: { [blockId]: GeoJSON } }
+    // Each entry: { farmGeometry, stamps: { [blockId]: geo }, blockData: { [blockId]: block }, stampMeta: { [blockId]: meta } }
     // Snapshots are pushed BEFORE each geometry-mutating event so we can rewind.
     const historyStack = useRef([]);
     const futureStack  = useRef([]);
@@ -538,6 +544,12 @@ export default function FarmSatelliteScreen({ navigation, route }) {
     // Guard flag: set true before any programmatic draw.add() so draw.create
     // doesn't mistake restored/ported polygons for user-drawn ones.
     const isProgrammaticAdd = useRef(false);
+    // Guard flag: set true by handleDeleteActiveFeature after it calls flushPreSnap(),
+    // so the draw.delete event handler skips its own flushPreSnap() call and avoids
+    // pushing a second (post-deletion) snapshot into history.
+    const skipFlushRef = useRef(false);
+    // Holds the capturePreSnap fn so the document mousedown listener can be removed on unmount.
+    const docPreSnapCleanupRef = useRef(null);
 
     const suggestedBeds = drawnSqFt > 0 ? suggestBeds(drawnSqFt, parseFloat(bedLengthFt) || 100, parseFloat(drawBedWidthFt) || 2.5, parseFloat(drawPathWidthFt) || 2) : 0;
 
@@ -677,8 +689,17 @@ export default function FarmSatelliteScreen({ navigation, route }) {
 
     // ── Undo / Redo helpers ───────────────────────────────────────────────────
     // Builds a full geometry snapshot of current map state.
+    // Also captures block metadata (blockData) and the drawId→blockId mapping
+    // (stampMeta) so applySnapshot can fully reconstruct a stamp that was deleted.
     const buildSnap = useCallback(() => {
         const draw = drawRef.current;
+        const blockData = {};
+        const stampMeta = {};
+        Object.entries(stampDrawIdsRef.current).forEach(([drawId, meta]) => {
+            stampMeta[meta.blockId] = meta; // { blockId, blockName }
+            const blk = blocksRef.current.find(b => b.id === meta.blockId);
+            if (blk) blockData[meta.blockId] = blk;
+        });
         return {
             farmGeometry: farmBoundaryRef.current?.geometry ?? null,
             stamps: Object.fromEntries(
@@ -687,6 +708,10 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     return [meta.blockId, feat?.geometry ?? null];
                 })
             ),
+            // Full block records so deleted blocks can be re-saved to localStorage
+            blockData,
+            // blockId → { blockId, blockName } so re-added stamps get the right registration
+            stampMeta,
         };
     }, []);
 
@@ -745,23 +770,59 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             setDrawnSqFt(0);
             setShowPanel(false);
         }
-        // Restore each stamp block whose geometry is in the snapshot
+
+        // Restore each stamp block whose geometry is in the snapshot.
+        // Two cases:
+        //   A) drawId still exists in stampDrawIdsRef → just update its geometry.
+        //   B) drawId is gone (stamp was deleted) → re-add to Draw from scratch,
+        //      re-register in stampDrawIdsRef, and re-save block data to localStorage.
         Object.entries(snap.stamps).forEach(([blockId, geo]) => {
-            const drawId = Object.keys(stampDrawIdsRef.current).find(id => stampDrawIdsRef.current[id].blockId === blockId);
-            if (!drawId || !geo) return;
-            isProgrammaticAdd.current = true;
-            try {
-                draw.add({ id: drawId, type: 'Feature', properties: { isBlock: 'true' }, geometry: geo });
-            } finally {
-                isProgrammaticAdd.current = false;
+            if (!geo) return; // skip null geometries (feature had no geometry in snap)
+
+            const existingDrawId = Object.keys(stampDrawIdsRef.current).find(
+                id => stampDrawIdsRef.current[id].blockId === blockId
+            );
+
+            if (existingDrawId) {
+                // ── Case A: feature still registered ─────────────────────────
+                isProgrammaticAdd.current = true;
+                try {
+                    draw.add({ id: existingDrawId, type: 'Feature', properties: { isBlock: 'true' }, geometry: geo });
+                } finally {
+                    isProgrammaticAdd.current = false;
+                }
+                draw.setFeatureProperty(existingDrawId, 'isBlock', 'true');
+                savePolygon(blockId, geo);
+                const blk = blocksRef.current.find(b => b.id === blockId);
+                if (blk) saveBlock({ ...blk, geometry: geo });
+            } else {
+                // ── Case B: stamp was deleted — re-add it fresh ───────────────
+                isProgrammaticAdd.current = true;
+                let newIds = [];
+                try {
+                    newIds = draw.add({ type: 'Feature', properties: { isBlock: 'true' }, geometry: geo });
+                } finally {
+                    isProgrammaticAdd.current = false;
+                }
+                if (newIds && newIds[0]) {
+                    draw.setFeatureProperty(newIds[0], 'isBlock', 'true');
+                    // Re-register using the saved meta from the snapshot
+                    const savedMeta = snap.stampMeta?.[blockId];
+                    stampDrawIdsRef.current[newIds[0]] = {
+                        blockId,
+                        blockName: savedMeta?.blockName ?? blockId,
+                    };
+                }
+                savePolygon(blockId, geo);
+                // Re-save block record to localStorage if it was deleted
+                const snapBlk = snap.blockData?.[blockId];
+                if (snapBlk) {
+                    saveBlock({ ...snapBlk, geometry: geo });
+                }
             }
-            // Ensure block styling applies after restore
-            draw.setFeatureProperty(drawId, 'isBlock', 'true');
-            savePolygon(blockId, geo);
-            const blk = blocksRef.current.find(b => b.id === blockId);
-            if (blk) saveBlock({ ...blk, geometry: geo });
         });
-        // FIX 3: Remove any stamps that were added AFTER this snapshot point.
+
+        // Remove any stamps that were added AFTER this snapshot point.
         // Without this, undoing a stamp-add leaves the block visible on the map.
         Object.entries(stampDrawIdsRef.current).forEach(([drawId, meta]) => {
             if (!(meta.blockId in snap.stamps)) {
@@ -815,6 +876,46 @@ export default function FarmSatelliteScreen({ navigation, route }) {
         setCanRedo(futureStack.current.length > 0);
     }, [applySnapshot]);
 
+    // Deletes the active feature (stamp block or farm boundary) with full undo support.
+    //
+    // Previous implementation had three critical bugs:
+    //  1. Never called flushPreSnap() — delete was unundoable.
+    //  2. Mutated stampDrawIdsRef BEFORE draw.delete fired — the draw.delete handler
+    //     then couldn't identify the stamp and mistakenly nuked the farm boundary.
+    //  3. Even if history was pushed, applySnapshot couldn't re-add the stamp
+    //     because its drawId mapping was erased.
+    //
+    // Fixed implementation:
+    //  • Calls flushPreSnap() FIRST — commits the pre-delete state to history.
+    //  • Sets skipFlushRef so the draw.delete handler skips its own flushPreSnap.
+    //  • Delegates ALL mutation (stampDrawIdsRef, deleteBlock, persistence) to
+    //    the draw.delete handler, which now still sees the correct stampDrawIdsRef
+    //    state and correctly classifies stamp vs farm-boundary deletions.
+    const handleDeleteActiveFeature = useCallback((featureId) => {
+        if (!drawRef.current || !featureId) return;
+
+        // 1. Commit the pre-delete state to history NOW — before any mutation.
+        //    If capturePreSnap() was called on mousedown (canvas or document),
+        //    preSnapRef.current holds the correct before-state.
+        //    If not (e.g. toolbar button that skipped mousedown), flushPreSnap
+        //    falls back to buildSnap() which is still correct here since no
+        //    mutation has happened yet.
+        flushPreSnap();
+
+        // 2. Tell the draw.delete handler to skip its own flushPreSnap() call
+        //    so we don't push a second (post-deletion, empty) snapshot to history.
+        skipFlushRef.current = true;
+
+        // 3. Remove from MapboxDraw — this fires map.on('draw.delete') synchronously.
+        //    That handler still has the intact stampDrawIdsRef entry and correctly
+        //    identifies this as a stamp (or farm boundary) and cleans everything up.
+        drawRef.current.delete([featureId]);
+
+        setDrawnSqFt(0);
+        setShowPanel(false);
+        setActiveFeatureId(null);
+    }, [flushPreSnap]);
+
     // ── Escape key exits stamp mode; Delete/Backspace trashes selected feature ─
     useEffect(() => {
         const handleKeyDown = (e) => {
@@ -853,7 +954,9 @@ export default function FarmSatelliteScreen({ navigation, route }) {
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [handleUndo, handleRedo]);
+    // handleDeleteActiveFeature is now a stable useCallback — include it in deps
+    // to prevent stale closures if it ever changes.
+    }, [handleUndo, handleRedo, handleDeleteActiveFeature]);
 
     // ── Dynamic script loader ────────────────────────────────────────────────
     function loadScript(src) {
@@ -887,6 +990,10 @@ export default function FarmSatelliteScreen({ navigation, route }) {
 
     const STAMP_ALIGN_SOURCE = 'stamp-alignment-lines';
     const STAMP_ALIGN_LAYER  = 'stamp-alignment-lines-layer';
+
+    // ── Draw-mode HUD label layer constants ───────────────────────────────────
+    const HUD_LABEL_SOURCE = 'draw-hud-labels';
+    const HUD_LABEL_LAYER  = 'draw-hud-labels-layer';
 
     function ensureStampLayers(map) {
         // Preview (cursor ghost)
@@ -1106,6 +1213,195 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             });
             map.addControl(draw, 'top-left');
             drawRef.current = draw;
+
+            // ── Dynamic Dimensioning helpers ────────────────────────────────────
+            // Haversine distance in feet between two [lng,lat] coords
+            const haversineFt = (a, b) => {
+                const R = 6378137; // Earth radius metres
+                const toRad = d => d * Math.PI / 180;
+                const dLat = toRad(b[1] - a[1]);
+                const dLng = toRad(b[0] - a[0]);
+                const s = Math.sin(dLat / 2) ** 2 +
+                    Math.cos(toRad(a[1])) * Math.cos(toRad(b[1])) * Math.sin(dLng / 2) ** 2;
+                return 2 * R * Math.asin(Math.sqrt(s)) * 3.28084; // m → ft
+            };
+
+            // Interior angle (in degrees) at vertex B in the path A→B→C
+            const interiorAngle = (A, B, C) => {
+                const toRad = d => d * Math.PI / 180;
+                const toDeg = r => r * 180 / Math.PI;
+                // Bearing from B→A and B→C
+                const bear = (from, to) => {
+                    const dLng = toRad(to[0] - from[0]);
+                    const φ1 = toRad(from[1]), φ2 = toRad(to[1]);
+                    const y = Math.sin(dLng) * Math.cos(φ2);
+                    const x = Math.cos(φ1) * Math.sin(φ2) - Math.sin(φ1) * Math.cos(φ2) * Math.cos(dLng);
+                    return (toDeg(Math.atan2(y, x)) + 360) % 360;
+                };
+                const bearBA = bear(B, A);
+                const bearBC = bear(B, C);
+                let angle = Math.abs(bearBC - bearBA);
+                if (angle > 180) angle = 360 - angle;
+                return Math.round(angle);
+            };
+
+            // Polygon shoelace area (same formula as polygonAreaSqFt) re-used internally
+            const ringAreaSqFt = (coords) => {
+                if (!coords || coords.length < 3) return 0;
+                let area = 0;
+                const n = coords.length;
+                const R = 6378137;
+                const toRad = d => d * Math.PI / 180;
+                for (let i = 0; i < n; i++) {
+                    const [x0, y0] = coords[i];
+                    const [x1, y1] = coords[(i + 1) % n];
+                    area += toRad(x1 - x0) * (2 + Math.sin(toRad(y0)) + Math.sin(toRad(y1)));
+                }
+                return Math.abs((area * R * R) / 2) * 10.7639;
+            };
+
+            // Build the GeoJSON FeatureCollection of midpoint label features for committed segments
+            const buildHudLabelFeatures = (ring, cursorPt) => {
+                // ring = committed vertices (excluding closing coord), cursorPt = [lng,lat]
+                const features = [];
+                // Committed edges: ring[i] → ring[i+1]
+                for (let i = 0; i < ring.length - 1; i++) {
+                    const A = ring[i], B = ring[i + 1];
+                    const mid = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+                    const ft = haversineFt(A, B);
+                    features.push({
+                        type: 'Feature',
+                        properties: { label: ft >= 10 ? `${Math.round(ft)} ft` : `${ft.toFixed(1)} ft` },
+                        geometry: { type: 'Point', coordinates: mid },
+                    });
+                }
+                // Live edge: last committed vertex → cursor
+                if (ring.length > 0 && cursorPt) {
+                    const last = ring[ring.length - 1];
+                    const mid = [(last[0] + cursorPt[0]) / 2, (last[1] + cursorPt[1]) / 2];
+                    const ft = haversineFt(last, cursorPt);
+                    features.push({
+                        type: 'Feature',
+                        properties: { label: ft >= 10 ? `${Math.round(ft)} ft ↗` : `${ft.toFixed(1)} ft ↗` },
+                        geometry: { type: 'Point', coordinates: mid },
+                    });
+                }
+                return features;
+            };
+
+            // Mousemove handler that drives the live HUD while draw_polygon is active
+            const onDrawMouseMove = (e) => {
+                // Only active when MapboxDraw is in polygon drawing mode
+                const mode = draw.getMode();
+                if (mode !== 'draw_polygon') {
+                    // Clear HUD if mode changed away
+                    if (drawHudRef.current !== null) {
+                        drawHudRef.current = null;
+                        const el = document.getElementById('draw-hud-tooltip');
+                        if (el) el.style.display = 'none';
+                        const hudSrc = map.getSource(HUD_LABEL_SOURCE);
+                        if (hudSrc) hudSrc.setData({ type: 'FeatureCollection', features: [] });
+                    }
+                    return;
+                }
+
+                // Grab all features — MapboxDraw stores the in-progress polygon as a feature
+                // even before the user double-clicks to close it.
+                const all = draw.getAll();
+                // The in-progress polygon is the one with no saved ID yet (or the last feature)
+                // Mapbox Draw uses a temporary feature during draw_polygon mode
+                const inProgress = all.features.find(f =>
+                    f.geometry?.type === 'Polygon' &&
+                    !stampDrawIdsRef.current[f.id] &&
+                    f.id !== farmBoundaryRef.current?.id
+                );
+
+                const rawRing = inProgress?.geometry?.coordinates?.[0] ?? [];
+                // MapboxDraw includes the closing vertex (== first vertex) so strip it
+                const ring = rawRing.length > 0 && (
+                    rawRing[rawRing.length - 1][0] === rawRing[0][0] &&
+                    rawRing[rawRing.length - 1][1] === rawRing[0][1]
+                ) ? rawRing.slice(0, -1) : rawRing;
+
+                const cursorPt = [e.lngLat.lng, e.lngLat.lat];
+                const vertexCount = ring.length;
+
+                // Segment lengths for committed edges
+                let totalPerimFt = 0;
+                for (let i = 0; i < ring.length - 1; i++) {
+                    totalPerimFt += haversineFt(ring[i], ring[i + 1]);
+                }
+                // Add live edge
+                const lastSegFt = ring.length > 0 ? haversineFt(ring[ring.length - 1], cursorPt) : 0;
+                totalPerimFt += lastSegFt;
+
+                // Interior angle at last placed vertex (A=penultimate, B=last, C=cursor)
+                let angleDeg = null;
+                if (ring.length >= 2) {
+                    angleDeg = interiorAngle(ring[ring.length - 2], ring[ring.length - 1], cursorPt);
+                }
+
+                // Polygon area so far (using ring + cursor to close)
+                const closedRing = ring.length >= 2
+                    ? [...ring, cursorPt, ring[0]]
+                    : [];
+                const totalAreaSqFt = closedRing.length >= 4 ? ringAreaSqFt(closedRing) : 0;
+
+                // Screen position for the HUD tooltip — offset from cursor
+                const canvas = map.getCanvas();
+                const rect = canvas.getBoundingClientRect();
+                const projected = map.project(cursorPt);
+                const mouseX = rect.left + projected.x + 18;
+                const mouseY = rect.top  + projected.y - 10;
+
+                const hud = { lastSegFt, totalPerimFt, totalAreaSqFt, angleDeg, vertexCount, mouseX, mouseY };
+                drawHudRef.current = hud;
+                
+                // Directly update DOM to avoid React re-renders on every mouse move
+                const el = document.getElementById('draw-hud-tooltip');
+                if (el) {
+                    if (el.style.display === 'none') el.style.display = 'block';
+                    el.style.left = `${hud.mouseX}px`;
+                    el.style.top = `${hud.mouseY}px`;
+                    
+                    const segEl = document.getElementById('draw-hud-seg');
+                    if (segEl) segEl.innerText = hud.lastSegFt >= 10 ? `${Math.round(hud.lastSegFt)} ft` : `${hud.lastSegFt.toFixed(1)} ft`;
+                    
+                    const angleContainer = document.getElementById('draw-hud-angle-container');
+                    const angleEl = document.getElementById('draw-hud-angle');
+                    if (hud.angleDeg !== null) {
+                        if (angleContainer) angleContainer.style.display = 'flex';
+                        if (angleEl) angleEl.innerText = `${hud.angleDeg}°`;
+                    } else {
+                        if (angleContainer) angleContainer.style.display = 'none';
+                    }
+                    
+                    const perimEl = document.getElementById('draw-hud-perim');
+                    if (perimEl) perimEl.innerText = hud.totalPerimFt >= 5280 ? `${(hud.totalPerimFt / 5280).toFixed(2)} mi` : `${Math.round(hud.totalPerimFt)} ft`;
+                    
+                    const areaContainer = document.getElementById('draw-hud-area-container');
+                    const areaEl = document.getElementById('draw-hud-area');
+                    if (hud.totalAreaSqFt > 100) {
+                        if (areaContainer) areaContainer.style.display = 'flex';
+                        if (areaEl) areaEl.innerText = hud.totalAreaSqFt >= 43560 ? `${(hud.totalAreaSqFt / 43560).toFixed(3)} ac` : `${Math.round(hud.totalAreaSqFt).toLocaleString()} ft²`;
+                    } else {
+                        if (areaContainer) areaContainer.style.display = 'none';
+                    }
+                    
+                    const vertexEl = document.getElementById('draw-hud-vertex');
+                    if (vertexEl) vertexEl.innerText = `${hud.vertexCount} ${hud.vertexCount === 1 ? 'vertex' : 'vertices'} placed · click to add · dbl-click to close`;
+                }
+
+                // Update on-map midpoint labels
+                const hudSrc = map.getSource(HUD_LABEL_SOURCE);
+                if (hudSrc) {
+                    hudSrc.setData({
+                        type: 'FeatureCollection',
+                        features: buildHudLabelFeatures(ring, cursorPt),
+                    });
+                }
+            };
+            map.on('mousemove', onDrawMouseMove);
 
             // ── Containment check helper ────────────────────────────────────
             // Runs turf.booleanContains on every stamped feature against the
@@ -1511,6 +1807,13 @@ export default function FarmSatelliteScreen({ navigation, route }) {
 
             map.on('draw.create', (e) => {
                 flushPreSnap(); // flush pre-mutation snapshot captured on mousedown
+                // Clear HUD labels and cursor tooltip once polygon is closed
+                const el = document.getElementById('draw-hud-tooltip');
+                if (el) el.style.display = 'none';
+                drawHudRef.current = null;
+                const hudSrc = map.getSource(HUD_LABEL_SOURCE);
+                if (hudSrc) hudSrc.setData({ type: 'FeatureCollection', features: [] });
+
                 if (!e.features || !e.features[0]) { handleDrawUpdate(e); return; }
                 const feat = e.features[0];
 
@@ -1534,9 +1837,27 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             // draw.create handled above with immediate UI hydration
             map.on('draw.update', (e) => { flushPreSnap(); handleDrawUpdate(e); });
             map.on('draw.delete', (e) => {
-                flushPreSnap(); // flush pre-mutation snapshot captured on mousedown
+                // handleDeleteActiveFeature calls flushPreSnap() itself BEFORE triggering
+                // draw.delete, so we skip it here to avoid pushing a second (post-delete)
+                // snapshot that would corrupt the history stack.
+                if (skipFlushRef.current) {
+                    skipFlushRef.current = false;
+                } else {
+                    // Native Mapbox Draw trash-button path: flush pre-snap captured by
+                    // the document-level mousedown listener registered in map.on('load').
+                    flushPreSnap();
+                }
+                // Clear HUD on delete
+                const elDelete = document.getElementById('draw-hud-tooltip');
+                if (elDelete) elDelete.style.display = 'none';
+                drawHudRef.current = null;
+                const hudSrcOnDelete = map.getSource(HUD_LABEL_SOURCE);
+                if (hudSrcOnDelete) hudSrcOnDelete.setData({ type: 'FeatureCollection', features: [] });
+
                 let blocksDeleted = false;
                 e?.features?.forEach(f => {
+                    // stampDrawIdsRef still has the entry here because handleDeleteActiveFeature
+                    // no longer pre-mutates it — all cleanup happens in this handler.
                     const stampMeta = stampDrawIdsRef.current[f.id];
                     if (stampMeta) {
                         deleteBlock(stampMeta.blockId);
@@ -1555,9 +1876,15 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             // Load existing block polygons + stamp layers
             map.on('load', () => {
                 setMapReady(true);
-                // FIX 2: Capture pre-mutation snapshot on every mousedown so that
+                // Capture pre-mutation snapshot on every mousedown so that
                 // draw.create / draw.update / draw.delete always have a before-state to rewind to.
                 map.getCanvas().addEventListener('mousedown', capturePreSnap);
+                // ALSO capture on the document so that Mapbox Draw's trash button
+                // (which sits outside the canvas in a separate .mapboxgl-ctrl-group DOM element
+                // and does NOT bubble a mousedown to the canvas) is covered.
+                document.addEventListener('mousedown', capturePreSnap, true);
+                docPreSnapCleanupRef.current = () =>
+                    document.removeEventListener('mousedown', capturePreSnap, true);
 
                 // Restore farm boundary
                 const polygons = loadPolygons();
@@ -1670,6 +1997,27 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     paint: { 'line-color': '#1B5E20', 'line-width': 2, 'line-dasharray': [3, 2] },
                 });
 
+                // Initialize existing-beds source
+                map.addSource('existing-beds', {
+                    type: 'geojson',
+                    data: { type: 'FeatureCollection', features: [] },
+                });
+                map.addLayer({
+                    id: 'existing-beds-fill',
+                    type: 'fill',
+                    source: 'existing-beds',
+                    paint: {
+                        'fill-color': '#00BCD4',
+                        'fill-opacity': 0.35,
+                    },
+                });
+                map.addLayer({
+                    id: 'existing-beds-line',
+                    type: 'line',
+                    source: 'existing-beds',
+                    paint: { 'line-color': '#0097A7', 'line-width': 1.5, 'line-dasharray': [3, 1] },
+                });
+
                 // Click existing blocks to port into auto-fill / draw editor
                 map.on('click', 'existing-blocks-fill', (e) => {
                     const feat = e.features[0];
@@ -1765,6 +2113,51 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     source: AUTOFILL_SOURCE,
                     paint: { 'line-color': '#0097A7', 'line-width': 1.5, 'line-dasharray': [3, 1] },
                 });
+
+                // ── Dynamic Dimensioning: on-map segment label layer ──────────────
+                map.addSource(HUD_LABEL_SOURCE, {
+                    type: 'geojson',
+                    data: { type: 'FeatureCollection', features: [] },
+                });
+                // Halo layer for contrast on satellite imagery
+                map.addLayer({
+                    id: HUD_LABEL_LAYER + '-halo',
+                    type: 'symbol',
+                    source: HUD_LABEL_SOURCE,
+                    layout: {
+                        'text-field': ['get', 'label'],
+                        'text-size': 12,
+                        'text-font': ['DIN Pro Bold', 'Arial Unicode MS Bold'],
+                        'text-allow-overlap': true,
+                        'text-ignore-placement': true,
+                        'text-anchor': 'center',
+                        'text-offset': [0, 0],
+                    },
+                    paint: {
+                        'text-color': '#FFFFFF',
+                        'text-halo-color': 'rgba(0,0,0,0.85)',
+                        'text-halo-width': 2.5,
+                        'text-halo-blur': 0.5,
+                    },
+                });
+                map.addLayer({
+                    id: HUD_LABEL_LAYER,
+                    type: 'symbol',
+                    source: HUD_LABEL_SOURCE,
+                    layout: {
+                        'text-field': ['get', 'label'],
+                        'text-size': 12,
+                        'text-font': ['DIN Pro Bold', 'Arial Unicode MS Bold'],
+                        'text-allow-overlap': true,
+                        'text-ignore-placement': true,
+                        'text-anchor': 'center',
+                    },
+                    paint: {
+                        'text-color': '#E8F5E9',
+                        'text-halo-color': 'rgba(15,50,10,0.92)',
+                        'text-halo-width': 1.5,
+                    },
+                });
             });
 
         } catch (err) {
@@ -1776,17 +2169,34 @@ export default function FarmSatelliteScreen({ navigation, route }) {
     useEffect(() => {
         if (!mapReady || !mapRef.current) return;
         const map = mapRef.current;
-        const src = map.getSource('existing-blocks');
-        if (!src) return;
+        const srcBlocks = map.getSource('existing-blocks');
+        const srcBeds = map.getSource('existing-beds');
+        if (!srcBlocks) return;
         const polygons = loadPolygons();
-        const validFeatures = blocks
-            .filter(b => polygons[b.id])
-            .map(b => ({
-                type: 'Feature',
-                properties: { blockId: b.id },
-                geometry: polygons[b.id],
-            }));
-        src.setData({ type: 'FeatureCollection', features: validFeatures });
+        const validBlocks = blocks.filter(b => polygons[b.id]);
+
+        const validFeatures = validBlocks.map(b => ({
+            type: 'Feature',
+            properties: { blockId: b.id },
+            geometry: polygons[b.id],
+        }));
+        srcBlocks.setData({ type: 'FeatureCollection', features: validFeatures });
+
+        if (srcBeds) {
+            const bedFeatures = [];
+            validBlocks.forEach(b => {
+                if (b.bedGeometries && Array.isArray(b.bedGeometries)) {
+                    b.bedGeometries.forEach((bedGeo, index) => {
+                        bedFeatures.push({
+                            type: 'Feature',
+                            properties: { blockId: b.id, bedIndex: index },
+                            geometry: bedGeo,
+                        });
+                    });
+                }
+            });
+            srcBeds.setData({ type: 'FeatureCollection', features: bedFeatures });
+        }
     }, [blocks, mapReady]);
 
     // ── Pre-calculate existing pathway gaps whenever blocks change ─────────────
@@ -2060,9 +2470,16 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             stampNativeClickRef.current = { canvas, handler: nativeClickHandler };
         } else {
             // Draw mode: clear stamp preview, restore cursor and interactivity
-            if (drawRef.current) drawRef.current.changeMode('simple_select');
+            if (drawRef.current) {
+                const currentMode = drawRef.current.getMode();
+                if (currentMode !== 'draw_polygon' && currentMode !== 'draw_point' && currentMode !== 'draw_line_string') {
+                    drawRef.current.changeMode('simple_select');
+                }
+            }
             updateStampPreview(map, null);
-            map.getCanvas().style.cursor = '';
+            if (drawRef.current?.getMode() !== 'draw_polygon') {
+                map.getCanvas().style.cursor = '';
+            }
         }
 
         return () => {
@@ -2081,6 +2498,12 @@ export default function FarmSatelliteScreen({ navigation, route }) {
         }
         return () => {
             if (mapRef.current) { mapRef.current.remove(); mapRef.current = null; }
+            // Clean up the document-level mousedown listener that captures pre-snaps
+            // for the Mapbox Draw trash button (registered in map.on('load')).
+            if (docPreSnapCleanupRef.current) {
+                docPreSnapCleanupRef.current();
+                docPreSnapCleanupRef.current = null;
+            }
         };
     }, [token, initMap]);
 
@@ -2113,30 +2536,6 @@ export default function FarmSatelliteScreen({ navigation, route }) {
         setIsPosLocked(false);
         setIsManipLocked(false);
         setAllowOverlap(false);
-    };
-
-    const handleDeleteActiveFeature = (featureId) => {
-        if (!drawRef.current || !featureId) return;
-
-        let blocksDeleted = false;
-        const stampMeta = stampDrawIdsRef.current[featureId];
-        
-        if (stampMeta) {
-            deleteBlock(stampMeta.blockId);
-            delete stampDrawIdsRef.current[featureId];
-            blocksDeleted = true;
-        } else {
-            farmBoundaryRef.current = null;
-            savePolygon('farm_total', null);
-        }
-
-        drawRef.current.delete([featureId]);
-        if (blocksDeleted) {
-            setBlocks(loadBlocksForPlan(planId));
-        }
-        setDrawnSqFt(0);
-        setShowPanel(false);
-        setActiveFeatureId(null);
     };
 
     // ── Z-index helpers for farm boundary (reorder within MapboxDraw) ─────────
@@ -2190,51 +2589,72 @@ export default function FarmSatelliteScreen({ navigation, route }) {
         setShowBlockNameModal(false);
 
         // Fall back to default sequential name if blank
-        const defaultName = promptForBlockName(existingBlocks);
+        const defaultName = promptForBlockName(loadBlocksForPlan(planId));
         const blockName = trimmedName ? trimmedName : defaultName;
         const blockId = generateBlockId();
 
         if (pendingDraw) {
             // ── Draw-created block: feature already exists in MapboxDraw ──
-            const { featureId, geometry } = pendingDraw;
+            // Capture bed dimensions that were set in the DrawingPanel before confirming.
+            const { featureId, geometry, bedLengthFt: bLen, bedWidthFt: bWid, pathWidthFt: pWid, bedCount: bCount } = pendingDraw;
 
+            // Register as a stamp-style block so it gets orange styling + checkbox recall
             stampDrawIdsRef.current = {
                 ...stampDrawIdsRef.current,
                 [featureId]: { blockId, blockName },
             };
-            blockPrefsRef.current[blockId] = {};
 
-            // Set isBlock property so Draw styles render orange fill + black dashed stroke
+            // Persist bed dimensions to map prefs so the panel restores them on re-click
+            // Read from 'farm_total' to preserve any checkbox states they just set before saving
+            const oldPrefs = loadMapPreferences('farm_total') || {};
+            const initPrefs = {
+                bedLengthFt: bLen,
+                drawBedWidthFt: bWid,
+                drawPathWidthFt: pWid,
+                isPosLocked: oldPrefs.isPosLocked ?? false,
+                isManipLocked: oldPrefs.isManipLocked ?? false,
+                allowOverlap: oldPrefs.allowOverlap ?? false,
+            };
+            saveMapPreferences(blockId, initPrefs);
+            blockPrefsRef.current[blockId] = initPrefs;
+
+            // Set isBlock property so Draw styles render orange fill + dark dashed stroke
             if (drawRef.current) {
                 drawRef.current.setFeatureProperty(featureId, 'isBlock', 'true');
             }
 
-            const newBlock = {
+            const newBlock = normalizeBlock({
                 id: blockId,
                 name: blockName,
                 planId: planId ?? undefined,
                 inputMode: 'dimensions',
+                bedLengthFt: bLen,
+                bedWidthFt: bWid,
+                pathwayWidthFt: pWid,
+                bedCount: bCount,
                 geometry,
                 createdAt: Date.now(),
-            };
+            });
             saveBlock(newBlock);
             savePolygon(blockId, geometry);
             setBlocks(loadBlocksForPlan(planId));
 
-            const sqFt = polygonAreaSqFt(geometry.coordinates[0]);
-            setActiveFeatureId(featureId);
-            setDrawnSqFt(sqFt);
-            setShowPanel(sqFt > 100);
-
-            // Switch to direct_select so vertices are immediately adjustable
+            // Navigate to Farm Designer so the new block appears immediately
             setTimeout(() => {
-                if (drawRef.current) drawRef.current.changeMode('direct_select', { featureId });
-            }, 50);
+                navigation.navigate('FarmDesigner', { farmProfile, planId });
+            }, 150);
 
         } else if (pendingStamp) {
             // ── Stamp block: add new feature to MapboxDraw ──
             const { poly, widthFt, lengthFt, orientation, initialContainment } = pendingStamp;
-            const bedCount = suggestBeds(widthFt * lengthFt, 100, 2.5, 4);
+
+            // Use the user's actual draw-panel bed dimensions (not hardcoded defaults)
+            // so the saved bedCount matches what the live packBeds/Auto-Fill engine shows.
+            // Stamp blocks use drawBedWidthFt and drawPathWidthFt from the Draw panel.
+            const stampBedWidth  = parseFloat(drawBedWidthFt)  || 2.5;
+            const stampPathWidth = parseFloat(drawPathWidthFt) || 2;
+            const stampBedLen    = parseFloat(bedLengthFt)      || 100;
+            const bedCount = suggestBeds(widthFt * lengthFt, stampBedLen, stampBedWidth, stampPathWidth);
 
             isProgrammaticAdd.current = true;
             let drawFeatureId = null;
@@ -2259,19 +2679,21 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             };
             blockPrefsRef.current[blockId] = loadMapPreferences(blockId);
 
-            const newBlock = {
+            const newBlock = normalizeBlock({
                 id: blockId,
                 name: blockName,
                 planId: planId ?? undefined,
                 inputMode: 'dimensions',
                 blockLengthFt: String(lengthFt),
                 blockWidthFt: String(widthFt),
-                bedLengthFt: '100',
+                bedLengthFt: String(stampBedLen),
+                bedWidthFt: String(stampBedWidth),
+                pathwayWidthFt: String(stampPathWidth),
                 bedCount: String(bedCount),
                 orientation,
                 geometry: poly,
                 createdAt: Date.now(),
-            };
+            });
 
             saveBlock(newBlock);
             savePolygon(blockId, poly);
@@ -2372,37 +2794,27 @@ export default function FarmSatelliteScreen({ navigation, route }) {
         const data = drawRef.current?.getAll();
         const feature = data?.features?.find(f => f.id === activeFeatureId) ?? data?.features?.[0];
         const geometry = feature?.geometry ?? null;
+        if (!geometry || !feature) return;
 
-        // Estimate block dimensions from bounding box
-        const coords = geometry?.coordinates?.[0] ?? [];
-        // Rough bounding box → length and width in feet
-        const lats = coords.map(c => c[1]);
-        const lons = coords.map(c => c[0]);
-        const heightFt = Math.round((Math.max(...lats) - Math.min(...lats)) * 364000); // ~1 deg lat = 364,000 ft
-        const widthFt = Math.round((Math.max(...lons) - Math.min(...lons)) * 287000 * Math.cos((lat * Math.PI) / 180));
+        // Store pending draw metadata (geometry + bed dimensions)
+        // so confirmBlockName can save the block without needing the wizard.
+        pendingDrawnBlockRef.current = {
+            featureId: feature.id,
+            geometry,
+            bedLengthFt: bedLengthFt,
+            bedWidthFt: String(parseFloat(drawBedWidthFt) || 2.5),
+            pathWidthFt: String(parseFloat(drawPathWidthFt) || 2),
+            bedCount: String(
+                (livePackedBeds.ns !== null && livePackedBeds.ew !== null)
+                    ? Math.max(livePackedBeds.ns, livePackedBeds.ew)
+                    : suggestedBeds
+            ),
+        };
 
-        // If editing an existing block, reuse its ID; otherwise generate a new one
-        const targetId = activeBlockIdRef.current || generateBlockId();
-        const existingBlock = activeBlockIdRef.current
-            ? blocks.find(b => b.id === activeBlockIdRef.current)
-            : null;
-        if (geometry) savePolygon(targetId, geometry);
-
-        // Navigate to wizard pre-filled with calculated dimensions
-        navigation.navigate('BlockSetupWizard', {
-            farmProfile,
-            existingBlock,
-            prefill: {
-                id: targetId,
-                inputMode: 'dimensions',
-                blockLengthFt: String(Math.max(heightFt, widthFt)),
-                blockWidthFt: String(Math.min(heightFt, widthFt)),
-                bedLengthFt: bedLengthFt,
-                bedWidthFt: String(parseFloat(drawBedWidthFt) || 2.5),
-                bedCount: String((livePackedBeds.ns !== null && livePackedBeds.ew !== null) ? Math.max(livePackedBeds.ns, livePackedBeds.ew) : suggestedBeds),
-            },
-        });
-        activeBlockIdRef.current = null;
+        // Pre-populate name field with next unique sequential name
+        const defaultName = generateUniqueBlockName();
+        setPendingBlockName(defaultName);
+        setShowBlockNameModal(true);
     };
 
     const zoomToFarm = () => {
@@ -2430,48 +2842,49 @@ export default function FarmSatelliteScreen({ navigation, route }) {
     };
 
     // ── Auto-fill beds ────────────────────────────────────────────────────────
+    //
+    // Boundary selection priority:
+    //   1. An explicitly selected feature in MapboxDraw (user clicked a polygon).
+    //   2. All stamp blocks (individual bed polygons) in stampDrawIdsRef — this is
+    //      the normal case: the user has drawn blocks, switches to Auto-Fill, and
+    //      expects beds to appear *inside those blocks*, not the outer farm perimeter.
+    //   3. The outer farm boundary (farmBoundaryRef) as a last resort when no stamp
+    //      blocks have been placed yet.
     const handleAutoFill = useCallback(() => {
-        const selectedFeature = drawRef.current?.getSelected()?.features?.[0];
-        const boundary = selectedFeature
-            ? { type: 'Feature', properties: {}, geometry: selectedFeature.geometry }
-            : farmBoundaryRef.current;
-        if (!boundary) {
-            window.alert('Draw a farm boundary or select a stamped block first, then run Auto-Fill.');
-            return;
-        }
-        setAutofillRunning(true);
-        try {
-            const targetLen = parseFloat(afTargetBedLengthFt) || 100;
-            const pathW = parseFloat(afPathWidthFt) || 2;
-            const result = packBeds(boundary, {
-                bedLengthFt: targetLen,
-                bedWidthFt: parseFloat(afTargetBedWidthFt) || 2.5,
-                pathWidthFt: pathW,
-                maximize: afMaximize,
-                preferredOrientation: afPreferredOrientation,
-            });
+        const turf = window.turf;
+        const packOpts = {
+            bedLengthFt: parseFloat(afTargetBedLengthFt) || 100,
+            bedWidthFt:  parseFloat(afTargetBedWidthFt)  || 2.5,
+            pathWidthFt: parseFloat(afPathWidthFt)        || 2,
+            maximize: afMaximize,
+            preferredOrientation: afPreferredOrientation,
+        };
 
-            // Sort beds geographically: West-to-East (columns), then North-to-South (rows)
-            const turf = window.turf;
-            if (turf) {
+        // Helper: run packBeds on one boundary polygon and return colored bed features.
+        // globalIdOffset keeps feature IDs unique when we concat beds from multiple blocks.
+        const packOneBoundary = (boundary, globalIdOffset = 0) => {
+            if (!boundary?.geometry) return { beds: [], orientation: 'NS' };
+            const result = packBeds(boundary, packOpts);
+
+            // Sort geographically: West→East (columns), then North→South (rows)
+            if (turf && result.beds.length > 0) {
                 result.beds.sort((a, b) => {
                     const cA = turf.centerOfMass(a).geometry.coordinates;
                     const cB = turf.centerOfMass(b).geometry.coordinates;
                     const lonDiff = cA[0] - cB[0];
-                    // Group into columns using a 5-foot longitude threshold
-                    if (Math.abs(lonDiff) > 0.000015) return lonDiff; // West to East
-                    return cB[1] - cA[1]; // North to South (positive lat to negative)
+                    if (Math.abs(lonDiff) > 0.000015) return lonDiff;
+                    return cB[1] - cA[1];
                 });
             }
 
-            // Compute per-bed lengths, group unique lengths, assign colors
+            // Per-bed lengths → color mapping
             const bedLengthMap = result.beds.map(bed => {
                 let len = 0;
-                if (turf && bed.geometry && bed.geometry.coordinates[0]) {
+                if (turf && bed.geometry?.coordinates?.[0]) {
                     const coords = bed.geometry.coordinates[0];
-                    const side1 = turf.distance(turf.point(coords[0]), turf.point(coords[1]), { units: 'feet' });
-                    const side2 = turf.distance(turf.point(coords[1]), turf.point(coords[2]), { units: 'feet' });
-                    len = Math.round(Math.max(side1, side2) / 5) * 5;
+                    const s1 = turf.distance(turf.point(coords[0]), turf.point(coords[1]), { units: 'feet' });
+                    const s2 = turf.distance(turf.point(coords[1]), turf.point(coords[2]), { units: 'feet' });
+                    len = Math.round(Math.max(s1, s2) / 5) * 5;
                 }
                 return len;
             });
@@ -2480,28 +2893,99 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             uniqueLengths.forEach((len, i) => {
                 lengthColorMap[len] = BED_COLORS[i % BED_COLORS.length];
             });
-            const coloredBeds = result.beds.map((bed, i) => ({
+
+            const colored = result.beds.map((bed, i) => ({
                 ...bed,
-                id: i, // ID needed for Mapbox feature events
+                id: globalIdOffset + i,
                 properties: {
                     ...bed.properties,
                     fillColor: lengthColorMap[bedLengthMap[i]] ?? '#00BCD4',
-                    bedLengthFt: bedLengthMap[i]
+                    bedLengthFt: bedLengthMap[i],
                 },
             }));
 
-            setAutofillBeds(coloredBeds);
-            setAutofillOrientation(result.orientation);
-            // Push to map
-            const map = mapRef.current;
-            if (map) {
-                const src = map.getSource(AUTOFILL_SOURCE);
-                if (src) {
-                    src.setData({ type: 'FeatureCollection', features: coloredBeds });
-                }
+            return { beds: colored, orientation: result.orientation };
+        };
+
+        // ── Priority 1: explicitly selected feature ──────────────────────────
+        const selectedFeature = drawRef.current?.getSelected()?.features?.[0];
+        if (selectedFeature) {
+            setAutofillRunning(true);
+            try {
+                const boundary = { type: 'Feature', properties: {}, geometry: selectedFeature.geometry };
+                const { beds, orientation } = packOneBoundary(boundary);
+                setAutofillBeds(beds);
+                setAutofillOrientation(orientation);
+                setAutofillSourceGeometry(selectedFeature.geometry);
+                const src = mapRef.current?.getSource(AUTOFILL_SOURCE);
+                if (src) src.setData({ type: 'FeatureCollection', features: beds });
+            } catch (err) {
+                console.error('Auto-fill error:', err);
+            } finally {
+                setAutofillRunning(false);
             }
+            return;
+        }
+
+        // ── Priority 2: stamp blocks (individual drawn bed polygons) ─────────
+        // These are the polygons the user drew as blocks inside the farm boundary.
+        // We fill each one separately and concatenate all beds so the whole farm
+        // fills correctly without spilling into the outer boundary.
+        const stampIds = Object.keys(stampDrawIdsRef.current);
+        if (stampIds.length > 0) {
+            const allDrawFeatures = drawRef.current?.getAll()?.features ?? [];
+            const stampFeatures = allDrawFeatures.filter(
+                f => stampDrawIdsRef.current[f.id] && f.geometry?.type === 'Polygon'
+            );
+            if (stampFeatures.length > 0) {
+                setAutofillRunning(true);
+                try {
+                    let allBeds = [];
+                    let lastOrientation = 'NS';
+                    stampFeatures.forEach(feat => {
+                        const boundary = { type: 'Feature', properties: {}, geometry: feat.geometry };
+                        const { beds, orientation } = packOneBoundary(boundary, allBeds.length);
+                        allBeds = allBeds.concat(beds);
+                        lastOrientation = orientation;
+                    });
+                    setAutofillBeds(allBeds);
+                    setAutofillOrientation(lastOrientation);
+                    if (stampFeatures.length === 1) {
+                        setAutofillSourceGeometry(stampFeatures[0].geometry);
+                    } else if (stampFeatures.length > 1) {
+                        setAutofillSourceGeometry({
+                            type: 'MultiPolygon',
+                            coordinates: stampFeatures.map(f => f.geometry.coordinates)
+                        });
+                    }
+                    const src = mapRef.current?.getSource(AUTOFILL_SOURCE);
+                    if (src) src.setData({ type: 'FeatureCollection', features: allBeds });
+                } catch (err) {
+                    console.error('Auto-fill error (stamp blocks):', err);
+                } finally {
+                    setAutofillRunning(false);
+                }
+                return;
+            }
+        }
+
+        // ── Priority 3: farm boundary fallback ───────────────────────────────
+        // Used when no stamp blocks exist yet — the original single-polygon workflow.
+        const farmBoundary = farmBoundaryRef.current;
+        if (!farmBoundary) {
+            window.alert('Draw a farm boundary or place block stamps first, then run Auto-Fill Beds.');
+            return;
+        }
+        setAutofillRunning(true);
+        try {
+            const { beds, orientation } = packOneBoundary(farmBoundary);
+            setAutofillBeds(beds);
+            setAutofillOrientation(orientation);
+            setAutofillSourceGeometry(farmBoundary.geometry);
+            const src = mapRef.current?.getSource(AUTOFILL_SOURCE);
+            if (src) src.setData({ type: 'FeatureCollection', features: beds });
         } catch (err) {
-            console.error('Auto-fill error:', err);
+            console.error('Auto-fill error (farm boundary):', err);
         } finally {
             setAutofillRunning(false);
         }
@@ -2546,6 +3030,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
         setAutofillBeds([]);
         setAutofillOrientation(null);
         setAutofillBlockName('');
+        setAutofillSourceGeometry(null);
         activeBlockIdRef.current = null;
         const map = mapRef.current;
         if (map) {
@@ -2592,9 +3077,10 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             return Math.round(Math.max(heightFt, widthFt));
         });
 
-        // Farm boundary geometry (the drawn polygon)
+        // Geometry to save with the block (the specific block we auto-filled)
+        // Fall back to farmBoundary if the explicit source geometry is somehow missing.
         const farmBoundary = farmBoundaryRef.current;
-        const geometry = farmBoundary?.geometry ?? null;
+        const geometry = autofillSourceGeometry ?? farmBoundary?.geometry ?? null;
 
         // Bed geometries array (GeoJSON Polygon per bed)
         const bedGeometries = autofillBeds.map(f => f.geometry);
@@ -2606,10 +3092,13 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             planId: planId ?? undefined,
             inputMode: 'autofill',
             autofillOrientation: orientation,
-            bedWidthFt: 4,
-            pathwayWidthFt: 2,
+            // Persist the actual user-configured autofill settings so FarmDesigner
+            // displays the correct bed dimensions rather than stale hardcoded defaults.
+            bedWidthFt: parseFloat(afTargetBedWidthFt) || 2.5,
+            pathwayWidthFt: parseFloat(afPathWidthFt) || 2,
+            bedLengthFt: parseFloat(afTargetBedLengthFt) || 100,
             customBedLengths,
-            bedCount: String(customBedLengths.length), // <-- THIS OVERRIDES STALE DATA
+            bedCount: String(customBedLengths.length), // exact count from packBeds geometry
             geometry,
             bedGeometries,
             createdAt: existingBlock?.createdAt ?? Date.now(),
@@ -2621,17 +3110,9 @@ export default function FarmSatelliteScreen({ navigation, route }) {
         setBlocks(loadBlocksForPlan(planId));
         activeBlockIdRef.current = null;
 
-        // Confirm and offer to navigate
-        const confirmed = window.confirm(
-            `✅ "${block.name}" saved!\n` +
-            `${block.bedCount} beds · ${orientation} · avg ${block.bedLengthFt}ft\n\n` +
-            `Go to Farm Designer to assign crops?`
-        );
+        // Silent save - simply clear the preview state
         handleClearAutofill();
-        if (confirmed) {
-            navigation.navigate('FarmDesigner', { farmProfile, planId });
-        }
-    }, [autofillBeds, autofillOrientation, autofillBlockName, afTargetBedLengthFt, planId, blocks, handleClearAutofill]);
+    }, [autofillBeds, autofillOrientation, autofillBlockName, autofillSourceGeometry, afTargetBedLengthFt, afTargetBedWidthFt, afPathWidthFt, planId, blocks, handleClearAutofill]);
 
     // ── Non-web ───────────────────────────────────────────────────────────────
     if (Platform.OS !== 'web') {
@@ -2898,6 +3379,72 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         </View>
                     )}
 
+
+                    {/* ── Dynamic Dimensioning HUD — floats near cursor while drawing ── */}
+                    {mapMode === 'draw' && (
+                        <div
+                            id="draw-hud-tooltip"
+                            style={{
+                                display: 'none',
+                                position: 'fixed',
+                                left: 0,
+                                top: 0,
+                                zIndex: 50,
+                                pointerEvents: 'none',
+                                userSelect: 'none',
+                            }}
+                        >
+                            <div style={{
+                                background: 'linear-gradient(135deg, rgba(10,28,10,0.96) 0%, rgba(20,55,20,0.96) 100%)',
+                                borderRadius: 10,
+                                padding: '8px 13px',
+                                boxShadow: '0 4px 20px rgba(0,0,0,0.55), 0 0 0 1px rgba(100,200,100,0.25)',
+                                backdropFilter: 'blur(6px)',
+                                minWidth: 155,
+                                fontFamily: '\'Inter\', \'DIN Pro\', -apple-system, sans-serif',
+                            }}>
+                                {/* Live segment length — largest, most prominent */}
+                                <div style={{ display: 'flex', alignItems: 'baseline', gap: 4, marginBottom: 4 }}>
+                                    <span id="draw-hud-seg" style={{ fontSize: 18, fontWeight: 800, color: '#A5D6A7', letterSpacing: -0.5, lineHeight: '1' }}>
+                                        0 ft
+                                    </span>
+                                    <span style={{ fontSize: 10, fontWeight: 600, color: 'rgba(165,214,167,0.6)', letterSpacing: 0.5 }}>EDGE</span>
+                                </div>
+
+                                {/* Divider */}
+                                <div style={{ height: 1, background: 'rgba(100,200,100,0.18)', marginBottom: 5 }} />
+
+                                {/* Interior angle at last vertex */}
+                                <div id="draw-hud-angle-container" style={{ display: 'none', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3 }}>
+                                    <span style={{ fontSize: 10, color: 'rgba(200,230,200,0.55)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.6 }}>Angle</span>
+                                    <span id="draw-hud-angle" style={{ fontSize: 13, fontWeight: 700, color: '#FFE082' }}>0°</span>
+                                </div>
+
+                                {/* Total perimeter so far */}
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3 }}>
+                                    <span style={{ fontSize: 10, color: 'rgba(200,230,200,0.55)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.6 }}>Perimeter</span>
+                                    <span id="draw-hud-perim" style={{ fontSize: 12, fontWeight: 700, color: '#E0E0E0' }}>
+                                        0 ft
+                                    </span>
+                                </div>
+
+                                {/* Area so far */}
+                                <div id="draw-hud-area-container" style={{ display: 'none', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3 }}>
+                                    <span style={{ fontSize: 10, color: 'rgba(200,230,200,0.55)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.6 }}>Area</span>
+                                    <span id="draw-hud-area" style={{ fontSize: 12, fontWeight: 700, color: '#E0E0E0' }}>
+                                        0 ft²
+                                    </span>
+                                </div>
+
+                                {/* Vertex count */}
+                                <div style={{ marginTop: 4, borderTop: '1px solid rgba(100,200,100,0.12)', paddingTop: 4 }}>
+                                    <span id="draw-hud-vertex" style={{ fontSize: 9, color: 'rgba(165,214,167,0.4)', fontWeight: 600 }}>
+                                        0 vertices placed · click to add · dbl-click to close
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    )}
 
                     {/* Auto-Fill Settings Card — persistent floating panel in auto_fill mode */}
                     {mapMode === 'auto_fill' && (

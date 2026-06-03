@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Platform, ScrollView, Image } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Platform, ScrollView, Image as RNImage } from 'react-native';
 import { Colors, Typography, Spacing, Radius } from '../theme';
 import { MEGA_CATEGORIES } from './MegaMenuBar';
 import CATEGORY_IMAGES from '../data/categoryImages';
@@ -44,7 +44,7 @@ export default function CategorySidebar({ activeLabel, onFilterChange, isMobile 
                             >
                                 {CATEGORY_IMAGES[cat.label] ? (
                                     <View style={styles.mobileCategoryImgWrapper}>
-                                        <Image source={CATEGORY_IMAGES[cat.label]} style={styles.mobileCategoryImg} />
+                                        <RNImage source={CATEGORY_IMAGES[cat.label]} style={styles.mobileCategoryImg} />
                                     </View>
                                 ) : (
                                     <Text style={styles.mobilePillEmoji}>{cat.emoji}</Text>
@@ -110,7 +110,7 @@ export default function CategorySidebar({ activeLabel, onFilterChange, isMobile 
                         >
                             <View style={styles.navHeaderLeft}>
                                 {CATEGORY_IMAGES[cat.label] ? (
-                                    <Image source={CATEGORY_IMAGES[cat.label]} style={styles.desktopCategoryImg} />
+                                    <RNImage source={CATEGORY_IMAGES[cat.label]} style={styles.desktopCategoryImg} />
                                 ) : (
                                     <Text style={styles.emoji}>{cat.emoji}</Text>
                                 )}

@@ -1,12 +1,13 @@
 /**
  * ModeSelectScreen.js
  * ═══════════════════
- * The new entry hub between HeroScreen and the three main flows.
+ * The entry hub between HeroScreen and the Home Gardener flows.
  *
- * Three cards:
+ * Two cards:
  *   🌱 Feed My Family      → FamilyPlanner (free tier)
- *   🏡 Plan My Garden      → GardenSpacePlanner (Phase 3 — stub)
- *   🚜 Market Farm         → Location (existing premium flow)
+ *   🏡 Plan My Garden      → GardenSpacePlanner
+ *
+ * Note: Design My Garden (BedDesignerSetup) has been removed from this screen.
  */
 import React, { useEffect, useRef } from 'react';
 import {
@@ -37,17 +38,6 @@ const MODES = [
         route: 'GardenSpacePlanner',
         enabled: true,
     },
-    {
-        key: 'design',
-        icon: '🗺️',
-        title: 'Design My Garden',
-        subtitle: 'Mapping out specifics for beginners and lovers of organization.',
-        badge: 'FREE',
-        badgeColor: '#4CAF50',
-        route: 'BedDesignerSetup',
-        enabled: true,
-    },
-
 ];
 
 // ─── Single Mode Card ─────────────────────────────────────────────────────────

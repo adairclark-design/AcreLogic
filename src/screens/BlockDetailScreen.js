@@ -11,7 +11,7 @@
 import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import {
     View, Text, StyleSheet, ScrollView, TouchableOpacity,
-    Modal, TextInput, Platform, Alert, Animated, Image,
+    Modal, TextInput, Platform, Alert, Animated, Image as RNImage,
     FlatList, ActivityIndicator,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -313,7 +313,7 @@ const CropDetailModal = ({
                                             onPress={() => setPendingCrop(crop)}
                                         >
                                             {img
-                                                ? <Image source={img} style={modStyles.cropImg} resizeMode="cover" />
+                                                ? <RNImage source={img} style={modStyles.cropImg} resizeMode="cover" />
                                                 : <Text style={{ fontSize: 28 }}>{crop.emoji ?? '🌱'}</Text>
                                             }
                                             <Text style={modStyles.cropCardName} numberOfLines={2}>{crop.name}</Text>
@@ -869,7 +869,17 @@ export default function BlockDetailScreen({ navigation, route }) {
     const westBeds = hasBisectingRoad ? Array.from({ length: half }, (_, i) => i + 1) : [];
     const eastBeds = hasBisectingRoad ? Array.from({ length: bedCount - half }, (_, i) => half + i + 1) : [];
     const allBeds  = Array.from({ length: bedCount }, (_, i) => i + 1);
-    const displayedBeds = hasBisectingRoad ? (side === 'W' ? westBeds : eastBeds) : allBeds;
+
+    // Sort beds descending by exact length when customBedLengths is available
+    const sortedBeds = (beds) => {
+        if (!Array.isArray(block?.customBedLengths) || block.customBedLengths.length === 0) return beds;
+        return [...beds].sort((a, b) => {
+            const lenA = Number(block.customBedLengths[a - 1]) || 0;
+            const lenB = Number(block.customBedLengths[b - 1]) || 0;
+            return lenB - lenA;
+        });
+    };
+    const displayedBeds = sortedBeds(hasBisectingRoad ? (side === 'W' ? westBeds : eastBeds) : allBeds);
 
     const handleLongPress = (bedNum) => {
         // Quick shortcut: long-press opens Field Journal pre-tagged to this bed
@@ -990,7 +1000,7 @@ export default function BlockDetailScreen({ navigation, route }) {
                 visible={modalBed !== null}
                 blockId={block.id}
                 bedNum={modalBed}
-                bedLengthFt={block.bedLengthFt}
+                bedLengthFt={block?.customBedLengths?.[modalBed - 1] ?? block?.bedLengthFt ?? 100}
                 successions={modalBed !== null ? getBedSuccessions(modalBed) : []}
                 shelterType={modalBed !== null ? getBedShelter(modalBed) : 'none'}
                 onClose={() => setModalBed(null)}
@@ -1097,15 +1107,15 @@ export default function BlockDetailScreen({ navigation, route }) {
                 <View style={modStyles.modalContainer}>
                     <View style={modStyles.sheet}>
                         <Text style={[modStyles.titleRow, { textAlign: 'center', marginBottom: 12 }]}>Which bed template should they mimic?</Text>
-                        <ScrollView style={{maxHeight: 300}} contentContainerStyle={{ gap: 10 }}>
-                            {mimicCandidates.map(({ bedNum, label }) => (
+                        <ScrollView style={{maxHeight: 340}} contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingBottom: 4 }}>
+                            {[...mimicCandidates].sort((a, b) => a.bedNum - b.bedNum).map(({ bedNum, label }) => (
                                 <TouchableOpacity
                                     key={bedNum}
-                                    style={{ paddingVertical: 14, paddingHorizontal: 12, backgroundColor: '#F4F5F0', borderRadius: 8, borderWidth: 1, borderColor: '#D7D6CB', alignItems: 'center' }}
+                                    style={{ width: '48%', minHeight: 80, paddingVertical: 12, paddingHorizontal: 10, backgroundColor: '#F4F5F0', borderRadius: 8, borderWidth: 1, borderColor: '#D7D6CB', alignItems: 'center', justifyContent: 'space-between' }}
                                     onPress={() => executeMimic(bedNum)}
                                 >
-                                    <Text style={{ fontSize: 15, fontWeight: '800', color: '#1B3B1A', textAlign: 'center' }}>{label}</Text>
-                                    <Text style={{ fontSize: 11, fontWeight: '600', color: '#6B7280', marginTop: 2 }}>from Bed {bedNum}</Text>
+                                    <Text numberOfLines={2} ellipsizeMode="tail" style={{ fontSize: 15, fontWeight: '800', color: '#1B3B1A', textAlign: 'center', flexShrink: 1 }}>{label}</Text>
+                                    <Text style={{ fontSize: 11, fontWeight: '600', color: '#6B7280', marginTop: 6 }}>from Bed {bedNum}</Text>
                                 </TouchableOpacity>
                             ))}
                         </ScrollView>

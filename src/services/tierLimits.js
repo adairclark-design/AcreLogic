@@ -73,11 +73,19 @@ export const LIMITS = {
     },
 };
 
+// ─── BETA MODE ────────────────────────────────────────────────────────────────
+// Set to true during beta testing to grant all users free Premium access.
+// Stripe payment is bypassed — users can test all features without paying.
+// TODO: Set BETA_MODE = false and redeploy when billing goes live.
+export const BETA_MODE = true;
+
 // ─── Active tier (replace with auth/subscription lookup when billing is live) ─
 // Persisted to localStorage so upgrades survive navigation resets & refreshes.
 const TIER_STORAGE_KEY = 'acrelogic_active_tier';
 
 function _readPersistedTier() {
+    // During beta, everyone gets Premium regardless of stored tier.
+    if (BETA_MODE) return TIER.PREMIUM;
     try {
         if (typeof localStorage !== 'undefined') {
             const saved = localStorage.getItem(TIER_STORAGE_KEY);
@@ -91,6 +99,8 @@ let _activeTier = _readPersistedTier();
 
 export function getActiveTier()     { return _activeTier; }
 export function setActiveTier(tier) {
+    // In beta mode the tier is always Premium — ignore explicit sets.
+    if (BETA_MODE) { _activeTier = TIER.PREMIUM; return; }
     _activeTier = tier;
     try {
         if (typeof localStorage !== 'undefined') {

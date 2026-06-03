@@ -937,14 +937,21 @@ function calculateClusterTargets(selectedCrops, familySize) {
  *
  * @param {object[]} selectedCrops  — crop objects from crops.json
  * @param {number}   familySize
+ * @param {object|null} gardenProfile
+ * @param {number}   coveragePct    — 10–100: what % of the family's food needs to grow (default 100)
  * @returns {{
  *   items:        object[],     — one result per crop
  *   totalLinearFt: number,
  *   totalBedsNeeded: number,
  *   unsupportedCrops: string[],
+ *   coveragePct:  number,
  * }}
  */
-export function calculateGardenPlan(selectedCrops, familySize, gardenProfile = null) {
+export function calculateGardenPlan(selectedCrops, familySize, gardenProfile = null, coveragePct = 100) {
+    // Clamp coverage to a valid range
+    const pct = Math.min(100, Math.max(10, coveragePct ?? 100));
+    const coverageMultiplier = pct / 100;
+
     const overrideTargets = calculateClusterTargets(selectedCrops, familySize);
 
     const sortedCrops = [...selectedCrops].sort((a, b) => {
@@ -955,7 +962,21 @@ export function calculateGardenPlan(selectedCrops, familySize, gardenProfile = n
     });
 
     const items = sortedCrops.map(crop => {
-        const override = overrideTargets[crop.id] ?? null;
+        // Apply coverage multiplier: if a cluster override exists, scale it;
+        // otherwise let calculatePlantsNeeded derive the base and we scale via
+        // a coverage-adjusted override so the multiplier is always applied.
+        const HOME_CONS = HOME_CONSUMPTION[crop.id];
+        let override = overrideTargets[crop.id] ?? null;
+
+        if (override !== null) {
+            // Cluster-split target — just scale it
+            override = Math.round(override * coverageMultiplier);
+        } else if (HOME_CONS && HOME_CONS.lbs_per_person_season != null && coverageMultiplier !== 1) {
+            // No cluster split — derive the base ourselves and scale it
+            override = Math.round(HOME_CONS.lbs_per_person_season * familySize * coverageMultiplier);
+        }
+        // If coverageMultiplier === 1 and no cluster override, pass null → existing behavior
+
         return calculatePlantsNeeded(crop, familySize, gardenProfile, override);
     });
     const supported = items.filter(i => i.isSupported);
@@ -971,6 +992,7 @@ export function calculateGardenPlan(selectedCrops, familySize, gardenProfile = n
         totalLinearFt,
         totalBedsNeeded,
         familySize,
+        coveragePct: pct,
         gardenProfile,
     };
 }

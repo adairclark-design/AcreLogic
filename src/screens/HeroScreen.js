@@ -6,7 +6,7 @@ import {
     TouchableOpacity,
     Dimensions,
     Animated,
-    Image,
+    Image as RNImage,
     StatusBar,
     Platform,
 } from 'react-native';
@@ -61,7 +61,7 @@ export default function HeroScreen({ navigation }) {
             <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
 
             {/* Background hero image */}
-            <Image
+            <RNImage
                 source={require('../../assets/hero-garden-v3.png')}
                 style={styles.bg}
                 resizeMode="cover"
