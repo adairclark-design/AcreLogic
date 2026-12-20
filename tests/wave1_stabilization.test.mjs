@@ -18,12 +18,14 @@ function read(rel) {
     return fs.readFileSync(path.join(REPO, rel), 'utf8');
 }
 
-// 1. P0 Safety: skullcap removed from cropImages.js & assets/crops/
+// 1. P0 Safety: toxic skullcap.jpg removed; replaced by verified skullcap.png (Wave 3C)
 {
     const cropImages = read('src/data/cropImages.js');
-    assert.ok(!/['"]skullcap['"]\s*:/.test(cropImages), 'skullcap mapping must be removed from cropImages.js');
-    assert.ok(!fs.existsSync(path.join(REPO, 'assets/crops/skullcap.jpg')), 'assets/crops/skullcap.jpg must be deleted');
-    console.log('PASS 1: skullcap suppressed safely');
+    assert.ok(!fs.existsSync(path.join(REPO, 'assets/crops/skullcap.jpg')), 'toxic assets/crops/skullcap.jpg must be deleted');
+    assert.ok(!/['"]skullcap['"]\s*:\s*require\([^)]*skullcap\.jpg/.test(cropImages), 'toxic skullcap.jpg must not be mapped');
+    assert.ok(fs.existsSync(path.join(REPO, 'assets/crops/skullcap.png')), 'verified skullcap.png replacement must exist');
+    assert.ok(/['"]skullcap['"]\s*:\s*require\([^)]*skullcap\.png/.test(cropImages), 'verified skullcap.png must be mapped');
+    console.log('PASS 1: toxic skullcap.jpg removed and verified skullcap.png mapped');
 }
 
 // 2. Navigation routes, BlockSetupWizard, UpgradeModal hooks, tierLimits fullPdf

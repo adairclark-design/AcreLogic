@@ -1,0 +1,689 @@
+{
+  "generatedCount": 76,
+  "entries": [
+    {
+      "cropId": "skullcap",
+      "tier": "tier0_safety",
+      "assetPath": "assets/crops/skullcap.png",
+      "publicPath": "public/crops/skullcap.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 739972
+    },
+    {
+      "cropId": "mizuna_red",
+      "tier": "tier1_missing",
+      "assetPath": "assets/crops/mizuna_red.png",
+      "publicPath": "public/crops/mizuna_red.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 849722
+    },
+    {
+      "cropId": "mizuna_green",
+      "tier": "tier1_missing",
+      "assetPath": "assets/crops/mizuna_green.png",
+      "publicPath": "public/crops/mizuna_green.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 879389
+    },
+    {
+      "cropId": "mustard_golden_frills",
+      "tier": "tier1_missing",
+      "assetPath": "assets/crops/mustard_golden_frills.png",
+      "publicPath": "public/crops/mustard_golden_frills.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 870134
+    },
+    {
+      "cropId": "mustard_miz_america",
+      "tier": "tier1_missing",
+      "assetPath": "assets/crops/mustard_miz_america.png",
+      "publicPath": "public/crops/mustard_miz_america.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 832158
+    },
+    {
+      "cropId": "mustard_purple_frills",
+      "tier": "tier1_missing",
+      "assetPath": "assets/crops/mustard_purple_frills.png",
+      "publicPath": "public/crops/mustard_purple_frills.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 862592
+    },
+    {
+      "cropId": "pearl_onion_white",
+      "tier": "tier1_missing",
+      "assetPath": "assets/crops/pearl_onion_white.png",
+      "publicPath": "public/crops/pearl_onion_white.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 748549
+    },
+    {
+      "cropId": "spring_onion_white_lisbon",
+      "tier": "tier1_missing",
+      "assetPath": "assets/crops/spring_onion_white_lisbon.png",
+      "publicPath": "public/crops/spring_onion_white_lisbon.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 797384
+    },
+    {
+      "cropId": "garlic_chesnok_red",
+      "tier": "tier1_missing",
+      "assetPath": "assets/crops/garlic_chesnok_red.png",
+      "publicPath": "public/crops/garlic_chesnok_red.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 758008
+    },
+    {
+      "cropId": "garlic_softneck_silverskin",
+      "tier": "tier1_missing",
+      "assetPath": "assets/crops/garlic_softneck_silverskin.png",
+      "publicPath": "public/crops/garlic_softneck_silverskin.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 702406
+    },
+    {
+      "cropId": "delicata_squash_jester",
+      "tier": "tier1_missing",
+      "assetPath": "assets/crops/delicata_squash_jester.png",
+      "publicPath": "public/crops/delicata_squash_jester.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 769362
+    },
+    {
+      "cropId": "acorn_squash_honey_bear",
+      "tier": "tier1_missing",
+      "assetPath": "assets/crops/acorn_squash_honey_bear.png",
+      "publicPath": "public/crops/acorn_squash_honey_bear.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 737989
+    },
+    {
+      "cropId": "sugar_pumpkin_new_england_pie",
+      "tier": "tier1_missing",
+      "assetPath": "assets/crops/sugar_pumpkin_new_england_pie.png",
+      "publicPath": "public/crops/sugar_pumpkin_new_england_pie.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 771020
+    },
+    {
+      "cropId": "cucumber_straight_eight",
+      "tier": "tier1_missing",
+      "assetPath": "assets/crops/cucumber_straight_eight.png",
+      "publicPath": "public/crops/cucumber_straight_eight.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 708864
+    },
+    {
+      "cropId": "cucumber_spacemaster",
+      "tier": "tier1_missing",
+      "assetPath": "assets/crops/cucumber_spacemaster.png",
+      "publicPath": "public/crops/cucumber_spacemaster.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 861451
+    },
+    {
+      "cropId": "ranunculus_tecolote",
+      "tier": "tier1_missing",
+      "assetPath": "assets/crops/ranunculus_tecolote.png",
+      "publicPath": "public/crops/ranunculus_tecolote.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 738688
+    },
+    {
+      "cropId": "snapdragon_potomac",
+      "tier": "tier1_missing",
+      "assetPath": "assets/crops/snapdragon_potomac.png",
+      "publicPath": "public/crops/snapdragon_potomac.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 885508
+    },
+    {
+      "cropId": "scabiosa_tall_mixed",
+      "tier": "tier1_missing",
+      "assetPath": "assets/crops/scabiosa_tall_mixed.png",
+      "publicPath": "public/crops/scabiosa_tall_mixed.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 793982
+    },
+    {
+      "cropId": "sweet_pea_royal_mix",
+      "tier": "tier1_missing",
+      "assetPath": "assets/crops/sweet_pea_royal_mix.png",
+      "publicPath": "public/crops/sweet_pea_royal_mix.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 829314
+    },
+    {
+      "cropId": "tyfon",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/tyfon.png",
+      "publicPath": "public/crops/tyfon.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 855345
+    },
+    {
+      "cropId": "berseem_clover",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/berseem_clover.png",
+      "publicPath": "public/crops/berseem_clover.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 764685
+    },
+    {
+      "cropId": "cover_crop_clover",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/cover_crop_clover.png",
+      "publicPath": "public/crops/cover_crop_clover.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 881144
+    },
+    {
+      "cropId": "agrostemma",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/agrostemma.png",
+      "publicPath": "public/crops/agrostemma.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 613371
+    },
+    {
+      "cropId": "ammobium",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/ammobium.png",
+      "publicPath": "public/crops/ammobium.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 739521
+    },
+    {
+      "cropId": "atriplex",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/atriplex.png",
+      "publicPath": "public/crops/atriplex.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 819986
+    },
+    {
+      "cropId": "bells_of_ireland",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/bells_of_ireland.png",
+      "publicPath": "public/crops/bells_of_ireland.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 789906
+    },
+    {
+      "cropId": "bupleurum",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/bupleurum.png",
+      "publicPath": "public/crops/bupleurum.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 734714
+    },
+    {
+      "cropId": "clarkia",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/clarkia.png",
+      "publicPath": "public/crops/clarkia.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 659149
+    },
+    {
+      "cropId": "cress_ornamental",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/cress_ornamental.png",
+      "publicPath": "public/crops/cress_ornamental.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 781155
+    },
+    {
+      "cropId": "delphinium_standard",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/delphinium_standard.png",
+      "publicPath": "public/crops/delphinium_standard.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 854463
+    },
+    {
+      "cropId": "dianthus",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/dianthus.png",
+      "publicPath": "public/crops/dianthus.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 764582
+    },
+    {
+      "cropId": "orlaya",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/orlaya.png",
+      "publicPath": "public/crops/orlaya.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 689550
+    },
+    {
+      "cropId": "saponaria",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/saponaria.png",
+      "publicPath": "public/crops/saponaria.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 785014
+    },
+    {
+      "cropId": "xeranthemum",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/xeranthemum.png",
+      "publicPath": "public/crops/xeranthemum.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 660188
+    },
+    {
+      "cropId": "juneberry",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/juneberry.png",
+      "publicPath": "public/crops/juneberry.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 693567
+    },
+    {
+      "cropId": "medlar",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/medlar.png",
+      "publicPath": "public/crops/medlar.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 698382
+    },
+    {
+      "cropId": "milo",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/milo.png",
+      "publicPath": "public/crops/milo.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 809367
+    },
+    {
+      "cropId": "lupin",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/lupin.png",
+      "publicPath": "public/crops/lupin.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 869485
+    },
+    {
+      "cropId": "field_peas",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/field_peas.png",
+      "publicPath": "public/crops/field_peas.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 861128
+    },
+    {
+      "cropId": "beet_robin",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/beet_robin.png",
+      "publicPath": "public/crops/beet_robin.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 819512
+    },
+    {
+      "cropId": "wasabi",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/wasabi.png",
+      "publicPath": "public/crops/wasabi.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 850576
+    },
+    {
+      "cropId": "water_chestnut",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/water_chestnut.png",
+      "publicPath": "public/crops/water_chestnut.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 749942
+    },
+    {
+      "cropId": "salsify_mammoth",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/salsify_mammoth.png",
+      "publicPath": "public/crops/salsify_mammoth.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 802348
+    },
+    {
+      "cropId": "asparagus_mary_washington",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/asparagus_mary_washington.png",
+      "publicPath": "public/crops/asparagus_mary_washington.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 801825
+    },
+    {
+      "cropId": "black_sage",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/black_sage.png",
+      "publicPath": "public/crops/black_sage.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 880906
+    },
+    {
+      "cropId": "pineapple_sage",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/pineapple_sage.png",
+      "publicPath": "public/crops/pineapple_sage.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 861222
+    },
+    {
+      "cropId": "motherwort",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/motherwort.png",
+      "publicPath": "public/crops/motherwort.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 718044
+    },
+    {
+      "cropId": "shiso",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/shiso.png",
+      "publicPath": "public/crops/shiso.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 793291
+    },
+    {
+      "cropId": "bergamot",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/bergamot.png",
+      "publicPath": "public/crops/bergamot.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 730069
+    },
+    {
+      "cropId": "samphire",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/samphire.png",
+      "publicPath": "public/crops/samphire.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 784417
+    },
+    {
+      "cropId": "mexican_mint_marigold",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/mexican_mint_marigold.png",
+      "publicPath": "public/crops/mexican_mint_marigold.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 728291
+    },
+    {
+      "cropId": "mustard_red_giant",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/mustard_red_giant.png",
+      "publicPath": "public/crops/mustard_red_giant.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 868305
+    },
+    {
+      "cropId": "chervil_curled",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/chervil_curled.png",
+      "publicPath": "public/crops/chervil_curled.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 844844
+    },
+    {
+      "cropId": "korean_mint",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/korean_mint.png",
+      "publicPath": "public/crops/korean_mint.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 799039
+    },
+    {
+      "cropId": "radish_cherry_belle",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/radish_cherry_belle.png",
+      "publicPath": "public/crops/radish_cherry_belle.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 807946
+    },
+    {
+      "cropId": "radish_easter_egg",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/radish_easter_egg.png",
+      "publicPath": "public/crops/radish_easter_egg.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 801207
+    },
+    {
+      "cropId": "radish_sparkler",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/radish_sparkler.png",
+      "publicPath": "public/crops/radish_sparkler.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 769396
+    },
+    {
+      "cropId": "radish_white_icicle",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/radish_white_icicle.png",
+      "publicPath": "public/crops/radish_white_icicle.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 745152
+    },
+    {
+      "cropId": "saffron_crocus",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/saffron_crocus.png",
+      "publicPath": "public/crops/saffron_crocus.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 680796
+    },
+    {
+      "cropId": "fennel_bronze",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/fennel_bronze.png",
+      "publicPath": "public/crops/fennel_bronze.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 892550
+    },
+    {
+      "cropId": "cabbage_copenhagen_market",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/cabbage_copenhagen_market.png",
+      "publicPath": "public/crops/cabbage_copenhagen_market.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 750864
+    },
+    {
+      "cropId": "hon_tai_sai_standard",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/hon_tai_sai_standard.png",
+      "publicPath": "public/crops/hon_tai_sai_standard.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 764772
+    },
+    {
+      "cropId": "cucumber_persian",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/cucumber_persian.png",
+      "publicPath": "public/crops/cucumber_persian.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 750578
+    },
+    {
+      "cropId": "melon_crenshaw",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/melon_crenshaw.png",
+      "publicPath": "public/crops/melon_crenshaw.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 729549
+    },
+    {
+      "cropId": "pumpkin_atlantic_giant",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/pumpkin_atlantic_giant.png",
+      "publicPath": "public/crops/pumpkin_atlantic_giant.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 838651
+    },
+    {
+      "cropId": "lettuce_sierra",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/lettuce_sierra.png",
+      "publicPath": "public/crops/lettuce_sierra.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 829014
+    },
+    {
+      "cropId": "yardlong_bean_red_noodle",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/yardlong_bean_red_noodle.png",
+      "publicPath": "public/crops/yardlong_bean_red_noodle.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 816543
+    },
+    {
+      "cropId": "eggplant_ping_tung_long",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/eggplant_ping_tung_long.png",
+      "publicPath": "public/crops/eggplant_ping_tung_long.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 766404
+    },
+    {
+      "cropId": "blackberry_thornless",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/blackberry_thornless.png",
+      "publicPath": "public/crops/blackberry_thornless.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 787944
+    },
+    {
+      "cropId": "potato_fingerling_la_ratte",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/potato_fingerling_la_ratte.png",
+      "publicPath": "public/crops/potato_fingerling_la_ratte.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 741111
+    },
+    {
+      "cropId": "potato_fingerling_purple_peruvian",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/potato_fingerling_purple_peruvian.png",
+      "publicPath": "public/crops/potato_fingerling_purple_peruvian.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 773536
+    },
+    {
+      "cropId": "potato_fingerling_rose_finn",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/potato_fingerling_rose_finn.png",
+      "publicPath": "public/crops/potato_fingerling_rose_finn.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 675956
+    },
+    {
+      "cropId": "brussels_sprouts_diablo",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/brussels_sprouts_diablo.png",
+      "publicPath": "public/crops/brussels_sprouts_diablo.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 828410
+    },
+    {
+      "cropId": "brussels_sprouts_long_island",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/brussels_sprouts_long_island.png",
+      "publicPath": "public/crops/brussels_sprouts_long_island.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 782595
+    },
+    {
+      "cropId": "cabbage_brunswick",
+      "tier": "tier2_3_defect",
+      "assetPath": "assets/crops/cabbage_brunswick.png",
+      "publicPath": "public/crops/cabbage_brunswick.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 724947
+    },
+    {
+      "cropId": "category_winter_cucurbits",
+      "tier": "category",
+      "assetPath": "assets/crops/category_winter_cucurbits.png",
+      "publicPath": "public/crops/category_winter_cucurbits.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 755549
+    }
+  ]
+}

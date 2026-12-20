@@ -8,7 +8,7 @@ const CATEGORY_IMAGES = {
     'Tomatoes': require('../../assets/crops/category_tomatoes.png'),
     'Peppers & Eggplant': require('../../assets/crops/category_peppers_eggplant.png'),
     'Summer Cucurbits': require('../../assets/crops/category_cucurbits.png'),
-    'Winter Cucurbits': require('../../assets/crops/category_cucurbits.png'),
+    'Winter Cucurbits': require('../../assets/crops/category_winter_cucurbits.png'),
     'Legumes': require('../../assets/crops/category_legumes.png'),
     'Herbs': require('../../assets/crops/category_herbs.png'),
     'Flowers': require('../../assets/crops/category_flowers.png'),

@@ -18,18 +18,50 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import {
     View, Text, StyleSheet, TouchableOpacity, TextInput,
-    Platform, ScrollView, Animated,
+    Platform, ScrollView, Animated, useWindowDimensions,
 } from 'react-native';
+import * as turf from '@turf/turf';
 import { useFocusEffect } from '@react-navigation/native';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
-import { loadBlocks, loadBlocksForPlan, saveBlock, normalizeBlock, deleteBlock, getUsedBlockNames, generateUniqueBlockName } from '../services/persistence';
+import {
+    loadBlocks, loadBlocksForPlan, saveBlock, normalizeBlock, deleteBlock,
+    getUsedBlockNames, generateUniqueBlockName, loadSavedPlan, saveFarmProfile,
+} from '../services/persistence';
 import {
     calculateBedsFromDimensions, generateBlockId,
     FAMILY_OPTIONS, GRID_POSITIONS,
 } from '../services/farmUtils';
 import HomeLogoButton from '../components/HomeLogoButton';
 import GlobalNavBar from '../components/GlobalNavBar';
-import { packBeds } from '../utils/geometryPacker';
+import { packBeds, isPolygonContainedInBoundary, computeNetTillableSqFt, prepareBufferedObstacles } from '../utils/geometryPacker';
+import { createGpsTracker } from '../utils/gpsFilter';
+
+// Module-level script loader promise cache (prevents race when two callers request same script)
+const _scriptPromises = new Map();
+const OBSTACLE_STORE_PREFIX = 'acrelogic_obstacles_';
+const OBSTACLE_TYPES = ['Pond', 'Tree', 'Structure', 'Driveway', 'Custom'];
+
+function loadObstaclesForPlan(planId) {
+    if (Platform.OS !== 'web') return [];
+    try {
+        const key = `${OBSTACLE_STORE_PREFIX}${planId || 'default'}`;
+        const parsed = JSON.parse(localStorage.getItem(key) ?? '[]');
+        return Array.isArray(parsed) ? parsed : [];
+    } catch { return []; }
+}
+function saveObstaclesForPlan(planId, list) {
+    if (Platform.OS !== 'web') return;
+    try {
+        const key = `${OBSTACLE_STORE_PREFIX}${planId || 'default'}`;
+        localStorage.setItem(key, JSON.stringify(list));
+    } catch { }
+}
+function computeZoomAwareSnapDeg(map, lat) {
+    const zoom = map?.getZoom?.() ?? 16;
+    const metersPerPixel = (156543.03392 * Math.cos((lat * Math.PI) / 180)) / Math.pow(2, zoom);
+    const snapMeters = Math.max(3 * 0.3048, metersPerPixel * 10);
+    return snapMeters / 111320;
+}
 
 // ─── Constants ─────────────────────────────────────────────────────────────────
 const MAPBOX_TOKEN_KEY = 'acrelogic_mapbox_token';
@@ -38,7 +70,6 @@ const MAPBOX_CDN = 'https://api.mapbox.com/mapbox-gl-js/v3.4.0/mapbox-gl.js';
 const MAPBOX_CSS_CDN = 'https://api.mapbox.com/mapbox-gl-js/v3.4.0/mapbox-gl.css';
 const DRAW_CDN = 'https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-draw/v1.4.3/mapbox-gl-draw.js';
 const DRAW_CSS_CDN = 'https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-draw/v1.4.3/mapbox-gl-draw.css';
-const TURF_CDN = 'https://unpkg.com/@turf/turf@6.5.0/turf.min.js';
 
 const BED_COLORS = ['#E91E63', '#2196F3', '#FF9800', '#9C27B0', '#00E5FF', '#FFEB3B', '#F44336'];
 
@@ -398,8 +429,6 @@ function DrawingPanel({ sqFt, bedLengthFt, setBedLengthFt, bedWidthFt, setBedWid
 // Returns a GeoJSON Polygon rectangle centered at [lng, lat] with real-world
 // dimensions in feet, oriented N-S or E-W. Requires turf.js on window.
 function buildStampPolygon(lng, lat, widthFt, lengthFt, orientation) {
-    const turf = window.turf;
-    if (!turf) return null;
     const FT_TO_M = 0.3048;
     const halfW = (widthFt * FT_TO_M) / 2;
     const halfL = (lengthFt * FT_TO_M) / 2;
@@ -453,8 +482,51 @@ function resolveMapCenter(farmProfile) {
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 export default function FarmSatelliteScreen({ navigation, route }) {
-    const { farmProfile, openBlockId } = route?.params ?? {};
+    const { width: viewportWidth } = useWindowDimensions();
+    const isMobileViewport = viewportWidth < 768;
+    const [drawerExpanded, setDrawerExpanded] = useState(!isMobileViewport);
+    const savedPlanFallback = React.useMemo(() => {
+        try { return loadSavedPlan()?.farmProfile ?? null; } catch { return null; }
+    }, []);
+    const farmProfile = route?.params?.farmProfile ?? savedPlanFallback;
+    const openBlockId = route?.params?.openBlockId;
     const { lat, lon, needsGeocode } = resolveMapCenter(farmProfile);
+
+    // ── In-app Toast & Confirm Modal (replaces window.alert/confirm/prompt) ──
+    const [toast, setToast] = useState(null); // { message, type: 'info'|'warn'|'error'|'success' }
+    const toastTimerRef = useRef(null);
+    const showToast = useCallback((message, type = 'info') => {
+        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        setToast({ message, type });
+        toastTimerRef.current = setTimeout(() => setToast(null), 4200);
+    }, []);
+    const [confirmModal, setConfirmModal] = useState(null); // { title, message, confirmLabel, onConfirm }
+    const [multiBlockModal, setMultiBlockModal] = useState(null); // { count, perBlock, geometry, names }
+
+    // ── P2 Obstacle / Exclusion Zones ────────────────────────────────────────
+    const [obstacles, setObstacles] = useState(() => loadObstaclesForPlan(route?.params?.planId));
+    const obstaclesRef = useRef(obstacles);
+    useEffect(() => { obstaclesRef.current = obstacles; }, [obstacles]);
+    const [obstacleType, setObstacleType] = useState('Pond');
+    const [obstacleBufferFt, setObstacleBufferFt] = useState('5');
+    const [obstaclePoints, setObstaclePoints] = useState([]);
+    const obstaclePointsRef = useRef([]);
+    useEffect(() => { obstaclePointsRef.current = obstaclePoints; }, [obstaclePoints]);
+
+    // ── P4a Measurement Ruler ────────────────────────────────────────────────
+    const [measurePoints, setMeasurePoints] = useState([]);
+    const measurePointsRef = useRef([]);
+    useEffect(() => { measurePointsRef.current = measurePoints; }, [measurePoints]);
+
+    // ── P3 Approximate GPS Field Walk / Pin-Drop ─────────────────────────────
+    const gpsTrackerRef = useRef(null);
+    const gpsWatchIdRef = useRef(null);
+    const [gpsActive, setGpsActive] = useState(false);
+    const [gpsPaused, setGpsPaused] = useState(false);
+    const [gpsAccuracyM, setGpsAccuracyM] = useState(null);
+    const [gpsPointCount, setGpsPointCount] = useState(0);
+    const [gpsWarning, setGpsWarning] = useState(null);
+    const [gpsPendingResult, setGpsPendingResult] = useState(null);
 
     const mapContainerRef = useRef(null);
     const mapRef = useRef(null);   // mapboxgl.Map instance
@@ -571,6 +643,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             bedLengthFt: parseFloat(bedLengthFt) || 100,
             bedWidthFt: parseFloat(drawBedWidthFt) || 2.5,
             pathWidthFt: parseFloat(drawPathWidthFt) || 2,
+            obstacles: obstaclesRef.current || [],
         };
         // Run both orientations asynchronously to avoid UI stutter
         setTimeout(() => {
@@ -583,7 +656,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 setLivePackedBeds({ ns: null, ew: null });
             }
         }, 0);
-    }, [drawnSqFt, bedLengthFt, drawBedWidthFt, drawPathWidthFt]);
+    }, [drawnSqFt, bedLengthFt, drawBedWidthFt, drawPathWidthFt, obstacles]);
 
     useFocusEffect(useCallback(() => {
         setBlocks(loadBlocksForPlan(planId));
@@ -715,6 +788,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             blockData,
             // blockId → { blockId, blockName } so re-added stamps get the right registration
             stampMeta,
+            obstacles: [...(obstaclesRef.current || [])],
         };
     }, []);
 
@@ -753,6 +827,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
         if (snap.farmGeometry) {
             const all = draw.getAll();
             const farmFeat = all.features.find(f => !stampDrawIdsRef.current[f.id]);
+            let restoredFarmId = farmFeat?.id ?? null;
             if (farmFeat) {
                 isProgrammaticAdd.current = true;
                 try {
@@ -760,8 +835,18 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 } finally {
                     isProgrammaticAdd.current = false;
                 }
+            } else {
+                // Re-add deleted farm boundary so Undo fully restores it on canvas
+                isProgrammaticAdd.current = true;
+                try {
+                    const newIds = draw.add({ type: 'Feature', properties: {}, geometry: snap.farmGeometry });
+                    restoredFarmId = newIds?.[0] ?? null;
+                } finally {
+                    isProgrammaticAdd.current = false;
+                }
             }
-            farmBoundaryRef.current = { type: 'Feature', properties: {}, geometry: snap.farmGeometry };
+            farmBoundaryRef.current = { id: restoredFarmId, type: 'Feature', properties: {}, geometry: snap.farmGeometry };
+            lastValidBoundaryRef.current = snap.farmGeometry;
             savePolygon('farm_total', snap.farmGeometry);
             const coords = snap.farmGeometry.coordinates[0];
             setDrawnSqFt(polygonAreaSqFt(coords));
@@ -769,9 +854,14 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             const all = draw.getAll();
             all.features.filter(f => !stampDrawIdsRef.current[f.id]).forEach(f => draw.delete(f.id));
             farmBoundaryRef.current = null;
+            lastValidBoundaryRef.current = null;
             savePolygon('farm_total', null);
             setDrawnSqFt(0);
             setShowPanel(false);
+        }
+        if (Array.isArray(snap.obstacles)) {
+            setObstacles(snap.obstacles);
+            saveObstaclesForPlan(planId, snap.obstacles);
         }
 
         // Restore each stamp block whose geometry is in the snapshot.
@@ -840,44 +930,26 @@ export default function FarmSatelliteScreen({ navigation, route }) {
 
     const handleUndo = useCallback(() => {
         if (historyStack.current.length === 0) return;
-        // Snapshot current state into future before rewinding
-        const draw = drawRef.current;
-        const currentSnap = {
-            farmGeometry: farmBoundaryRef.current?.geometry ?? null,
-            stamps: Object.fromEntries(
-                Object.entries(stampDrawIdsRef.current).map(([drawId, meta]) => {
-                    const feat = draw?.get(drawId);
-                    return [meta.blockId, feat?.geometry ?? null];
-                })
-            ),
-        };
+        // Use canonical buildSnap() so blockData, stampMeta, and obstacles are preserved
+        const currentSnap = buildSnap();
         futureStack.current = [currentSnap, ...futureStack.current.slice(0, 29)];
         const prev = historyStack.current[historyStack.current.length - 1];
         historyStack.current = historyStack.current.slice(0, -1);
         applySnapshot(prev);
         setCanUndo(historyStack.current.length > 0);
         setCanRedo(true);
-    }, [applySnapshot]);
+    }, [applySnapshot, buildSnap]);
 
     const handleRedo = useCallback(() => {
         if (futureStack.current.length === 0) return;
-        const draw = drawRef.current;
-        const currentSnap = {
-            farmGeometry: farmBoundaryRef.current?.geometry ?? null,
-            stamps: Object.fromEntries(
-                Object.entries(stampDrawIdsRef.current).map(([drawId, meta]) => {
-                    const feat = draw?.get(drawId);
-                    return [meta.blockId, feat?.geometry ?? null];
-                })
-            ),
-        };
+        const currentSnap = buildSnap();
         historyStack.current = [...historyStack.current.slice(-29), currentSnap];
         const next = futureStack.current[0];
         futureStack.current = futureStack.current.slice(1);
         applySnapshot(next);
         setCanUndo(true);
         setCanRedo(futureStack.current.length > 0);
-    }, [applySnapshot]);
+    }, [applySnapshot, buildSnap]);
 
     // Deletes the active feature (stamp block or farm boundary) with full undo support.
     //
@@ -962,14 +1034,27 @@ export default function FarmSatelliteScreen({ navigation, route }) {
     // to prevent stale closures if it ever changes.
     }, [handleUndo, handleRedo, handleDeleteActiveFeature]);
 
-    // ── Dynamic script loader ────────────────────────────────────────────────
+    // ── Dynamic script loader (dedupes in-flight loads) ───────────────────────
     function loadScript(src) {
-        return new Promise((resolve, reject) => {
-            if (document.querySelector(`script[src="${src}"]`)) { resolve(); return; }
+        if (_scriptPromises.has(src)) return _scriptPromises.get(src);
+        const existing = document.querySelector(`script[src="${src}"]`);
+        if (existing && existing.dataset.loaded === 'true') {
+            return Promise.resolve();
+        }
+        const promise = new Promise((resolve, reject) => {
+            if (existing) {
+                existing.addEventListener('load', () => { existing.dataset.loaded = 'true'; resolve(); }, { once: true });
+                existing.addEventListener('error', (err) => { _scriptPromises.delete(src); reject(err); }, { once: true });
+                return;
+            }
             const s = document.createElement('script');
-            s.src = src; s.onload = resolve; s.onerror = reject;
+            s.src = src;
+            s.onload = () => { s.dataset.loaded = 'true'; resolve(); };
+            s.onerror = (err) => { _scriptPromises.delete(src); reject(err); };
             document.head.appendChild(s);
         });
+        _scriptPromises.set(src, promise);
+        return promise;
     }
     function loadCSS(href) {
         if (document.querySelector(`link[href="${href}"]`)) return;
@@ -1083,7 +1168,6 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             loadCSS(DRAW_CSS_CDN);
             await loadScript(MAPBOX_CDN);
             await loadScript(DRAW_CDN);
-            await loadScript(TURF_CDN);
 
             const mapboxgl = window.mapboxgl;
             const MapboxDraw = window.MapboxDraw;
@@ -1109,6 +1193,14 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         if (geoData.features && geoData.features.length > 0) {
                             mapCenter = geoData.features[0].center; // [lng, lat]
                             console.log('[FarmSatellite] Mapbox geocoded to:', mapCenter, 'for query:', query);
+                            try {
+                                saveFarmProfile({
+                                    ...farmProfile,
+                                    lat: mapCenter[1],
+                                    lon: mapCenter[0],
+                                    _is_fallback: false,
+                                });
+                            } catch (_) {}
                         }
                     } catch (e) {
                         console.warn('[FarmSatellite] Geocoding fallback failed:', e);
@@ -1412,10 +1504,10 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             // current farm boundary, updates 'user_containment' property on the
             // draw feature, and triggers a re-render to apply data-driven colors.
             const checkAllStampContainment = (updatedFeatureId) => {
-                const turf = window.turf;
                 const farmBoundary = farmBoundaryRef.current;
                 const stampIds = stampDrawIdsRef.current;
-                if (!turf || Object.keys(stampIds).length === 0) return;
+                const bufObs = prepareBufferedObstacles(obstaclesRef.current);
+                if (Object.keys(stampIds).length === 0) return;
                 Object.entries(stampIds).forEach(([drawId, meta]) => {
                     try {
                         const feat = draw.get(drawId);
@@ -1423,24 +1515,14 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         const blockPoly = { type: 'Feature', properties: {}, geometry: feat.geometry };
                         let containment = 'inside';
                         if (!allowOverlapRef.current) {
-                            // Use vertex-outside test (same as handleDrawUpdate) to avoid
-                            // false 'outside' on blocks that merely touch the boundary edge.
-                            if (farmBoundary) {
-                                const proposedCoords = blockPoly.geometry.coordinates[0];
-                                const anyVertexOutside = proposedCoords.some(coord => {
-                                    try {
-                                        const pt = turf.point(coord);
-                                        return !turf.booleanPointInPolygon(pt, farmBoundary);
-                                    } catch (_) { return false; }
-                                });
-                                if (anyVertexOutside) containment = 'outside';
+                            if (farmBoundary && !isPolygonContainedInBoundary(blockPoly, farmBoundary, bufObs)) {
+                                containment = 'outside';
                             }
                             if (containment === 'inside') {
-                                // Check intersection with all other blocks
                                 for (const block of blocksRef.current) {
                                     if (!block.geometry || block.id === meta.blockId) continue;
                                     try {
-                                        const intersection = turf.intersect(blockPoly, { type: 'Feature', properties: {}, geometry: block.geometry });
+                                        const intersection = turf.intersect(turf.featureCollection([blockPoly, { type: 'Feature', properties: {}, geometry: block.geometry }]));
                                         if (intersection && turf.area(intersection) > 0.01) {
                                             containment = 'outside';
                                             break;
@@ -1507,10 +1589,10 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 }
 
                 if (nonStampFeatures.length > 0) {
-                    // Use last non-stamp polygon as the farm boundary
+                    // Use last non-stamp polygon as the farm boundary (preserve .id for HUD lookup)
                     farmFeat = nonStampFeatures[nonStampFeatures.length - 1];
                     lastValidBoundaryRef.current = farmFeat.geometry; // track last valid
-                    farmBoundaryRef.current = { type: 'Feature', properties: {}, geometry: farmFeat.geometry };
+                    farmBoundaryRef.current = { id: farmFeat.id, type: 'Feature', properties: {}, geometry: farmFeat.geometry };
                     savePolygon('farm_total', farmFeat.geometry);
                 } else {
                     farmBoundaryRef.current = null;
@@ -1556,24 +1638,12 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         }
                         // ─────────────────────────────────────────────────────
                         let isValid = true;
-                        const turf = window.turf;
+                        const bufObs = prepareBufferedObstacles(obstaclesRef.current);
 
-                        if (turf && !allowOverlapRef.current) {
+                        if (!allowOverlapRef.current) {
                             const proposed = { type: 'Feature', properties: {}, geometry: f.geometry };
-                            // Use vertex-outside test instead of booleanContains:
-                            // booleanContains returns false even when a polygon merely *touches*
-                            // a boundary edge (not crossing it), which caused false-positive alerts
-                            // on clean moves near the farm boundary.
-                            if (farmBoundaryRef.current) {
-                                const farmPoly = farmBoundaryRef.current;
-                                const proposedCoords = proposed.geometry.coordinates[0];
-                                const anyVertexOutside = proposedCoords.some(coord => {
-                                    try {
-                                        const pt = turf.point(coord);
-                                        return !turf.booleanPointInPolygon(pt, farmPoly);
-                                    } catch (_) { return false; }
-                                });
-                                if (anyVertexOutside) isValid = false;
+                            if (farmBoundaryRef.current && !isPolygonContainedInBoundary(proposed, farmBoundaryRef.current, bufObs)) {
+                                isValid = false;
                             }
                             if (isValid) {
                                 for (const block of blocksRef.current) {
@@ -1581,14 +1651,13 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                     try {
                                         if (block.inputMode === 'autofill' && block.bedGeometries) {
                                             for (const bedGeo of block.bedGeometries) {
-                                                const intersection = turf.intersect(proposed, { type: 'Feature', properties: {}, geometry: bedGeo });
-                                                // Only flag if there is a real area overlap, not just a shared edge
+                                                const intersection = turf.intersect(turf.featureCollection([proposed, { type: 'Feature', properties: {}, geometry: bedGeo }]));
                                                 if (intersection && turf.area(intersection) > 0.01) {
                                                     isValid = false; break;
                                                 }
                                             }
                                         } else {
-                                            const intersection = turf.intersect(proposed, { type: 'Feature', properties: {}, geometry: block.geometry });
+                                            const intersection = turf.intersect(turf.featureCollection([proposed, { type: 'Feature', properties: {}, geometry: block.geometry }]));
                                             if (intersection && turf.area(intersection) > 0.01) {
                                                 isValid = false;
                                             }
@@ -1666,7 +1735,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                 } finally {
                                     isProgrammaticAdd.current = false;
                                 }
-                                window.alert("Overlapping boundaries are not allowed. Check 'Allow Overlapping Boundaries' to enable this.");
+                                showToast("Overlapping boundaries or obstacle intersections are not allowed. Enable 'Allow Overlapping Boundaries' to override.", 'warn');
                             }
                         }
                     }
@@ -1880,15 +1949,14 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             // Load existing block polygons + stamp layers
             map.on('load', () => {
                 setMapReady(true);
-                // Capture pre-mutation snapshot on every mousedown so that
-                // draw.create / draw.update / draw.delete always have a before-state to rewind to.
-                map.getCanvas().addEventListener('mousedown', capturePreSnap);
-                // ALSO capture on the document so that Mapbox Draw's trash button
-                // (which sits outside the canvas in a separate .mapboxgl-ctrl-group DOM element
-                // and does NOT bubble a mousedown to the canvas) is covered.
+                // Capture pre-mutation snapshot on every mousedown
+                const canvasEl = map.getCanvas();
+                canvasEl.addEventListener('mousedown', capturePreSnap);
                 document.addEventListener('mousedown', capturePreSnap, true);
-                docPreSnapCleanupRef.current = () =>
+                docPreSnapCleanupRef.current = () => {
+                    canvasEl.removeEventListener('mousedown', capturePreSnap);
                     document.removeEventListener('mousedown', capturePreSnap, true);
+                };
 
                 // Restore farm boundary
                 const polygons = loadPolygons();
@@ -1909,7 +1977,8 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                             }
                         }
                         const ids = drawRef.current.add(feat);
-                        farmBoundaryRef.current = feat;
+                        farmBoundaryRef.current = { ...feat, id: ids[0] };
+                        lastValidBoundaryRef.current = feat.geometry;
                         setActiveFeatureId(ids[0]);
                         const sqFt = polygonAreaSqFt(feat.geometry.coordinates[0]);
                         setDrawnSqFt(sqFt);
@@ -2030,10 +2099,16 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     const block = blocksRef.current.find(b => b.id === clickedId);
                     if (block && block.geometry) {
                         if (block.inputMode === 'autofill') {
-                            if (window.confirm(`Delete auto-fill block "${block.name}"?`)) {
-                                deleteBlock(block.id);
-                                setBlocks(loadBlocksForPlan(planId));
-                            }
+                            setConfirmModal({
+                                title: 'Delete Auto-Fill Block',
+                                message: `Delete auto-fill block "${block.name}"?`,
+                                confirmLabel: 'Delete',
+                                onConfirm: () => {
+                                    deleteBlock(block.id);
+                                    setBlocks(loadBlocksForPlan(planId));
+                                    showToast(`Deleted "${block.name}".`, 'info');
+                                },
+                            });
                             return;
                         }
                     }
@@ -2086,7 +2161,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
 
                     // ONLY hijack the boundary ref if we are explicitly in Auto-Fill mode
                     if (stampModeRef.current === 'auto_fill') {
-                        farmBoundaryRef.current = { type: 'Feature', properties: {}, geometry: feat.geometry };
+                        farmBoundaryRef.current = { id: ids[0], type: 'Feature', properties: {}, geometry: feat.geometry };
                     }
 
                     activeBlockIdRef.current = blockId;
@@ -2094,6 +2169,65 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     setShowPanel(true);
                 });
 
+                // ── Add P2 Obstacle, P4a Measure, and P3 GPS Walk layers ──
+                if (!map.getSource('obstacle-source')) {
+                    map.addSource('obstacle-source', {
+                        type: 'geojson',
+                        data: { type: 'FeatureCollection', features: [] },
+                    });
+                    map.addLayer({
+                        id: 'obstacle-fill',
+                        type: 'fill',
+                        source: 'obstacle-source',
+                        paint: { 'fill-color': '#C62828', 'fill-opacity': 0.30 },
+                    });
+                    map.addLayer({
+                        id: 'obstacle-line',
+                        type: 'line',
+                        source: 'obstacle-source',
+                        paint: { 'line-color': '#B71C1C', 'line-width': 2, 'line-dasharray': [4, 2] },
+                    });
+                }
+                if (!map.getSource('measure-source')) {
+                    map.addSource('measure-source', {
+                        type: 'geojson',
+                        data: { type: 'FeatureCollection', features: [] },
+                    });
+                    map.addLayer({
+                        id: 'measure-line',
+                        type: 'line',
+                        source: 'measure-source',
+                        filter: ['==', '$type', 'LineString'],
+                        paint: { 'line-color': '#0288D1', 'line-width': 3, 'line-dasharray': [3, 2] },
+                    });
+                    map.addLayer({
+                        id: 'measure-pts',
+                        type: 'circle',
+                        source: 'measure-source',
+                        filter: ['==', '$type', 'Point'],
+                        paint: { 'circle-radius': 5, 'circle-color': '#0288D1', 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 2 },
+                    });
+                }
+                if (!map.getSource('gps-track-source')) {
+                    map.addSource('gps-track-source', {
+                        type: 'geojson',
+                        data: { type: 'FeatureCollection', features: [] },
+                    });
+                    map.addLayer({
+                        id: 'gps-track-line',
+                        type: 'line',
+                        source: 'gps-track-source',
+                        filter: ['==', '$type', 'LineString'],
+                        paint: { 'line-color': '#7B1FA2', 'line-width': 3 },
+                    });
+                    map.addLayer({
+                        id: 'gps-track-pts',
+                        type: 'circle',
+                        source: 'gps-track-source',
+                        filter: ['==', '$type', 'Point'],
+                        paint: { 'circle-radius': 5, 'circle-color': '#AB47BC', 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 2 },
+                    });
+                }
                 // Always prepare stamp layers (hidden until mode activated)
                 ensureStampLayers(map);
 
@@ -2253,12 +2387,11 @@ export default function FarmSatelliteScreen({ navigation, route }) {
 
             const moveHandler = (e) => {
                 if (stampModeRef.current !== 'stamp') return;
-                const turf = window.turf;
                 let { lng, lat: lt } = e.lngLat;
                 const { widthFt, lengthFt, orientation } = stampParamsRef.current;
 
-                // ── Magnetic alignment snap ───────────────────────────────
-                const SNAP_THRESH = 0.000005;
+                // ── Zoom-aware magnetic alignment snap (~10px / min 3ft) ──
+                const SNAP_THRESH = computeZoomAwareSnapDeg(map, lt);
                 const snapLines = [];
                 const FT_TO_M = 0.3048;
                 const halfW = ((orientation === 'NS' ? widthFt : lengthFt) * FT_TO_M) / 2;
@@ -2365,22 +2498,22 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 const poly = buildStampPolygon(lng, lt, widthFt, lengthFt, orientation);
                 if (!poly) return;
 
-                // ── Validity check ────────────────────────────────────────
+                // ── Validity check (area-difference + obstacles) ──────────
                 let isValid = true;
-                if (turf && !allowOverlapRef.current) {
+                if (!allowOverlapRef.current) {
                     const proposed = { type: 'Feature', properties: {}, geometry: poly };
-                    // Must be strictly inside farm boundary (if one exists)
-                    if (farmBoundaryRef.current && !turf.booleanContains(farmBoundaryRef.current, proposed)) {
+                    const bufObs = prepareBufferedObstacles(obstaclesRef.current);
+                    if (farmBoundaryRef.current && !isPolygonContainedInBoundary(proposed, farmBoundaryRef.current, bufObs)) {
                         isValid = false;
                     }
-                    // Must not intersect any other existing blocks
                     if (isValid) {
                         for (const block of blocksRef.current) {
                             if (!block.geometry) continue;
                             try {
-                                if (turf.intersect(proposed, { type: 'Feature', properties: {}, geometry: block.geometry })) { 
-                                    isValid = false; 
-                                    break; 
+                                const inter = turf.intersect(turf.featureCollection([proposed, { type: 'Feature', properties: {}, geometry: block.geometry }]));
+                                if (inter && turf.area(inter) > 0.01) {
+                                    isValid = false;
+                                    break;
                                 }
                             } catch (_) {}
                         }
@@ -2419,17 +2552,20 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 if (!poly) return;
 
                 // ── Validity gate — block invalid drops ───────────────────
-                const turf = window.turf;
-                if (turf && !allowOverlapRef.current) {
+                if (!allowOverlapRef.current) {
                     const proposed = { type: 'Feature', properties: {}, geometry: poly };
-                    if (farmBoundaryRef.current && !turf.booleanContains(farmBoundaryRef.current, proposed)) {
-                        return; // Reject drop
+                    const bufObs = prepareBufferedObstacles(obstaclesRef.current);
+                    if (farmBoundaryRef.current && !isPolygonContainedInBoundary(proposed, farmBoundaryRef.current, bufObs)) {
+                        showToast('Block must stay inside the farm boundary and outside exclusion zones.', 'warn');
+                        return;
                     }
                     for (const block of blocksRef.current) {
                         if (!block.geometry) continue;
                         try {
-                            if (turf.intersect(proposed, { type: 'Feature', properties: {}, geometry: block.geometry })) {
-                                return; // Reject drop
+                            const inter = turf.intersect(turf.featureCollection([proposed, { type: 'Feature', properties: {}, geometry: block.geometry }]));
+                            if (inter && turf.area(inter) > 0.01) {
+                                showToast('Block overlaps an existing block.', 'warn');
+                                return;
                             }
                         } catch (_) {}
                     }
@@ -2442,10 +2578,10 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 // Store all stamp data and open the name prompt modal
                 const farmBoundary = farmBoundaryRef.current;
                 let initialContainment = 'none';
-                const turf2 = window.turf;
-                if (turf2 && farmBoundary) {
+                if (farmBoundary) {
                     const blockFeat = { type: 'Feature', properties: {}, geometry: poly };
-                    initialContainment = turf2.booleanContains(farmBoundary, blockFeat) ? 'inside' : 'outside';
+                    const bufObs = prepareBufferedObstacles(obstaclesRef.current);
+                    initialContainment = isPolygonContainedInBoundary(blockFeat, farmBoundary, bufObs) ? 'inside' : 'outside';
                 }
                 pendingStampRef.current = { poly, widthFt, lengthFt, orientation, initialContainment };
                 setPendingBlockName(defaultName);
@@ -2456,13 +2592,14 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             stampClickHandlerRef.current = clickHandler;
             map.on('mousemove', moveHandler);
 
-            // Attach native canvas click listener to bypass Mapbox Draw event interception
-            // without blocking the stamp controls panel via a React overlay.
+            // Attach native canvas click + touchend listeners for desktop + mobile parity
             const canvas = map.getCanvas();
             const nativeClickHandler = (domEvent) => {
                 const rect = canvas.getBoundingClientRect();
-                const x = domEvent.clientX - rect.left;
-                const y = domEvent.clientY - rect.top;
+                const pt = domEvent.changedTouches ? domEvent.changedTouches[0] : domEvent;
+                if (!pt) return;
+                const x = pt.clientX - rect.left;
+                const y = pt.clientY - rect.top;
                 const lngLat = map.unproject([x, y]);
                 try {
                     clickHandler({ point: [x, y], lngLat });
@@ -2471,6 +2608,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 }
             };
             canvas.addEventListener('click', nativeClickHandler);
+            canvas.addEventListener('touchend', nativeClickHandler);
             stampNativeClickRef.current = { canvas, handler: nativeClickHandler };
         } else {
             // Draw mode: clear stamp preview, restore cursor and interactivity
@@ -2491,6 +2629,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             if (stampClickHandlerRef.current) map.off('click', stampClickHandlerRef.current);
             if (stampNativeClickRef.current) {
                 stampNativeClickRef.current.canvas.removeEventListener('click', stampNativeClickRef.current.handler);
+                stampNativeClickRef.current.canvas.removeEventListener('touchend', stampNativeClickRef.current.handler);
                 stampNativeClickRef.current = null;
             }
         };
@@ -2508,19 +2647,27 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 docPreSnapCleanupRef.current();
                 docPreSnapCleanupRef.current = null;
             }
+            if (gpsWatchIdRef.current !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
+                navigator.geolocation.clearWatch(gpsWatchIdRef.current);
+                gpsWatchIdRef.current = null;
+            }
+            if (toastTimerRef.current) {
+                clearTimeout(toastTimerRef.current);
+                toastTimerRef.current = null;
+            }
         };
     }, [token, initMap]);
 
     // ── Auto-zoom to saved blocks on initial load only ────
     useEffect(() => {
-        if (!mapReady || !mapRef.current || !window.turf || hasInitiallyZoomedRef.current) return;
+        if (!mapReady || !mapRef.current || hasInitiallyZoomedRef.current) return;
         try {
             const features = blocks
                 .filter(b => b.geometry)
                 .map(b => ({ type: 'Feature', properties: {}, geometry: b.geometry }));
             if (features.length === 0) return;
-            const fc = window.turf.featureCollection(features);
-            const bbox = window.turf.bbox(fc);
+            const fc = turf.featureCollection(features);
+            const bbox = turf.bbox(fc);
             mapRef.current.fitBounds(bbox, { padding: 50, maxZoom: 18 });
             hasInitiallyZoomedRef.current = true;
         } catch (_) { /* turf may throw on degenerate geometries */ }
@@ -2583,11 +2730,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             const usedNames = getUsedBlockNames();
             if (usedNames.has(trimmedName.toLowerCase())) {
                 const msg = `"${trimmedName}" is already in use. Please choose a different name.`;
-                if (Platform.OS === 'web') {
-                    window.alert(msg);
-                } else {
-                    import('react-native').then(({ Alert }) => Alert.alert('Duplicate Name', msg));
-                }
+                showToast(msg, 'warn');
                 return; // Abort save, keep modal open
             }
         }
@@ -2749,51 +2892,48 @@ export default function FarmSatelliteScreen({ navigation, route }) {
         const feature = data?.features?.find(f => f.id === activeFeatureId) ?? data?.features?.[0];
         const geometry = feature?.geometry ?? null;
 
-        // Collect unique names via prompt loop
-        const collectedNames = [];
-        let i = 0;
-        while (i < count) {
-            const raw = window.prompt(
-                `Enter name for new block ${i + 1} of ${count}:`
-            );
-            if (raw === null) return; // user cancelled
-            const name = raw.trim();
+        // Open in-app multi-block naming modal (no window.prompt / window.alert)
+        const defaults = Array.from({ length: count }, (_, idx) => {
+            try { return generateUniqueBlockName(); } catch { return `Block ${idx + 1}`; }
+        });
+        setMultiBlockModal({ count, perBlock, geometry, names: defaults });
+    };
+
+    const confirmMultiBlockModal = () => {
+        if (!multiBlockModal) return;
+        const { count, perBlock, geometry, names } = multiBlockModal;
+        const usedNames = getUsedBlockNames();
+        const cleaned = [];
+        const seenLower = new Set();
+        for (let i = 0; i < count; i++) {
+            const name = (names[i] || '').trim();
             if (!name) {
-                window.alert('Block name cannot be empty. Please try again.');
-                continue;
+                showToast(`Block ${i + 1} name cannot be empty.`, 'warn');
+                return;
             }
-            // Check against global registry + names already collected in this batch
-            const usedNames = getUsedBlockNames();
-            const isDuplicate =
-                usedNames.has(name.toLowerCase()) ||
-                collectedNames.some(n => n.toLowerCase() === name.toLowerCase());
-            if (isDuplicate) {
-                window.alert(`"${name}" is already in use. Please choose a different name.`);
-                continue;
+            const low = name.toLowerCase();
+            if (usedNames.has(low) || seenLower.has(low)) {
+                showToast(`"${name}" is already in use. Choose a unique name.`, 'warn');
+                return;
             }
-            collectedNames.push(name);
-            i++;
+            seenLower.add(low);
+            cleaned.push(name);
         }
-
-        // Save farm boundary polygon
         if (geometry) savePolygon('farm_total', geometry);
-
-        // Generate and save each block
-        collectedNames.forEach(name => {
+        cleaned.forEach(name => {
             const id = generateBlockId();
-            const rawBlock = {
+            const block = normalizeBlock({
                 id,
                 name,
                 planId: planId ?? undefined,
-                bedLengthFt: bedLengthFt,
+                bedLengthFt,
                 bedWidthFt: String(parseFloat(drawBedWidthFt) || 2.5),
                 bedCount: String(perBlock),
-            };
-            const block = normalizeBlock(rawBlock);
+            });
             saveBlock(block);
             if (geometry) savePolygon(id, geometry);
         });
-
+        setMultiBlockModal(null);
         setBlocks(loadBlocksForPlan(planId));
         navigation.navigate('FarmDesigner', { farmProfile, planId });
     };
@@ -2830,43 +2970,31 @@ export default function FarmSatelliteScreen({ navigation, route }) {
         const draw = drawRef.current;
         const featureToZoom = draw?.getAll()?.features?.[0] ?? null;
         if (featureToZoom) {
-            // Active drawing exists — zoom to it
             try {
-                const bbox = window.turf?.bbox(window.turf?.featureCollection([featureToZoom]));
+                const bbox = turf.bbox(turf.featureCollection([featureToZoom]));
                 if (bbox) { mapRef.current?.fitBounds(bbox, { padding: 50, maxZoom: 18 }); return; }
             } catch (_) { /* fall through */ }
         }
-        // No active drawing — fall back to saved blocks
         const savedFeatures = blocks
             .filter(b => b.geometry)
             .map(b => ({ type: 'Feature', properties: {}, geometry: b.geometry }));
         if (savedFeatures.length > 0) {
             try {
-                const bbox = window.turf?.bbox(window.turf?.featureCollection(savedFeatures));
+                const bbox = turf.bbox(turf.featureCollection(savedFeatures));
                 if (bbox) { mapRef.current?.fitBounds(bbox, { padding: 50, maxZoom: 18 }); return; }
             } catch (_) { /* fall through */ }
         }
-        // Nothing to zoom to
-        window.alert('No farm blocks found. Draw a block or save one first.');
+        showToast('No farm blocks found. Draw a boundary or save a block first.', 'info');
     };
 
-    // ── Auto-fill beds ────────────────────────────────────────────────────────
-    //
-    // Boundary selection priority:
-    //   1. An explicitly selected feature in MapboxDraw (user clicked a polygon).
-    //   2. All stamp blocks (individual bed polygons) in stampDrawIdsRef — this is
-    //      the normal case: the user has drawn blocks, switches to Auto-Fill, and
-    //      expects beds to appear *inside those blocks*, not the outer farm perimeter.
-    //   3. The outer farm boundary (farmBoundaryRef) as a last resort when no stamp
-    //      blocks have been placed yet.
     const handleAutoFill = useCallback(() => {
-        const turf = window.turf;
         const packOpts = {
             bedLengthFt: parseFloat(afTargetBedLengthFt) || 100,
             bedWidthFt:  parseFloat(afTargetBedWidthFt)  || 2.5,
             pathWidthFt: parseFloat(afPathWidthFt)        || 2,
             maximize: afMaximize,
             preferredOrientation: afPreferredOrientation,
+            obstacles: obstaclesRef.current || [],
         };
 
         // Helper: run packBeds on one boundary polygon and return colored bed features.
@@ -2982,7 +3110,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
         // Used when no stamp blocks exist yet — the original single-polygon workflow.
         const farmBoundary = farmBoundaryRef.current;
         if (!farmBoundary) {
-            window.alert('Draw a farm boundary or place block stamps first, then run Auto-Fill Beds.');
+            showToast('Draw a farm boundary or place block stamps first, then run Auto-Fill Beds.', 'warn');
             return;
         }
         setAutofillRunning(true);
@@ -3061,7 +3189,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
         // can't allow a name that was just saved by another flow.
         const _usedForAutofill = getUsedBlockNames(activeBlockIdRef.current /* exclude self if editing */);
         if (_usedForAutofill.has(name.toLowerCase())) {
-            window.alert('⚠️ A block with this name already exists. Please choose a unique name.');
+            showToast('A block with this name already exists. Please choose a unique name.', 'warn');
             return;
         }
 
@@ -3121,7 +3249,216 @@ export default function FarmSatelliteScreen({ navigation, route }) {
 
         // Silent save - simply clear the preview state
         handleClearAutofill();
-    }, [autofillBeds, autofillOrientation, autofillBlockName, autofillSourceGeometry, afTargetBedLengthFt, afTargetBedWidthFt, afPathWidthFt, planId, blocks, handleClearAutofill]);
+        showToast(`Saved block "${name}" (${customBedLengths.length} beds).`, 'success');
+    }, [autofillBeds, autofillOrientation, autofillBlockName, autofillSourceGeometry, afTargetBedLengthFt, afTargetBedWidthFt, afPathWidthFt, planId, blocks, handleClearAutofill, showToast]);
+
+    // ── Sync P2 Obstacle layer + P4a Measure layer + click handlers ──────────
+    useEffect(() => {
+        const map = mapRef.current;
+        if (!map || !mapReady) return;
+        const obsSrc = map.getSource('obstacle-source');
+        if (obsSrc) {
+            const features = obstacles
+                .filter(o => o.geometry)
+                .map(o => ({ type: 'Feature', properties: { id: o.id, type: o.type, bufferFt: o.bufferFt }, geometry: o.geometry }));
+            if (obstaclePoints.length >= 3) {
+                const ring = [...obstaclePoints, obstaclePoints[0]];
+                features.push({ type: 'Feature', properties: { draft: true }, geometry: { type: 'Polygon', coordinates: [ring] } });
+            }
+            obsSrc.setData({ type: 'FeatureCollection', features });
+        }
+    }, [obstacles, obstaclePoints, mapReady]);
+
+    useEffect(() => {
+        const map = mapRef.current;
+        if (!map || !mapReady) return;
+        const mSrc = map.getSource('measure-source');
+        if (mSrc) {
+            const features = measurePoints.map(pt => turf.point(pt));
+            if (measurePoints.length >= 2) {
+                features.push(turf.lineString(measurePoints));
+            }
+            mSrc.setData({ type: 'FeatureCollection', features });
+        }
+    }, [measurePoints, mapReady]);
+
+    useEffect(() => {
+        const map = mapRef.current;
+        if (!map || !mapReady || (mapMode !== 'measure' && mapMode !== 'obstacle')) return;
+        map.getCanvas().style.cursor = 'crosshair';
+        const onTap = (e) => {
+            const coord = [e.lngLat.lng, e.lngLat.lat];
+            if (mapMode === 'measure') {
+                setMeasurePoints(prev => [...prev, coord]);
+            } else if (mapMode === 'obstacle') {
+                setObstaclePoints(prev => [...prev, coord]);
+            }
+        };
+        map.on('click', onTap);
+        return () => {
+            map.off('click', onTap);
+            if (map.getCanvas()) map.getCanvas().style.cursor = '';
+        };
+    }, [mapMode, mapReady]);
+
+    const commitDraftObstacle = () => {
+        if (obstaclePoints.length < 3) {
+            showToast('Tap at least 3 corners to create an exclusion zone.', 'warn');
+            return;
+        }
+        pushHistory();
+        const ring = [...obstaclePoints, obstaclePoints[0]];
+        const newObs = {
+            id: `obs_${Date.now()}`,
+            type: obstacleType,
+            bufferFt: Math.max(0, parseFloat(obstacleBufferFt) || 0),
+            geometry: { type: 'Polygon', coordinates: [ring] },
+        };
+        const updated = [...obstacles, newObs];
+        setObstacles(updated);
+        saveObstaclesForPlan(planId, updated);
+        setObstaclePoints([]);
+        showToast(`${obstacleType} exclusion zone saved (${newObs.bufferFt} ft buffer).`, 'success');
+    };
+
+    const deleteObstacleById = (obsId) => {
+        pushHistory();
+        const updated = obstacles.filter(o => o.id !== obsId);
+        setObstacles(updated);
+        saveObstaclesForPlan(planId, updated);
+        showToast('Exclusion zone removed.', 'info');
+    };
+
+    // ── P3 Approximate GPS Field Walk / Pin-Drop handlers ────────────────────
+    const syncGpsTrackLayer = useCallback(() => {
+        const map = mapRef.current;
+        const src = map?.getSource('gps-track-source');
+        if (!src || !gpsTrackerRef.current) return;
+        const pts = gpsTrackerRef.current.getState().acceptedPoints;
+        const features = pts.map(p => turf.point([p.lon, p.lat]));
+        if (pts.length >= 2) {
+            features.push(turf.lineString(pts.map(p => [p.lon, p.lat])));
+        }
+        src.setData({ type: 'FeatureCollection', features });
+        setGpsPointCount(pts.length);
+    }, []);
+
+    const startGpsWalk = () => {
+        if (typeof navigator === 'undefined' || !navigator.geolocation) {
+            showToast('GPS geolocation is not available in this browser.', 'error');
+            return;
+        }
+        if (!gpsTrackerRef.current) {
+            gpsTrackerRef.current = createGpsTracker({ warnAccuracyM: 8, rejectAccuracyM: 15 });
+        } else {
+            gpsTrackerRef.current.reset();
+        }
+        setGpsPendingResult(null);
+        setGpsWarning(null);
+        setGpsPaused(false);
+        setGpsActive(true);
+        gpsWatchIdRef.current = navigator.geolocation.watchPosition(
+            (pos) => {
+                const { latitude, longitude, accuracy } = pos.coords;
+                const res = gpsTrackerRef.current.ingestFix({
+                    lat: latitude,
+                    lon: longitude,
+                    accuracy,
+                    timestamp: pos.timestamp,
+                });
+                setGpsAccuracyM(Math.round(accuracy * 10) / 10);
+                if (res.status === 'rejected_accuracy') {
+                    setGpsWarning(`Fix ignored: poor accuracy (±${Math.round(accuracy)} m > 15 m limit).`);
+                } else if (res.accuracyWarning) {
+                    setGpsWarning(`Caution: moderate GPS uncertainty (±${Math.round(accuracy)} m).`);
+                } else {
+                    setGpsWarning(null);
+                }
+                syncGpsTrackLayer();
+            },
+            (err) => {
+                setGpsWarning(`GPS error: ${err.message}`);
+                showToast(`GPS error: ${err.message}`, 'error');
+            },
+            { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 }
+        );
+    };
+
+    const stopGpsWatch = () => {
+        if (gpsWatchIdRef.current !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
+            navigator.geolocation.clearWatch(gpsWatchIdRef.current);
+            gpsWatchIdRef.current = null;
+        }
+        setGpsActive(false);
+    };
+
+    const toggleGpsPause = () => {
+        if (!gpsTrackerRef.current) return;
+        if (gpsTrackerRef.current.isPaused()) {
+            gpsTrackerRef.current.resume();
+            setGpsPaused(false);
+        } else {
+            gpsTrackerRef.current.pause();
+            setGpsPaused(true);
+        }
+    };
+
+    const dropGpsCornerPin = () => {
+        if (!gpsTrackerRef.current) {
+            showToast('Start GPS walk first to acquire fixes.', 'warn');
+            return;
+        }
+        const res = gpsTrackerRef.current.dropCornerPin();
+        if (!res.ok) {
+            showToast(res.reason, 'warn');
+            return;
+        }
+        syncGpsTrackLayer();
+        showToast(`Corner pin dropped (averaged ${res.sampleCount} fix(es)).`, 'success');
+    };
+
+    const finishGpsWalk = () => {
+        if (!gpsTrackerRef.current) return;
+        const result = gpsTrackerRef.current.finalizePolygon();
+        if (!result.ok) {
+            showToast(result.reason, 'warn');
+            return;
+        }
+        stopGpsWatch();
+        setGpsPendingResult(result);
+    };
+
+    const commitGpsBoundary = () => {
+        if (!gpsPendingResult?.polygon || !drawRef.current) return;
+        pushHistory();
+        const geom = gpsPendingResult.polygon.geometry;
+        isProgrammaticAdd.current = true;
+        let ids = [];
+        try {
+            ids = drawRef.current.add({ type: 'Feature', properties: {}, geometry: geom });
+        } finally {
+            isProgrammaticAdd.current = false;
+        }
+        farmBoundaryRef.current = { id: ids?.[0] ?? null, type: 'Feature', properties: {}, geometry: geom };
+        lastValidBoundaryRef.current = geom;
+        savePolygon('farm_total', geom);
+        setDrawnSqFt(gpsPendingResult.areaSqFt);
+        setShowPanel(true);
+        setGpsPendingResult(null);
+        setMapMode('draw');
+        showToast('Approximate GPS boundary saved. Refine corners manually if needed.', 'success');
+    };
+
+    // Derived net tillable area & measurement readout
+    const netTillableSqFt = farmBoundaryRef.current?.geometry
+        ? computeNetTillableSqFt(farmBoundaryRef.current, obstacles)
+        : 0;
+    const measureTotalFt = measurePoints.length >= 2
+        ? Math.round(turf.length(turf.lineString(measurePoints), { units: 'feet' }) * 10) / 10
+        : 0;
+    const measureAreaSqFt = measurePoints.length >= 3
+        ? Math.round(turf.area(turf.polygon([[...measurePoints, measurePoints[0]]])) * 10.7639104167)
+        : 0;
 
     // ── Non-web ───────────────────────────────────────────────────────────────
     if (Platform.OS !== 'web') {
@@ -3228,16 +3565,16 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 }
             />
 
-            {/* Mode Toggle Bar */}
+            {/* Mode Toggle Bar (horizontal scroll friendly on mobile) */}
             {token && (
-                <View style={styles.modeToggleBar}>
+                <View style={[styles.modeToggleBar, isMobileViewport && { flexWrap: 'wrap', gap: 6, paddingHorizontal: 8 }]}>
                     <TouchableOpacity
                         id="mode-draw-boundary"
                         style={[styles.modeToggleBtn, mapMode === 'draw' && styles.modeToggleBtnActive]}
                         onPress={() => setMapMode('draw')}
                     >
                         <Text style={[styles.modeToggleBtnText, mapMode === 'draw' && styles.modeToggleBtnTextActive]}>
-                            ✏️  Draw Farm Boundary
+                            ✏️ Draw
                         </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
@@ -3246,7 +3583,34 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         onPress={() => setMapMode('stamp')}
                     >
                         <Text style={[styles.modeToggleBtnText, mapMode === 'stamp' && styles.modeToggleBtnTextActive]}>
-                            📐  Stamp Blocks
+                            📐 Stamp
+                        </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        id="mode-obstacle-zones"
+                        style={[styles.modeToggleBtn, mapMode === 'obstacle' && { backgroundColor: '#B71C1C', borderColor: '#B71C1C' }]}
+                        onPress={() => setMapMode(mapMode === 'obstacle' ? 'draw' : 'obstacle')}
+                    >
+                        <Text style={[styles.modeToggleBtnText, mapMode === 'obstacle' && styles.modeToggleBtnTextActive]}>
+                            🚧 Exclusions{obstacles.length > 0 ? ` (${obstacles.length})` : ''}
+                        </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        id="mode-measure-ruler"
+                        style={[styles.modeToggleBtn, mapMode === 'measure' && { backgroundColor: '#0288D1', borderColor: '#0288D1' }]}
+                        onPress={() => setMapMode(mapMode === 'measure' ? 'draw' : 'measure')}
+                    >
+                        <Text style={[styles.modeToggleBtnText, mapMode === 'measure' && styles.modeToggleBtnTextActive]}>
+                            📏 Measure
+                        </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        id="mode-gps-walk"
+                        style={[styles.modeToggleBtn, mapMode === 'gps_walk' && { backgroundColor: '#7B1FA2', borderColor: '#7B1FA2' }]}
+                        onPress={() => setMapMode(mapMode === 'gps_walk' ? 'draw' : 'gps_walk')}
+                    >
+                        <Text style={[styles.modeToggleBtnText, mapMode === 'gps_walk' && styles.modeToggleBtnTextActive]}>
+                            🛰 GPS Walk
                         </Text>
                     </TouchableOpacity>
                     {/* Auto-Fill mode toggle */}
@@ -3263,7 +3627,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                             styles.modeToggleBtnText,
                             mapMode === 'auto_fill' && styles.modeToggleBtnTextActive,
                         ]}>
-                            🌱 Auto-Fill Beds
+                            🌱 Auto-Fill
                         </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
@@ -3275,7 +3639,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                             setMapReady(false);
                         }}
                     >
-                        <Text style={styles.manageTokenBtnText}>🔑 Manage Token</Text>
+                        <Text style={styles.manageTokenBtnText}>🔑 Token</Text>
                     </TouchableOpacity>
                 </View>
             )}
@@ -3595,37 +3959,57 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         </View>
                     )}
 
-                    {/* Drawing results panel */}
+                    {/* Drawing results panel (responsive collapsible sheet on <768px) */}
                     {showPanel && mapMode === 'draw' && (
-                        <View style={styles.panelContainer}>
-                            <DrawingPanel
-                                sqFt={drawnSqFt}
-                                bedLengthFt={bedLengthFt}
-                                setBedLengthFt={setBedLengthFt}
-                                bedWidthFt={drawBedWidthFt}
-                                setBedWidthFt={setDrawBedWidthFt}
-                                pathWidthFt={drawPathWidthFt}
-                                setPathWidthFt={setDrawPathWidthFt}
-                                suggestedBeds={suggestedBeds}
-                                nsCount={livePackedBeds.ns}
-                                ewCount={livePackedBeds.ew}
-                                onCreateBlock={handleCreateBlock}
-                                onCreateMultipleBlocks={handleCreateMultipleBlocks}
-                                onClear={handleClearDraw}
-                                isPosLocked={isPosLocked}
-                                setIsPosLocked={handleSetIsPosLocked}
-                                isManipLocked={isManipLocked}
-                                setIsManipLocked={handleSetIsManipLocked}
-                                onMoveBackward={handleMoveBoundaryBackward}
-                                onMoveForward={handleMoveBoundaryForward}
-                                allowOverlap={allowDrawOverlap}
-                                setAllowOverlap={handleSetAllowDrawOverlap}
-                                isSavedBlock={activeFeatureId != null && !!stampDrawIdsRef.current[activeFeatureId]}
-                                onDeleteBlock={() => handleDeleteActiveFeature(activeFeatureId)}
-                                isDraftBlock={isDraftBlock}
-                                setIsDraftBlock={setIsDraftBlock}
-                                onAutoFillShunt={() => setMapMode('auto_fill')}
-                            />
+                        <View style={[styles.panelContainer, isMobileViewport && { left: 8, right: 8, bottom: 8, maxWidth: '100%' }]}>
+                            {isMobileViewport && (
+                                <TouchableOpacity
+                                    style={{ alignItems: 'center', paddingVertical: 6, backgroundColor: '#FAF8F4', borderTopLeftRadius: 12, borderTopRightRadius: 12 }}
+                                    onPress={() => setDrawerExpanded(e => !e)}
+                                >
+                                    <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: '#C5BEAF', marginBottom: 2 }} />
+                                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#2D4F1E' }}>
+                                        {drawerExpanded ? 'Hide Details' : `Show Details (${drawnSqFt.toLocaleString()} sq ft)`}
+                                    </Text>
+                                </TouchableOpacity>
+                            )}
+                            {drawnSqFt > 0 && obstacles.length > 0 && (
+                                <View style={{ backgroundColor: '#FFF3E0', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6, marginBottom: 6 }}>
+                                    <Text style={{ fontSize: 12, color: '#8D3A00', fontWeight: '700' }}>
+                                        Gross: {drawnSqFt.toLocaleString()} sq ft · Net Tillable: {netTillableSqFt.toLocaleString()} sq ft ({obstacles.length} exclusion{obstacles.length === 1 ? '' : 's'})
+                                    </Text>
+                                </View>
+                            )}
+                            {(!isMobileViewport || drawerExpanded) && (
+                                <DrawingPanel
+                                    sqFt={drawnSqFt}
+                                    bedLengthFt={bedLengthFt}
+                                    setBedLengthFt={setBedLengthFt}
+                                    bedWidthFt={drawBedWidthFt}
+                                    setBedWidthFt={setDrawBedWidthFt}
+                                    pathWidthFt={drawPathWidthFt}
+                                    setPathWidthFt={setDrawPathWidthFt}
+                                    suggestedBeds={suggestedBeds}
+                                    nsCount={livePackedBeds.ns}
+                                    ewCount={livePackedBeds.ew}
+                                    onCreateBlock={handleCreateBlock}
+                                    onCreateMultipleBlocks={handleCreateMultipleBlocks}
+                                    onClear={handleClearDraw}
+                                    isPosLocked={isPosLocked}
+                                    setIsPosLocked={handleSetIsPosLocked}
+                                    isManipLocked={isManipLocked}
+                                    setIsManipLocked={handleSetIsManipLocked}
+                                    onMoveBackward={handleMoveBoundaryBackward}
+                                    onMoveForward={handleMoveBoundaryForward}
+                                    allowOverlap={allowDrawOverlap}
+                                    setAllowOverlap={handleSetAllowDrawOverlap}
+                                    isSavedBlock={activeFeatureId != null && !!stampDrawIdsRef.current[activeFeatureId]}
+                                    onDeleteBlock={() => handleDeleteActiveFeature(activeFeatureId)}
+                                    isDraftBlock={isDraftBlock}
+                                    setIsDraftBlock={setIsDraftBlock}
+                                    onAutoFillShunt={() => setMapMode('auto_fill')}
+                                />
+                            )}
                         </View>
                     )}
 
@@ -3661,6 +4045,206 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                     setAllowOverlap={handleSetAllowDrawOverlap}
                                 />
                             )}
+                        </View>
+                    )}
+
+                    {/* P2 Obstacle / Exclusion Zones Panel */}
+                    {mapMode === 'obstacle' && (
+                        <View style={{ position: 'absolute', bottom: 16, right: 16, left: isMobileViewport ? 16 : undefined, width: isMobileViewport ? undefined : 300, backgroundColor: '#FAF8F4', borderRadius: 12, padding: 14, zIndex: 45, borderWidth: 1, borderColor: '#E5DFD3' }}>
+                            <Text style={{ fontWeight: '800', fontSize: 14, color: '#B71C1C', marginBottom: 4 }}>🚧 Exclusion Zones</Text>
+                            <Text style={{ fontSize: 12, color: '#5D5A52', marginBottom: 8 }}>Tap 3+ corners on the map to exclude ponds, trees, buildings, or driveways from Auto-Fill.</Text>
+                            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                                {OBSTACLE_TYPES.map(t => (
+                                    <TouchableOpacity
+                                        key={t}
+                                        onPress={() => setObstacleType(t)}
+                                        style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6, borderWidth: 1, borderColor: obstacleType === t ? '#B71C1C' : '#D0C8B8', backgroundColor: obstacleType === t ? '#FFEBEE' : '#FFFFFF' }}
+                                    >
+                                        <Text style={{ fontSize: 12, fontWeight: '700', color: obstacleType === t ? '#B71C1C' : '#3E3B35' }}>{t}</Text>
+                                    </TouchableOpacity>
+                                ))}
+                            </View>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 8 }}>
+                                <Text style={{ fontSize: 12, color: '#3E3B35', fontWeight: '600' }}>Buffer (ft):</Text>
+                                <TextInput
+                                    value={obstacleBufferFt}
+                                    onChangeText={setObstacleBufferFt}
+                                    keyboardType="numeric"
+                                    style={{ width: 64, borderWidth: 1, borderColor: '#C5BEAF', borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4, backgroundColor: '#FFFFFF', fontSize: 13 }}
+                                />
+                                <Text style={{ fontSize: 12, color: '#7A7467' }}>{obstaclePoints.length} pts</Text>
+                            </View>
+                            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
+                                <TouchableOpacity onPress={commitDraftObstacle} style={{ flex: 1, backgroundColor: '#B71C1C', paddingVertical: 10, borderRadius: 8, alignItems: 'center' }}>
+                                    <Text style={{ color: '#FFF', fontWeight: '700', fontSize: 13 }}>Save Zone</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity onPress={() => setObstaclePoints([])} style={{ paddingHorizontal: 12, paddingVertical: 10, borderRadius: 8, borderWidth: 1, borderColor: '#C5BEAF', alignItems: 'center' }}>
+                                    <Text style={{ color: '#5D5A52', fontWeight: '600', fontSize: 13 }}>Clear</Text>
+                                </TouchableOpacity>
+                            </View>
+                            {obstacles.map(obs => (
+                                <View key={obs.id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4, borderTopWidth: 1, borderTopColor: '#ECE7DC' }}>
+                                    <Text style={{ fontSize: 12, color: '#3E3B35' }}>{obs.type} (+{obs.bufferFt} ft)</Text>
+                                    <TouchableOpacity onPress={() => deleteObstacleById(obs.id)}>
+                                        <Text style={{ fontSize: 12, color: '#B71C1C', fontWeight: '700' }}>Remove</Text>
+                                    </TouchableOpacity>
+                                </View>
+                            ))}
+                        </View>
+                    )}
+
+                    {/* P4a Measurement Ruler Panel */}
+                    {mapMode === 'measure' && (
+                        <View style={{ position: 'absolute', bottom: 16, right: 16, left: isMobileViewport ? 16 : undefined, width: isMobileViewport ? undefined : 270, backgroundColor: '#FAF8F4', borderRadius: 12, padding: 14, zIndex: 45, borderWidth: 1, borderColor: '#B3E5FC' }}>
+                            <Text style={{ fontWeight: '800', fontSize: 14, color: '#0277BD', marginBottom: 4 }}>📏 Measure Distance & Area</Text>
+                            <Text style={{ fontSize: 12, color: '#5D5A52', marginBottom: 8 }}>Tap points on the map to measure run length and enclosed area.</Text>
+                            <Text style={{ fontSize: 15, fontWeight: '800', color: '#01579B' }}>Total: {measureTotalFt.toLocaleString()} ft</Text>
+                            {measurePoints.length >= 3 && (
+                                <Text style={{ fontSize: 13, fontWeight: '700', color: '#0277BD', marginTop: 2 }}>Enclosed: {measureAreaSqFt.toLocaleString()} sq ft</Text>
+                            )}
+                            <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                                <TouchableOpacity onPress={() => setMeasurePoints(p => p.slice(0, -1))} style={{ flex: 1, paddingVertical: 9, borderRadius: 8, borderWidth: 1, borderColor: '#0288D1', alignItems: 'center' }}>
+                                    <Text style={{ color: '#0288D1', fontWeight: '700', fontSize: 12 }}>Undo Pt</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity onPress={() => setMeasurePoints([])} style={{ flex: 1, paddingVertical: 9, borderRadius: 8, backgroundColor: '#0288D1', alignItems: 'center' }}>
+                                    <Text style={{ color: '#FFF', fontWeight: '700', fontSize: 12 }}>Clear</Text>
+                                </TouchableOpacity>
+                            </View>
+                        </View>
+                    )}
+
+                    {/* P3 Approximate GPS Field Walk / Pin-Drop Panel */}
+                    {mapMode === 'gps_walk' && (
+                        <View style={{ position: 'absolute', bottom: 16, right: 16, left: isMobileViewport ? 16 : undefined, width: isMobileViewport ? undefined : 320, backgroundColor: '#FAF8F4', borderRadius: 12, padding: 14, zIndex: 45, borderWidth: 1, borderColor: '#CE93D8' }}>
+                            <Text style={{ fontWeight: '800', fontSize: 14, color: '#6A1B9A', marginBottom: 2 }}>🛰 Approximate GPS Walk</Text>
+                            <Text style={{ fontSize: 11, color: '#7B1FA2', marginBottom: 8 }}>For approximate field boundaries only — refine corners manually before placing beds.</Text>
+                            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8, alignItems: 'center' }}>
+                                <Text style={{ fontSize: 12, fontWeight: '700', color: gpsAccuracyM === null ? '#7A7467' : gpsAccuracyM <= 8 ? '#2E7D32' : gpsAccuracyM <= 15 ? '#EF6C00' : '#C62828' }}>
+                                    {gpsAccuracyM === null ? 'Waiting for GPS…' : `Accuracy: ±${gpsAccuracyM} m (${Math.round(gpsAccuracyM * 3.28084)} ft)`}
+                                </Text>
+                                <Text style={{ fontSize: 12, fontWeight: '700', color: '#3E3B35' }}>{gpsPointCount} pts</Text>
+                            </View>
+                            {gpsWarning && <Text style={{ fontSize: 11, color: '#C62828', marginBottom: 6 }}>{gpsWarning}</Text>}
+                            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                                {!gpsActive ? (
+                                    <TouchableOpacity onPress={startGpsWalk} style={{ flex: 1, backgroundColor: '#7B1FA2', paddingVertical: 10, borderRadius: 8, alignItems: 'center' }}>
+                                        <Text style={{ color: '#FFF', fontWeight: '700', fontSize: 13 }}>Start Walk</Text>
+                                    </TouchableOpacity>
+                                ) : (
+                                    <>
+                                        <TouchableOpacity onPress={toggleGpsPause} style={{ flex: 1, borderWidth: 1, borderColor: '#7B1FA2', paddingVertical: 10, borderRadius: 8, alignItems: 'center' }}>
+                                            <Text style={{ color: '#7B1FA2', fontWeight: '700', fontSize: 12 }}>{gpsPaused ? 'Resume' : 'Pause'}</Text>
+                                        </TouchableOpacity>
+                                        <TouchableOpacity onPress={dropGpsCornerPin} style={{ flex: 1, backgroundColor: '#4A148C', paddingVertical: 10, borderRadius: 8, alignItems: 'center' }}>
+                                            <Text style={{ color: '#FFF', fontWeight: '700', fontSize: 12 }}>Drop Pin</Text>
+                                        </TouchableOpacity>
+                                    </>
+                                )}
+                                <TouchableOpacity onPress={finishGpsWalk} style={{ flexBasis: '100%', backgroundColor: '#2E7D32', paddingVertical: 10, borderRadius: 8, alignItems: 'center', marginTop: 4 }}>
+                                    <Text style={{ color: '#FFF', fontWeight: '700', fontSize: 13 }}>Finish Boundary</Text>
+                                </TouchableOpacity>
+                            </View>
+                        </View>
+                    )}
+
+                    {/* GPS Accuracy Disclosure Modal */}
+                    {gpsPendingResult && (
+                        <View style={styles.modalOverlay}>
+                            <View style={styles.modalCard}>
+                                <Text style={styles.modalTitle}>Confirm Approximate Boundary</Text>
+                                <Text style={styles.modalSubtext}>{gpsPendingResult.accuracyDisclosure}</Text>
+                                <Text style={{ fontSize: 13, fontWeight: '700', color: '#2D4F1E', marginBottom: 6 }}>
+                                    Area: ~{gpsPendingResult.areaSqFt.toLocaleString()} sq ft · {gpsPendingResult.pointCount} vertices
+                                </Text>
+                                {gpsPendingResult.hasSelfIntersection && (
+                                    <Text style={{ fontSize: 12, color: '#C62828', marginBottom: 8 }}>
+                                        ⚠️ Track self-intersects — consider adjusting vertices manually after saving.
+                                    </Text>
+                                )}
+                                <View style={styles.modalButtonRow}>
+                                    <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setGpsPendingResult(null)}>
+                                        <Text style={styles.modalCancelBtnText}>Discard</Text>
+                                    </TouchableOpacity>
+                                    <TouchableOpacity style={styles.modalSaveBtn} onPress={commitGpsBoundary}>
+                                        <Text style={styles.modalSaveBtnText}>Save Approximate Boundary</Text>
+                                    </TouchableOpacity>
+                                </View>
+                            </View>
+                        </View>
+                    )}
+
+                    {/* Reusable Confirm Modal (replaces window.confirm) */}
+                    {confirmModal && (
+                        <View style={styles.modalOverlay}>
+                            <View style={styles.modalCard}>
+                                <Text style={styles.modalTitle}>{confirmModal.title}</Text>
+                                <Text style={styles.modalSubtext}>{confirmModal.message}</Text>
+                                <View style={styles.modalButtonRow}>
+                                    <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setConfirmModal(null)}>
+                                        <Text style={styles.modalCancelBtnText}>Cancel</Text>
+                                    </TouchableOpacity>
+                                    <TouchableOpacity
+                                        style={[styles.modalSaveBtn, { backgroundColor: '#B71C1C' }]}
+                                        onPress={() => { const fn = confirmModal.onConfirm; setConfirmModal(null); fn?.(); }}
+                                    >
+                                        <Text style={styles.modalSaveBtnText}>{confirmModal.confirmLabel || 'Confirm'}</Text>
+                                    </TouchableOpacity>
+                                </View>
+                            </View>
+                        </View>
+                    )}
+
+                    {/* Multi-block Naming Modal (replaces window.prompt) */}
+                    {multiBlockModal && (
+                        <View style={styles.modalOverlay}>
+                            <View style={styles.modalCard}>
+                                <Text style={styles.modalTitle}>Name {multiBlockModal.count} New Blocks</Text>
+                                <Text style={styles.modalSubtext}>~{multiBlockModal.perBlock} beds each</Text>
+                                <ScrollView style={{ maxHeight: 220, marginBottom: 10 }}>
+                                    {multiBlockModal.names.map((val, idx) => (
+                                        <TextInput
+                                            key={idx}
+                                            style={[styles.modalInput, { marginBottom: 6 }]}
+                                            value={val}
+                                            onChangeText={(txt) => setMultiBlockModal(prev => {
+                                                const next = [...prev.names];
+                                                next[idx] = txt;
+                                                return { ...prev, names: next };
+                                            })}
+                                            placeholder={`Block ${idx + 1}`}
+                                        />
+                                    ))}
+                                </ScrollView>
+                                <View style={styles.modalButtonRow}>
+                                    <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setMultiBlockModal(null)}>
+                                        <Text style={styles.modalCancelBtnText}>Cancel</Text>
+                                    </TouchableOpacity>
+                                    <TouchableOpacity style={styles.modalSaveBtn} onPress={confirmMultiBlockModal}>
+                                        <Text style={styles.modalSaveBtnText}>Create Blocks</Text>
+                                    </TouchableOpacity>
+                                </View>
+                            </View>
+                        </View>
+                    )}
+
+                    {/* In-app Toast Banner (replaces window.alert) */}
+                    {toast && (
+                        <View
+                            pointerEvents="none"
+                            style={{
+                                position: 'absolute',
+                                top: 16,
+                                left: '50%',
+                                transform: [{ translateX: -160 }],
+                                width: 320,
+                                zIndex: 200,
+                                paddingHorizontal: 14,
+                                paddingVertical: 10,
+                                borderRadius: 10,
+                                backgroundColor: toast.type === 'error' ? '#B71C1C' : toast.type === 'warn' ? '#E65100' : toast.type === 'success' ? '#2E7D32' : '#263238',
+                            }}
+                        >
+                            <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '700', textAlign: 'center' }}>{toast.message}</Text>
                         </View>
                     )}
 
