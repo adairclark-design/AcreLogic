@@ -155,8 +155,8 @@ export default function ModeSelectScreen({ navigation }) {
                     All plans start free. Upgrade anytime to unlock the full suite.
                 </Text>
 
-                {/* ── DEV ONLY: remove before launch ── */}
-                {Platform.OS === 'web' && (
+                {/* ── DEV ONLY: hidden in production builds ── */}
+                {(typeof __DEV__ !== 'undefined' && __DEV__) && Platform.OS === 'web' && (
                     <TouchableOpacity
                         style={styles.devLink}
                         onPress={() => {

@@ -279,6 +279,11 @@ export function getUpgradePrompt(blockedBy) {
             body: 'Draw your exact plot boundaries from satellite imagery — perfect for irregular shapes, slopes, and partial shade mapping.',
             cta: 'Unlock Satellite Mapping',
         },
+        fullPdf: {
+            headline: 'Full Printable Plan PDF',
+            body: 'Export your complete planting plan — schedules, quantities, spacing, and calendars — as a clean printable PDF.',
+            cta: 'See Plans',
+        },
     };
     return prompts[blockedBy] ?? {
         headline: 'Upgrade to Premium',

@@ -1,18 +1,33 @@
 /**
- * AcreLogic Service Worker — v2 (Session 14 Enhanced Offline)
- * Stale-while-revalidate for JS chunks, network-first for API,
- * offline HTML shell fallback for navigation.
+ * AcreLogic Service Worker — v6
+ * Same-origin asset caching only (never Mapbox tiles or third-party APIs),
+ * synchronous res.clone() before return with res.ok + type === 'basic' guards,
+ * event.waitUntil() for cache writes, and automatic purge of stale v5 caches.
  */
-// Bump version on every deploy so stale caches are invalidated immediately.
-const CACHE_NAME = 'acrelogic-v5';
+const CACHE_NAME = 'acrelogic-v6';
 const SHELL_ASSETS = ['/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png'];
 const API_HOSTNAMES = ['acrelogic-climate-worker.adair-clark.workers.dev'];
+const EXCLUDED_PATHS = ['/pricing', '/success', '/api/', '/checkout', '/billing'];
+
+function isCacheableSameOriginResponse(res) {
+    return Boolean(res && res.ok && res.type === 'basic');
+}
+
+function cachePutSafe(event, request, res) {
+    if (!isCacheableSameOriginResponse(res)) return;
+    const clone = res.clone();
+    event.waitUntil(
+        caches.open(CACHE_NAME)
+            .then(c => c.put(request, clone))
+            .catch(() => {})
+    );
+}
 
 self.addEventListener('install', (event) => {
     event.waitUntil(
         caches.open(CACHE_NAME)
             .then(cache => cache.addAll(SHELL_ASSETS))
-            .then(() => self.skipWaiting()) // activate immediately, don't wait for old tabs
+            .then(() => self.skipWaiting())
     );
 });
 
@@ -20,10 +35,9 @@ self.addEventListener('activate', (event) => {
     event.waitUntil(
         caches.keys()
             .then(keys => Promise.all(
-                // Delete ALL old caches — this clears any stale/broken bundle responses
                 keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))
             ))
-            .then(() => self.clients.claim()) // take control of all tabs immediately
+            .then(() => self.clients.claim())
     );
 });
 
@@ -32,42 +46,63 @@ self.addEventListener('fetch', (event) => {
     if (request.method !== 'GET') return;
     const url = new URL(request.url);
 
-    // API → network-first, offline JSON fallback
+    // Climate Worker API → network-first, offline JSON fallback (never cached)
     if (API_HOSTNAMES.some(h => url.hostname.includes(h))) {
-        event.respondWith(fetch(request).catch(() =>
-            new Response(JSON.stringify({ error: 'offline' }), { status: 503, headers: { 'Content-Type': 'application/json' } })
-        ));
-        return;
-    }
-
-    // JS/CSS chunks → network-first (ensures new deploys always serve fresh bundles)
-    // Falls back to cache only if offline
-    if (url.pathname.startsWith('/_expo/') || url.pathname.startsWith('/assets/')) {
         event.respondWith(
-            fetch(request)
-                .then(res => {
-                    // Cache the fresh response for offline use
-                    caches.open(CACHE_NAME).then(c => c.put(request, res.clone()));
-                    return res;
+            fetch(request).catch(() =>
+                new Response(JSON.stringify({ error: 'offline' }), {
+                    status: 503,
+                    headers: { 'Content-Type': 'application/json' },
                 })
-                .catch(() => caches.match(request)) // offline fallback
+            )
         );
         return;
     }
 
-    // Navigation → network-first, shell fallback
-    if (request.mode === 'navigate') {
-        event.respondWith(fetch(request).catch(() => caches.match('/index.html')));
+    // Never intercept or cache cross-origin requests (Mapbox, ESRI, CDNs, fonts, etc.)
+    if (url.origin !== self.location.origin) {
         return;
     }
 
-    // Static shell → cache-first
+    // Exclude billing/auth/personalized paths from caching
+    if (EXCLUDED_PATHS.some(p => url.pathname.startsWith(p))) {
+        return;
+    }
+
+    // Navigation → network-first, /index.html offline shell fallback
+    if (request.mode === 'navigate') {
+        event.respondWith(
+            fetch(request)
+                .then(res => {
+                    cachePutSafe(event, '/index.html', res);
+                    return res;
+                })
+                .catch(() => caches.match('/index.html'))
+        );
+        return;
+    }
+
+    // JS/CSS/Expo bundles → network-first (ensures new deploys serve fresh code)
+    if (url.pathname.startsWith('/_expo/') || url.pathname.startsWith('/assets/')) {
+        event.respondWith(
+            fetch(request)
+                .then(res => {
+                    cachePutSafe(event, request, res);
+                    return res;
+                })
+                .catch(() => caches.match(request))
+        );
+        return;
+    }
+
+    // Static same-origin shell & public assets → cache-first
     event.respondWith(
-        caches.match(request).then(cached =>
-            cached ?? fetch(request).then(res => {
-                caches.open(CACHE_NAME).then(c => c.put(request, res.clone()));
+        caches.match(request).then(cached => {
+            if (cached) return cached;
+            return fetch(request).then(res => {
+                cachePutSafe(event, request, res);
                 return res;
-            })
-        )
+            });
+        })
     );
 });

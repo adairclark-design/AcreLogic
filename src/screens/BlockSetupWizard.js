@@ -75,7 +75,7 @@ const FieldRow = ({ label, unit, value, onChangeText, onBlur, keyboardType = 'nu
 
 // ─── Main Wizard ──────────────────────────────────────────────────────────────
 export default function BlockSetupWizard({ route, navigation }) {
-    const existingBlock = route?.params?.block ?? null;
+    const existingBlock = route?.params?.block ?? route?.params?.existingBlock ?? null;
     const farmProfile = route?.params?.farmProfile ?? null;
     const defaultGridPos = route?.params?.defaultGridPos ?? null;
     const planId = route?.params?.planId ?? null;  // from FarmDesigner → tags each saved block
@@ -345,8 +345,39 @@ export default function BlockSetupWizard({ route, navigation }) {
             }
         } else {
             // Single block (or editing)
+            let preservedMeta = {};
+            if (existingBlock) {
+                const dimsUnchanged =
+                    parseFloat(existingBlock.bedLengthFt) === parseFloat(baseBlock.bedLengthFt) &&
+                    parseFloat(existingBlock.bedWidthFt) === parseFloat(baseBlock.bedWidthFt) &&
+                    parseFloat(existingBlock.pathwayWidthFt) === parseFloat(baseBlock.pathwayWidthFt) &&
+                    parseInt(existingBlock.bedCount, 10) === parseInt(baseBlock.bedCount, 10) &&
+                    (existingBlock.orientation ?? existingBlock.autofillOrientation ?? null) ===
+                        (baseBlock.orientation ?? existingBlock.autofillOrientation ?? null);
+
+                preservedMeta = {
+                    geometry: existingBlock.geometry,
+                    createdAt: existingBlock.createdAt,
+                };
+                if (dimsUnchanged) {
+                    if (existingBlock.bedGeometries !== undefined) preservedMeta.bedGeometries = existingBlock.bedGeometries;
+                    if (existingBlock.customBedLengths !== undefined) preservedMeta.customBedLengths = existingBlock.customBedLengths;
+                    if (existingBlock.inputMode !== undefined && baseBlock.inputMode === existingBlock.inputMode) {
+                        preservedMeta.inputMode = existingBlock.inputMode;
+                    }
+                    if (existingBlock.autofillOrientation !== undefined) {
+                        preservedMeta.autofillOrientation = existingBlock.autofillOrientation;
+                    }
+                } else if (existingBlock.geometry) {
+                    preservedMeta.bedGeometries = undefined;
+                    preservedMeta.customBedLengths = undefined;
+                    preservedMeta.geometryNeedsRevalidation = true;
+                }
+            }
+
             saveBlock({
                 ...baseBlock,
+                ...preservedMeta,
                 id: existingBlock?.id ?? prefill?.id ?? generateBlockId(),
                 name: blockName.trim() || `Block ${Date.now().toString(36).toUpperCase().slice(-4)}`,
                 planId: planId ?? undefined,

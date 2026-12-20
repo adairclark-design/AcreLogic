@@ -1258,7 +1258,7 @@ export default function FamilyPlannerScreen({ navigation }) {
                     setUpgradeModalVisible(false);
                     if (upgradeBlockedBy === 'csaSize') {
                         // Send them to Market Farm mode
-                                navigation.navigate('ModeSelect');
+                                navigation.navigate('ModeSelector');
                     } else {
                         navigation.navigate('Pricing');
                     }
@@ -1289,7 +1289,7 @@ export default function FamilyPlannerScreen({ navigation }) {
                         {/* Option 2 — Market Farmer */}
                         <TouchableOpacity
                             style={styles.newPlanOption}
-                            onPress={() => { setNewPlanModalVisible(false); navigation.navigate('RoleSelect'); }}
+                            onPress={() => { setNewPlanModalVisible(false); navigation.navigate('RoleSelector'); }}
                         >
                             <Text style={styles.newPlanOptionIcon}>🚜</Text>
                             <View style={{ flex: 1 }}>

@@ -291,7 +291,7 @@ export default function FarmDesignerScreen({ navigation, route }) {
                             style={styles.contextMenuBtn}
                             onPress={() => {
                                 navigation.navigate('BlockSetupWizard', {
-                                    existingBlock: contextMenuBlock,
+                                    block: contextMenuBlock,
                                     farmProfile,
                                     planId,
                                 });

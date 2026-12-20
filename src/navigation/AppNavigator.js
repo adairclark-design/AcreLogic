@@ -34,41 +34,20 @@ import EditFarmProfileScreen from '../screens/EditFarmProfileScreen';
 
 const Stack = createStackNavigator();
 
-// ─── Detect Stripe post-payment return ───────────────────────────────────────
-// Strategy: before opening Stripe we stamp `acrelogic_pending_tier` in
-// localStorage. When Stripe redirects back (to ANY URL on this domain — it
-// doesn't need a custom success_url configured), we detect that flag here and
-// route directly to SuccessScreen, skipping any saved navigation state that
-// would otherwise resurrect PricingScreen on top of the success page.
+// ─── Initial route helper ────────────────────────────────────────────────────
+// Client-side `?tier=` params and `acrelogic_pending_tier` no longer auto-route
+// to SuccessScreen or grant entitlements. Clear any stale legacy flag safely.
 function getInitialRoute() {
     if (Platform.OS !== 'web') return 'Hero';
     try {
-        const params = new URLSearchParams(window.location.search);
-        // 1. Stripe was configured with a custom success_url containing ?tier=
-        if (params.get('tier')) return 'Success';
-        // 2. Fallback: we stamped pending_tier before sending the user to Stripe.
-        //    This fires when the Stripe Payment Link redirects to the bare domain.
         if (typeof localStorage !== 'undefined') {
-            const pending = localStorage.getItem('acrelogic_pending_tier');
-            if (pending === 'basic' || pending === 'premium') return 'Success';
+            localStorage.removeItem('acrelogic_pending_tier');
         }
-        // Legacy paid export redirect
-        if (params.get('paid') === '1') return 'FamilyPlanner';
     } catch {}
     return 'Hero';
 }
 
-// True if this page load is a Stripe return — used to skip nav state restore.
 function isStripeReturn() {
-    if (Platform.OS !== 'web') return false;
-    try {
-        const params = new URLSearchParams(window.location.search);
-        if (params.get('tier')) return true;
-        if (typeof localStorage !== 'undefined') {
-            const pending = localStorage.getItem('acrelogic_pending_tier');
-            if (pending === 'basic' || pending === 'premium') return true;
-        }
-    } catch {}
     return false;
 }
 

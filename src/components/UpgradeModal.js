@@ -29,16 +29,11 @@ const PREMIUM_BULLETS = [
 ];
 
 export default function UpgradeModal({ visible, blockedBy, onDismiss, onUpgrade }) {
-    // ── Beta mode: never show the upgrade modal during beta testing ──────────
-    // All features are free during beta. If a gate check fires and tries to
-    // open this modal, we silently return null so testers are never blocked.
-    // TODO: Remove this guard when BETA_MODE is set to false and billing goes live.
-    if (BETA_MODE) return null;
-
     const slideAnim = useRef(new Animated.Value(400)).current;
     const fadeAnim  = useRef(new Animated.Value(0)).current;
 
     useEffect(() => {
+        if (BETA_MODE) return;
         if (visible) {
             Animated.parallel([
                 Animated.timing(fadeAnim,  { toValue: 1, duration: 220, useNativeDriver: true }),
@@ -53,6 +48,11 @@ export default function UpgradeModal({ visible, blockedBy, onDismiss, onUpgrade 
     }, [visible]);
 
     const prompt = getUpgradePrompt(blockedBy);
+
+    // ── Beta mode: never show the upgrade modal during beta testing ──────────
+    // All features are free during beta. Returning after all hooks satisfies
+    // React's Rules of Hooks so toggling BETA_MODE never shifts hook order.
+    if (BETA_MODE) return null;
 
     return (
         <Modal

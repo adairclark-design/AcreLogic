@@ -26,7 +26,39 @@ const KEYS = {
     BED_LAYOUT: 'acrelogic_bed_layout',
 };
 
-const isWeb = Platform.OS === 'web';
+const isWeb = Platform.OS === 'web' && typeof localStorage !== 'undefined';
+
+function _getItem(key) {
+    if (!isWeb) return null;
+    try {
+        return localStorage.getItem(key);
+    } catch (e) {
+        console.warn(`[Persistence] Failed to read ${key}:`, e);
+        return null;
+    }
+}
+
+function _setItem(key, value) {
+    if (!isWeb) return false;
+    try {
+        localStorage.setItem(key, value);
+        return true;
+    } catch (e) {
+        console.warn(`[Persistence] Failed to write ${key}:`, e);
+        return false;
+    }
+}
+
+function _removeItem(key) {
+    if (!isWeb) return false;
+    try {
+        localStorage.removeItem(key);
+        return true;
+    } catch (e) {
+        console.warn(`[Persistence] Failed to remove ${key}:`, e);
+        return false;
+    }
+}
 
 // ─── Save ─────────────────────────────────────────────────────────────────────
 
@@ -127,41 +159,60 @@ export function hasSavedPlan() {
 // ─── Clear ────────────────────────────────────────────────────────────────────
 
 /**
- * clearSavedPlan / clearAllFarmData
- * ─────────────────────────────────
- * Wipes ALL AcreLogic app data from localStorage:
- *   • Legacy flat workspace keys (farm profile, bed successions, plan id, etc.)
- *   • Farm Designer blocks (acrelogic_farm_blocks)
- *   • Per-block bed succession data (acrelogic_block_beds_*)
- *   • Satellite polygon drawings (acrelogic_block_polygons)
- *
- * Called by "Start Fresh" on HeroScreen and "Reset" in FarmDesigner.
+ * clearActivePlan
+ * ───────────────
+ * Clears ONLY the active single-plan / Home Gardener draft keys.
+ * NEVER wipes saved multi-farm plans (`acrelogic_farm_plans`), blocks in
+ * `acrelogic_farm_blocks`, per-block beds belonging to saved plans,
+ * `acrelogic_revenue_goal`, `acrelogic_plan_crops_*`, or `acrelogic_active_tier`.
  */
-export function clearSavedPlan() {
+export function clearActivePlan() {
     if (!isWeb) return;
-    try {
-        // Clear known fixed keys
-        Object.values(KEYS).forEach(k => localStorage.removeItem(k));
-        // Clear Farm Designer block metadata
-        localStorage.removeItem('acrelogic_farm_blocks');
-        // Clear satellite polygon store
-        localStorage.removeItem('acrelogic_block_polygons');
-        // Clear Visual Bed Layout canvas
-        localStorage.removeItem('acrelogic_bed_layout');
-        // Clear all per-block bed succession keys (dynamic keys)
-        const blockBedKeys = [];
-        for (let i = 0; i < localStorage.length; i++) {
-            const k = localStorage.key(i);
-            if (k?.startsWith('acrelogic_block_beds_')) blockBedKeys.push(k);
-        }
-        blockBedKeys.forEach(k => localStorage.removeItem(k));
-    } catch (e) {
-        console.warn('[Persistence] Failed to clear all farm data:', e);
-    }
+    const draftKeys = [
+        KEYS.FARM_PROFILE,
+        KEYS.BED_SUCCESSIONS,
+        KEYS.BED_SHELTERS,
+        KEYS.PLAN_ID,
+        KEYS.SAVED_AT,
+        KEYS.BED_LAYOUT,
+    ];
+    draftKeys.forEach(k => _removeItem(k));
 }
 
-// Alias — identical, more descriptive name for use in FarmDesigner
-export const clearAllFarmData = clearSavedPlan;
+// Backward-compatible alias for single-plan "Start Fresh" callers.
+// Does NOT destroy other saved farm plans, revenue goals, or entitlements.
+export const clearSavedPlan = clearActivePlan;
+export const clearAllFarmData = clearActivePlan;
+
+/**
+ * resetApplicationData
+ * ────────────────────
+ * Explicit full factory reset of all AcreLogic app data in localStorage.
+ * Must ONLY be invoked behind explicit user confirmation.
+ */
+export function resetApplicationData(confirmed = false) {
+    if (!isWeb || !confirmed) return false;
+    try {
+        Object.values(KEYS).forEach(k => _removeItem(k));
+        _removeItem('acrelogic_farm_blocks');
+        _removeItem('acrelogic_farm_plans');
+        _removeItem('acrelogic_block_polygons');
+        _removeItem('AcreLogic_Map_Preferences');
+        _removeItem('acrelogic_bed_layout');
+        const dynamicKeys = [];
+        for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k?.startsWith('acrelogic_block_beds_') || k?.startsWith('acrelogic_plan_crops_')) {
+                dynamicKeys.push(k);
+            }
+        }
+        dynamicKeys.forEach(k => _removeItem(k));
+        return true;
+    } catch (e) {
+        console.warn('[Persistence] Failed to reset application data:', e);
+        return false;
+    }
+}
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -538,10 +589,14 @@ export function normalizeBlock(block) {
 }
 
 export function loadBlocks() {
+    if (!isWeb) return [];
     try {
-        const raw = localStorage.getItem(BLOCKS_KEY);
+        const raw = _getItem(BLOCKS_KEY);
         return raw ? JSON.parse(raw) : [];
-    } catch { return []; }
+    } catch (e) {
+        console.warn('[Persistence] loadBlocks failed:', e);
+        return [];
+    }
 }
 
 /**
@@ -595,7 +650,7 @@ export function generateUniqueBlockName(usedNames = null) {
 }
 
 function _saveBlocks(blocks) {
-    localStorage.setItem(BLOCKS_KEY, JSON.stringify(blocks));
+    _setItem(BLOCKS_KEY, JSON.stringify(blocks));
 }
 
 export function saveBlock(block) {
@@ -633,8 +688,9 @@ export function updateBlockGridPosition(blockId, col, row) {
 // New shape (v2): { [bedNum]: { successions: [...], shelterType: 'none'|'rowCover'|'greenhouse' } }
 // Old shape (v1): { [bedNum]: [...successions] }  ← auto-migrated on load
 export function loadBlockBeds(blockId) {
+    if (!isWeb) return {};
     try {
-        const raw = localStorage.getItem(`acrelogic_block_beds_${blockId}`);
+        const raw = _getItem(`acrelogic_block_beds_${blockId}`);
         if (!raw) return {};
         const stored = JSON.parse(raw);
         const migrated = {};
@@ -649,15 +705,15 @@ export function loadBlockBeds(blockId) {
             }
         }
         return migrated;
-    } catch { return {}; }
+    } catch (e) {
+        console.warn('[Persistence] loadBlockBeds failed:', e);
+        return {};
+    }
 }
 
 export function saveBlockBeds(blockId, bedData) {
-    try {
-        localStorage.setItem(`acrelogic_block_beds_${blockId}`, JSON.stringify(bedData));
-    } catch (e) {
-        console.warn('[Persistence] saveBlockBeds failed:', e);
-    }
+    if (!isWeb) return;
+    _setItem(`acrelogic_block_beds_${blockId}`, JSON.stringify(bedData));
 }
 
 // ─── Named Farm Plans ─────────────────────────────────────────────────────────
@@ -671,18 +727,18 @@ export function saveBlockBeds(blockId, bedData) {
 const FARM_PLANS_KEY = 'acrelogic_farm_plans';
 
 function _loadRawPlans() {
+    if (!isWeb) return [];
     try {
-        const raw = localStorage.getItem(FARM_PLANS_KEY);
+        const raw = _getItem(FARM_PLANS_KEY);
         return raw ? JSON.parse(raw) : [];
-    } catch { return []; }
+    } catch (e) {
+        console.warn('[Persistence] loadRawPlans failed:', e);
+        return [];
+    }
 }
 
 function _savePlans(plans) {
-    try {
-        localStorage.setItem(FARM_PLANS_KEY, JSON.stringify(plans));
-    } catch (e) {
-        console.warn('[Persistence] savePlans failed:', e);
-    }
+    _setItem(FARM_PLANS_KEY, JSON.stringify(plans));
 }
 
 /**
@@ -758,14 +814,49 @@ export function saveFarmPlan(plan) {
 }
 
 export function deleteFarmPlan(planId) {
-    if (!isWeb) return;
-    // Delete all blocks in this plan and their bed data
+    if (!isWeb || !planId) return;
+    // Delete all blocks in this plan and their bed/polygon/pref data
     const blocks = loadBlocks();
     const planBlocks = blocks.filter(b => b.planId === planId);
+    const removedBlockIds = new Set(planBlocks.map(b => b.id));
     planBlocks.forEach(b => {
-        try { localStorage.removeItem(`acrelogic_block_beds_${b.id}`); } catch {}
+        _removeItem(`acrelogic_block_beds_${b.id}`);
     });
     _saveBlocks(blocks.filter(b => b.planId !== planId));
+
+    // Clean up plan-scoped crop selections
+    _removeItem(`acrelogic_plan_crops_${planId}`);
+
+    // Clean up polygons and map prefs belonging ONLY to removed blocks
+    if (removedBlockIds.size > 0) {
+        try {
+            const polyRaw = _getItem('acrelogic_block_polygons');
+            if (polyRaw) {
+                const polys = JSON.parse(polyRaw);
+                let changed = false;
+                removedBlockIds.forEach(id => {
+                    if (id in polys) { delete polys[id]; changed = true; }
+                });
+                if (changed) _setItem('acrelogic_block_polygons', JSON.stringify(polys));
+            }
+        } catch (e) {
+            console.warn('[Persistence] Failed to clean polygons for deleted plan:', e);
+        }
+        try {
+            const prefsRaw = _getItem('AcreLogic_Map_Preferences');
+            if (prefsRaw) {
+                const prefs = JSON.parse(prefsRaw);
+                let changed = false;
+                removedBlockIds.forEach(id => {
+                    if (id in prefs) { delete prefs[id]; changed = true; }
+                });
+                if (changed) _setItem('AcreLogic_Map_Preferences', JSON.stringify(prefs));
+            }
+        } catch (e) {
+            console.warn('[Persistence] Failed to clean map prefs for deleted plan:', e);
+        }
+    }
+
     // Remove the plan itself
     _savePlans(_loadRawPlans().filter(p => p.id !== planId));
 }

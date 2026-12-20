@@ -604,11 +604,17 @@ export default function FarmSatelliteScreen({ navigation, route }) {
     useEffect(() => { isPosLockedRef.current = isPosLocked; }, [isPosLocked]);
     useEffect(() => { isManipLockedRef.current = isManipLocked; }, [isManipLocked]);
 
+    // Keep ref synced synchronously during render so autosave effects never write
+    // the new feature's state under the previous feature's ID.
+    const activeFeatureIdRef = useRef(activeFeatureId);
+    activeFeatureIdRef.current = activeFeatureId;
+    useEffect(() => { activeFeatureIdRef.current = activeFeatureId; }, [activeFeatureId]);
+
     // Autosave map UI preferences for the currently selected block (or farm boundary)
     // Only runs in draw mode to avoid contaminating state during stamp mode.
     useEffect(() => {
         if (!activeFeatureId || mapMode !== 'draw') return;
-        const targetId = _getPrefsTargetId();
+        const targetId = _getPrefsTargetId(activeFeatureId);
         if (targetId) {
             const newPrefs = {
                 isPosLocked,
@@ -628,16 +634,13 @@ export default function FarmSatelliteScreen({ navigation, route }) {
         }
     }, [activeFeatureId, isPosLocked, isManipLocked, allowDrawOverlap, bedLengthFt, drawBedWidthFt, drawPathWidthFt, showPanel, mapMode]);
 
-    const activeFeatureIdRef = useRef(activeFeatureId);
-    useEffect(() => { activeFeatureIdRef.current = activeFeatureId; }, [activeFeatureId]);
-
     // ── Immediate-persist helpers for checkboxes ──────────────────────────────
     // React's useEffect fires asynchronously. If the user toggles a checkbox and
     // immediately clicks away (deselecting the feature), the selectionchange handler
     // reads from localStorage before the deferred useEffect can write the new value.
     // Solution: write synchronously to localStorage at the moment of toggle.
-    const _getPrefsTargetId = () => {
-        const fid = activeFeatureIdRef.current;
+    const _getPrefsTargetId = (explicitFid = null) => {
+        const fid = explicitFid ?? activeFeatureIdRef.current;
         if (fid) {
             const stampMeta = stampDrawIdsRef.current[fid];
             // Stamp block → use stable blockId; farm boundary → always use 'farm_total'.
@@ -918,6 +921,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
 
     // ── Escape key exits stamp mode; Delete/Backspace trashes selected feature ─
     useEffect(() => {
+        if (Platform.OS !== 'web' || typeof window === 'undefined') return;
         const handleKeyDown = (e) => {
             // Undo: Ctrl+Z / Cmd+Z
             if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
@@ -2529,13 +2533,18 @@ export default function FarmSatelliteScreen({ navigation, route }) {
     };
 
     const handleClearDraw = () => {
+        flushPreSnap();
         drawRef.current?.deleteAll();
+        farmBoundaryRef.current = null;
+        lastValidBoundaryRef.current = null;
+        stampDrawIdsRef.current = {};
+        savePolygon('farm_total', null);
         setDrawnSqFt(0);
         setShowPanel(false);
         setActiveFeatureId(null);
         setIsPosLocked(false);
         setIsManipLocked(false);
-        setAllowOverlap(false);
+        setAllowDrawOverlap(false);
     };
 
     // ── Z-index helpers for farm boundary (reorder within MapboxDraw) ─────────
@@ -3868,8 +3877,8 @@ const styles = StyleSheet.create({
     drawDeleteBtn: { marginTop: 6, paddingVertical: 8, alignItems: 'center', backgroundColor: 'rgba(183,28,28,0.12)', borderRadius: 8, borderWidth: 1, borderColor: 'rgba(183,28,28,0.3)' },
     drawDeleteBtnText: { fontSize: 12, fontWeight: '800', color: '#C62828' },
     drawCheckRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 5, gap: 6 },
-    drawCheckBox: { fontSize: 14, color: Colors.offWhite },
-    drawCheckLabel: { fontSize: 12, color: Colors.offWhite, flex: 1 },
+    drawCheckBox: { fontSize: 14, color: Colors.darkText },
+    drawCheckLabel: { fontSize: 12, color: Colors.darkText, flex: 1 },
     drawZIndexRow: { flexDirection: 'column', gap: 6, paddingVertical: 6, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.1)', marginTop: 4 },
     drawZIndexLink: { fontSize: 11, color: '#81C784', textDecorationLine: 'underline' },
 

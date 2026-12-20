@@ -7,8 +7,9 @@ import { getActiveTier, resetTierForTesting, setActiveTier, TIER } from './src/s
 import ErrorBoundary from './src/components/ErrorBoundary';
 import { hydrateSeedPrices } from './src/services/seedPriceStore';
 
-// ─── Dev-only: detect ?dev=1 in URL (web only) ───────────────────────────────
-const IS_DEV_MODE = Platform.OS === 'web' && typeof window !== 'undefined'
+// ─── Dev-only: detect ?dev=1 in URL (dev builds + web only) ──────────────────
+const IS_DEV_BUILD = typeof __DEV__ !== 'undefined' && __DEV__;
+const IS_DEV_MODE = IS_DEV_BUILD && Platform.OS === 'web' && typeof window !== 'undefined'
     && new URLSearchParams(window.location.search).get('dev') === '1';
 
 function DevResetBanner() {

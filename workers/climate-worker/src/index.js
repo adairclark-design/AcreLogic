@@ -16,11 +16,135 @@
  * CORS:  Open for the mobile app
  */
 
+const ALLOWED_EXACT_ORIGINS = new Set([
+    'https://acrelogic.pages.dev',
+    'https://acrelogic-preview.pages.dev',
+]);
+
+const AI_RATE_LIMIT_PER_IP_DAY = 30;
+const AI_GLOBAL_DAILY_LIMIT = 500;
+const MAX_TEXT_BODY_BYTES = 64 * 1024;
+const MAX_VISION_BODY_BYTES = Math.floor(2.5 * 1024 * 1024);
+
+export function isAllowedOrigin(origin) {
+    if (!origin || typeof origin !== 'string') return false;
+    if (ALLOWED_EXACT_ORIGINS.has(origin)) return true;
+    try {
+        const parsed = new URL(origin);
+        if (parsed.protocol === 'https:' && (
+            parsed.hostname.endsWith('.acrelogic.pages.dev') ||
+            parsed.hostname.endsWith('.acrelogic-preview.pages.dev')
+        )) {
+            return true;
+        }
+        if (parsed.protocol === 'http:' && (
+            parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1'
+        )) {
+            return true;
+        }
+    } catch {}
+    return false;
+}
+
+export function isValidCoord(lat, lon) {
+    return (
+        Number.isFinite(lat) &&
+        Number.isFinite(lon) &&
+        Math.abs(lat) <= 90 &&
+        Math.abs(lon) <= 180
+    );
+}
+
+async function fetchWithTimeout(url, opts = {}, timeoutMs = 10000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+        return await fetch(url, { ...opts, signal: controller.signal });
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+async function readJsonWithLimit(request, maxBytes) {
+    const clHeader = request.headers.get('content-length');
+    if (clHeader !== null) {
+        const cl = parseInt(clHeader, 10);
+        if (Number.isFinite(cl) && cl > maxBytes) {
+            return { error: 'Payload too large', status: 413 };
+        }
+    }
+    const text = await request.text();
+    const byteLen = new TextEncoder().encode(text).byteLength;
+    if (byteLen > maxBytes) {
+        return { error: 'Payload too large', status: 413 };
+    }
+    try {
+        return { data: JSON.parse(text) };
+    } catch {
+        return { error: 'Invalid JSON body', status: 400 };
+    }
+}
+
+async function guardAiRequest(request, env, origin) {
+    // Optional shared-secret verification when configured in Worker secrets
+    if (env.AI_SHARED_SECRET) {
+        const provided = request.headers.get('X-AcreLogic-Token') || '';
+        if (provided !== env.AI_SHARED_SECRET) {
+            return corsResponse(JSON.stringify({ error: 'Unauthorized' }), 401, {}, origin);
+        }
+    }
+
+    // KV-backed per-IP and global daily rate limits
+    if (env.ACRELOGIC_CACHE) {
+        const dayKey = new Date().toISOString().slice(0, 10);
+        const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+        const ipKey = `rl_ai_ip_${dayKey}_${ip}`;
+        const globalKey = `rl_ai_global_${dayKey}`;
+        try {
+            const [ipRaw, globalRaw] = await Promise.all([
+                env.ACRELOGIC_CACHE.get(ipKey),
+                env.ACRELOGIC_CACHE.get(globalKey),
+            ]);
+            const ipCount = parseInt(ipRaw || '0', 10) || 0;
+            const globalCount = parseInt(globalRaw || '0', 10) || 0;
+            if (ipCount >= AI_RATE_LIMIT_PER_IP_DAY) {
+                return corsResponse(
+                    JSON.stringify({ error: 'Daily AI limit reached for this IP. Try again tomorrow.' }),
+                    429,
+                    {},
+                    origin
+                );
+            }
+            if (globalCount >= AI_GLOBAL_DAILY_LIMIT) {
+                return corsResponse(
+                    JSON.stringify({ error: 'Daily AI capacity reached. Try again tomorrow.' }),
+                    429,
+                    {},
+                    origin
+                );
+            }
+            await Promise.all([
+                env.ACRELOGIC_CACHE.put(ipKey, String(ipCount + 1), { expirationTtl: 60 * 60 * 26 }),
+                env.ACRELOGIC_CACHE.put(globalKey, String(globalCount + 1), { expirationTtl: 60 * 60 * 26 }),
+            ]);
+        } catch (e) {
+            console.warn('[Worker] Rate-limit check failed:', e.message);
+        }
+    }
+
+    return null;
+}
+
 export default {
     async fetch(request, env, ctx) {
+        const origin = request.headers.get('Origin') || '';
+
         // ── CORS preflight ──────────────────────────────────────────────────────
         if (request.method === 'OPTIONS') {
-            return corsResponse('', 204);
+            if (origin && !isAllowedOrigin(origin)) {
+                return new Response('', { status: 403 });
+            }
+            return corsResponse('', 204, {}, origin);
         }
 
         const url = new URL(request.url);
@@ -28,47 +152,47 @@ export default {
 
         try {
             if (path === '/farm-profile') {
-                return await handleFarmProfile(url, env, ctx);
+                return await handleFarmProfile(url, env, ctx, origin);
             }
             if (path === '/pricing') {
-                return await handlePricing(url, env, ctx);
+                return await handlePricing(url, env, ctx, origin);
             }
             if (path === '/ai-advisor') {
-                return await handleAiAdvisor(request, env);
+                return await handleAiAdvisor(request, env, origin);
             }
             if (path === '/ai-plan-generator') {
-                return await handleAiPlanGenerator(request, env);
+                return await handleAiPlanGenerator(request, env, origin);
             }
             if (path === '/ai-vision') {
-                return await handleAiVision(request, env);
+                return await handleAiVision(request, env, origin);
             }
-            return corsResponse(JSON.stringify({ error: 'Not found' }), 404);
+            return corsResponse(JSON.stringify({ error: 'Not found' }), 404, {}, origin);
         } catch (err) {
             console.error('[Worker] Error:', err.message);
-            return corsResponse(JSON.stringify({ error: err.message }), 500);
+            return corsResponse(JSON.stringify({ error: err.message }), 500, {}, origin);
         }
     },
 };
 
-// ─── /ai-advisor Handler (Gemini 1.5 Flash) ────────────────────────────────────
-async function handleAiAdvisor(request, env) {
+// ─── /ai-advisor Handler (Gemini 2.5 Flash) ────────────────────────────────────
+async function handleAiAdvisor(request, env, origin) {
     if (request.method !== 'POST') {
-        return corsResponse(JSON.stringify({ error: 'POST required' }), 405);
+        return corsResponse(JSON.stringify({ error: 'POST required' }), 405, {}, origin);
     }
+
+    const blocked = await guardAiRequest(request, env, origin);
+    if (blocked) return blocked;
 
     const apiKey = env.GOOGLE_API_KEY;
     if (!apiKey) {
-        return corsResponse(JSON.stringify({ error: 'AI advisor not configured' }), 503);
+        return corsResponse(JSON.stringify({ error: 'AI advisor not configured' }), 503, {}, origin);
     }
 
-    let body;
-    try {
-        body = await request.json();
-    } catch {
-        return corsResponse(JSON.stringify({ error: 'Invalid JSON body' }), 400);
+    const parsed = await readJsonWithLimit(request, MAX_TEXT_BODY_BYTES);
+    if (parsed.error) {
+        return corsResponse(JSON.stringify({ error: parsed.error }), parsed.status, {}, origin);
     }
-
-    const { messages = [], farmContext = {} } = body;
+    const { messages = [], farmContext = {} } = parsed.data || {};
 
     // Build the system prompt with rich farm context
     const systemPrompt = buildFarmingSystemPrompt(farmContext);
@@ -76,7 +200,7 @@ async function handleAiAdvisor(request, env) {
     // Format messages for Gemini API (user/model turns)
     const geminiContents = messages.map(msg => ({
         role: msg.role === 'assistant' ? 'model' : 'user',
-        parts: [{ text: msg.content }],
+        parts: [{ text: String(msg.content ?? '') }],
     }));
 
     const payload = {
@@ -90,22 +214,22 @@ async function handleAiAdvisor(request, env) {
     };
 
     const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
-    const res = await fetch(geminiUrl, {
+    const res = await fetchWithTimeout(geminiUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
-    });
+    }, 15000);
 
     if (!res.ok) {
         const err = await res.text();
         console.error('[AI Advisor] Gemini error:', err);
-        return corsResponse(JSON.stringify({ error: 'AI service unavailable', detail: err }), 502);
+        return corsResponse(JSON.stringify({ error: 'AI service unavailable' }), 502, {}, origin);
     }
 
     const data = await res.json();
     const text = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? 'Sorry, I could not generate a response.';
 
-    return corsResponse(JSON.stringify({ reply: text }), 200);
+    return corsResponse(JSON.stringify({ reply: text }), 200, {}, origin);
 }
 
 function buildFarmingSystemPrompt(ctx) {
@@ -156,7 +280,7 @@ Guidelines:
 }
 
 // ─── /farm-profile Handler ─────────────────────────────────────────────────────
-async function handleFarmProfile(url, env, ctx) {
+async function handleFarmProfile(url, env, ctx, origin) {
     let lat = url.searchParams.get('lat');
     let lon = url.searchParams.get('lon');
     const address = url.searchParams.get('address');
@@ -164,7 +288,7 @@ async function handleFarmProfile(url, env, ctx) {
     // Step 1: Geocode if address given instead of coords
     if (!lat || !lon) {
         if (!address) {
-            return corsResponse(JSON.stringify({ error: 'Provide address or lat/lon' }), 400);
+            return corsResponse(JSON.stringify({ error: 'Provide address or lat/lon' }), 400, {}, origin);
         }
         const geo = await geocodeAddress(address);
         lat = geo.lat;
@@ -174,12 +298,16 @@ async function handleFarmProfile(url, env, ctx) {
     lat = parseFloat(lat);
     lon = parseFloat(lon);
 
-    // Step 2: Cache key (1km grid) — fp3 busts stale zone-Unknown entries from fp2
-    const cacheKey = `fp3_${lat.toFixed(2)}_${lon.toFixed(2)}`;
+    if (!isValidCoord(lat, lon)) {
+        return corsResponse(JSON.stringify({ error: 'Invalid latitude or longitude' }), 400, {}, origin);
+    }
+
+    // Step 2: Cache key (1km grid) — fp4 busts stale fp3 solar-label/NaN entries
+    const cacheKey = `fp4_${lat.toFixed(2)}_${lon.toFixed(2)}`;
     if (env.ACRELOGIC_CACHE) {
         const cached = await env.ACRELOGIC_CACHE.get(cacheKey);
         if (cached) {
-            return corsResponse(cached, 200, { 'X-Cache': 'HIT' });
+            return corsResponse(cached, 200, { 'X-Cache': 'HIT' }, origin);
         }
     }
 
@@ -223,7 +351,7 @@ async function handleFarmProfile(url, env, ctx) {
         ctx.waitUntil(env.ACRELOGIC_CACHE.put(cacheKey, body, { expirationTtl: 60 * 60 * 24 * 7 }));
     }
 
-    return corsResponse(body, 200);
+    return corsResponse(body, 200, {}, origin);
 }
 
 // ─── Geocoding (Nominatim) ────────────────────────────────────────────────────
@@ -237,112 +365,122 @@ async function geocodeAddress(address) {
         ? `https://nominatim.openstreetmap.org/search?postalcode=${encodeURIComponent(trimmed)}&countrycodes=us&format=json&limit=1`
         : `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(trimmed)}&format=json&limit=1`;
 
-    const res = await fetch(queryUrl, {
+    const res = await fetchWithTimeout(queryUrl, {
         headers: { 'User-Agent': 'AcreLogic/1.0 (farm planning app)' },
     });
+    if (!res.ok) throw new Error(`Geocoding service returned HTTP ${res.status}`);
     const data = await res.json();
     if (!data || data.length === 0) throw new Error(`Could not geocode address: ${address}`);
-    return { lat: parseFloat(data[0].lat), lon: parseFloat(data[0].lon) };
+    const lat = parseFloat(data[0].lat);
+    const lon = parseFloat(data[0].lon);
+    if (!isValidCoord(lat, lon)) throw new Error('Geocoding returned invalid coordinates');
+    return { lat, lon };
 }
 
 // ─── Frost Dates (Open-Meteo Historical) ─────────────────────────────────────
-async function getFrostDates(lat, lon) {
-    // Use last 10 years of historical daily min temp to compute frost dates
-    const currentYear = new Date().getFullYear();
-    const startYear = currentYear - 10;
-    const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lon}&start_date=${startYear}-01-01&end_date=${currentYear - 1}-12-31&daily=temperature_2m_min&temperature_unit=fahrenheit&timezone=auto`;
-
-    const res = await fetch(url);
-    const data = await res.json();
-
-    if (!data.daily || !data.daily.time) {
-        throw new Error('Open-Meteo returned no frost data');
-    }
-
-    const temps = data.daily.temperature_2m_min;
-    const dates = data.daily.time;
-
-    // For each year, find last spring frost (<= 32°F) and first fall frost (<= 32°F)
+export function computeFrostDatesFromDaily(dates, temps, lat, currentYear, startYear) {
+    const isSouthern = lat < 0;
     const yearlyLastFrost = [];
     const yearlyFirstFrost = [];
 
     for (let year = startYear; year < currentYear; year++) {
-        const yearIndices = [];
+        const yearData = [];
         for (let i = 0; i < dates.length; i++) {
-            if (dates[i].startsWith(`${year}`)) yearIndices.push(i);
+            if (dates[i].startsWith(`${year}-`)) {
+                yearData.push({ date: dates[i], temp: temps[i] });
+            }
         }
-        const yearData = yearIndices.map(i => ({ date: dates[i], temp: temps[i] }));
 
+        // Northern hemisphere: spring frost Jan–Jun, fall frost Jul–Dec.
+        // Southern hemisphere: spring frost Jul–Dec, fall frost Jan–Jun.
         const springFrosts = yearData.filter(r => {
-            const month = parseInt(r.date.split('-')[1]);
-            return month <= 6 && r.temp !== null && r.temp <= 32;
+            const month = parseInt(r.date.split('-')[1], 10);
+            const inSpring = isSouthern ? month >= 7 : month <= 6;
+            return inSpring && r.temp !== null && Number.isFinite(r.temp) && r.temp <= 32;
         });
         const fallFrosts = yearData.filter(r => {
-            const month = parseInt(r.date.split('-')[1]);
-            return month >= 7 && r.temp !== null && r.temp <= 32;
+            const month = parseInt(r.date.split('-')[1], 10);
+            const inFall = isSouthern ? month <= 6 : month >= 7;
+            return inFall && r.temp !== null && Number.isFinite(r.temp) && r.temp <= 32;
         });
 
         if (springFrosts.length > 0 && fallFrosts.length > 0) {
             yearlyLastFrost.push(springFrosts[springFrosts.length - 1].date);
             yearlyFirstFrost.push(fallFrosts[0].date);
         }
-        // Years with NO spring frost are legitimately frost-free — skip them
-        // This prevents mild years from pulling the average too early
     }
 
     if (yearlyLastFrost.length === 0) {
-        // Frost-free region (tropical/mild) — return full year
         return {
             frost_free_days: 365,
-            last_frost_date: `${currentYear}-01-15`,
-            first_frost_date: `${currentYear}-12-15`,
+            last_frost_date: null,
+            first_frost_date: null,
+            climate_state: 'frost_free',
         };
     }
 
-    // Use 75th percentile for last spring frost (conservative / safe-to-plant date)
-    // i.e. "by this date, 75% of years had their last frost" — safer than the mean
     const p75LastFrost = percentileMonthDay(yearlyLastFrost, 0.75, currentYear);
-    // Use 25th percentile for first fall frost (conservative — earlier side)
     const p25FirstFrost = percentileMonthDay(yearlyFirstFrost, 0.25, currentYear);
 
-    // Frost-free days from the percentile dates
-    const frostFreeDays = Math.round(
-        (new Date(`${p25FirstFrost}T00:00:00`) - new Date(`${p75LastFrost}T00:00:00`)) / (1000 * 60 * 60 * 24)
-    );
+    // For Southern Hemisphere the growing season crosses Dec 31 into nextYear
+    let seasonEnd = new Date(`${p25FirstFrost}T00:00:00Z`);
+    const seasonStart = new Date(`${p75LastFrost}T00:00:00Z`);
+    if (isSouthern && seasonEnd <= seasonStart) {
+        seasonEnd = new Date(Date.UTC(seasonEnd.getUTCFullYear() + 1, seasonEnd.getUTCMonth(), seasonEnd.getUTCDate()));
+    }
+    const frostFreeDays = Math.round((seasonEnd - seasonStart) / (1000 * 60 * 60 * 24));
 
     return {
         frost_free_days: Math.max(0, frostFreeDays),
         last_frost_date: p75LastFrost,
         first_frost_date: p25FirstFrost,
+        climate_state: 'frost_defined',
     };
+}
+
+async function getFrostDates(lat, lon) {
+    const currentYear = new Date().getFullYear();
+    const startYear = currentYear - 10;
+    const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lon}&start_date=${startYear}-01-01&end_date=${currentYear - 1}-12-31&daily=temperature_2m_min&temperature_unit=fahrenheit&timezone=auto`;
+
+    const res = await fetchWithTimeout(url);
+    if (!res.ok) throw new Error(`Open-Meteo returned HTTP ${res.status}`);
+    const data = await res.json();
+
+    if (!data.daily || !data.daily.time) {
+        throw new Error('Open-Meteo returned no frost data');
+    }
+
+    return computeFrostDatesFromDaily(data.daily.time, data.daily.temperature_2m_min, lat, currentYear, startYear);
 }
 
 /**
  * Given an array of date strings (YYYY-MM-DD from different years),
- * return a percentile date (using only month+day, mapped to a shared year).
- *
- * percentile = 0.75 → 75th percentile (conservative last-frost date)
+ * return a percentile date mapped to `year`, preserving days 29–31 accurately.
  */
-function percentileMonthDay(dateStrings, percentile, year) {
-    // Convert to day-of-year for sorting
-    const doys = dateStrings.map(d => {
-        const parts = d.split('-');
-        const month = parseInt(parts[1]);
-        const day = parseInt(parts[2]);
-        // Approximate day-of-year (ignoring leap year differences, close enough)
-        return (month - 1) * 30.44 + day;
-    });
+export function percentileMonthDay(dateStrings, percentile, year) {
+    const isLeap = (y) => (y % 4 === 0 && y % 100 !== 0) || (y % 400 === 0);
+    const daysInMonth = (y, m) => [31, isLeap(y) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];
+    const doyFromDate = (str) => {
+        const parts = str.split('-');
+        const m = parseInt(parts[1], 10);
+        const d = parseInt(parts[2], 10);
+        let doy = d;
+        for (let i = 1; i < m; i++) doy += daysInMonth(year, i);
+        return Math.min(doy, isLeap(year) ? 366 : 365);
+    };
 
-    doys.sort((a, b) => a - b);
+    const doys = dateStrings.map(doyFromDate).sort((a, b) => a - b);
     const idx = Math.min(Math.floor(doys.length * percentile), doys.length - 1);
-    const targetDoy = doys[idx];
+    let remaining = doys[idx];
 
-    // Convert day-of-year back to month/day
-    const month = Math.min(12, Math.max(1, Math.ceil(targetDoy / 30.44)));
-    const day = Math.min(28, Math.max(1, Math.round(targetDoy - (month - 1) * 30.44)));
-    const m = String(month).padStart(2, '0');
-    const dd = String(day).padStart(2, '0');
-    return `${year}-${m}-${dd}`;
+    let month = 1;
+    while (month < 12 && remaining > daysInMonth(year, month)) {
+        remaining -= daysInMonth(year, month);
+        month++;
+    }
+    const day = Math.min(daysInMonth(year, month), Math.max(1, remaining));
+    return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
 // ─── USDA Hardiness Zone ──────────────────────────────────────────────────────
@@ -380,7 +518,7 @@ function approximateZoneFromLatLon(lat, lon) {
 
 async function getZipCode(lat, lon) {
     const url = `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json`;
-    const res = await fetch(url, { headers: { 'User-Agent': 'AcreLogic/1.0 (farm planning app)' } });
+    const res = await fetchWithTimeout(url, { headers: { 'User-Agent': 'AcreLogic/1.0 (farm planning app)' } });
     if (!res.ok) return null;
     const data = await res.json();
     return data?.address?.postcode?.split('-')[0] ?? null;
@@ -396,7 +534,7 @@ async function getHardinessZone(lat, lon, knownZip = null) {
     if (zipCode && /^\d{5}$/.test(zipCode)) {
         try {
             const url = `https://phzmapi.org/${zipCode}.json`;
-            const res = await fetch(url);
+            const res = await fetchWithTimeout(url);
             if (res.ok) {
                 const text = await res.text();
                 // phzmapi.org sometimes returns XML error pages — guard against that
@@ -424,7 +562,7 @@ async function getHardinessZone(lat, lon, knownZip = null) {
 async function getSoilType(lat, lon) {
     // SoilWeb API — returns soil series name at point
     const url = `https://casoilresource.lawr.ucdavis.edu/api/wsss/get_series_from_point/?lon=${lon}&lat=${lat}`;
-    const res = await fetch(url, {
+    const res = await fetchWithTimeout(url, {
         headers: { 'User-Agent': 'AcreLogic/1.0' },
     });
     if (!res.ok) return { soil_type: 'Unknown' };
@@ -443,7 +581,7 @@ async function getSoilType(lat, lon) {
 // ─── Open-Elevation ───────────────────────────────────────────────────────────
 async function getElevation(lat, lon) {
     const url = `https://api.open-elevation.com/api/v1/lookup?locations=${lat},${lon}`;
-    const res = await fetch(url);
+    const res = await fetchWithTimeout(url);
     if (!res.ok) return { elevation_ft: null };
     const data = await res.json();
     const elevMeters = data?.results?.[0]?.elevation ?? null;
@@ -454,32 +592,36 @@ async function getElevation(lat, lon) {
 }
 
 // ─── NASA POWER Solar ─────────────────────────────────────────────────────────
-async function getSolarClass(lat, lon) {
-    // Annual mean daily solar irradiance (kWh/m²/day)
-    const url = `https://power.larc.nasa.gov/api/temporal/climatology/point?parameters=ALLSKY_SFC_SW_DWN&community=AG&longitude=${lon}&latitude=${lat}&format=JSON&header=true`;
-    const res = await fetch(url);
-    if (!res.ok) return { sun_exposure: 'Unknown' };
-    const data = await res.json();
-    const annual = data?.properties?.parameter?.ALLSKY_SFC_SW_DWN?.ANN ?? null;
-
-    let exposure = 'Unknown';
-    if (annual !== null) {
-        if (annual >= 5.5) exposure = 'High (South-Facing)';
-        else if (annual >= 4.0) exposure = 'Moderate';
-        else exposure = 'Low (Shaded / North-Facing)';
+export function classifySolarIrradiance(annual) {
+    if (typeof annual !== 'number' || !Number.isFinite(annual) || annual <= -900 || annual < 0) {
+        return { sun_exposure: 'Unknown', solar_kwh_per_m2_day: null };
     }
+    let exposure;
+    if (annual >= 5.5) exposure = 'High Solar Irradiance';
+    else if (annual >= 4.0) exposure = 'Moderate Solar Irradiance';
+    else exposure = 'Low Solar Irradiance';
     return { sun_exposure: exposure, solar_kwh_per_m2_day: annual };
 }
 
+async function getSolarClass(lat, lon) {
+    // Annual mean daily solar irradiance (kWh/m²/day)
+    const url = `https://power.larc.nasa.gov/api/temporal/climatology/point?parameters=ALLSKY_SFC_SW_DWN&community=AG&longitude=${lon}&latitude=${lat}&format=JSON&header=true`;
+    const res = await fetchWithTimeout(url);
+    if (!res.ok) return { sun_exposure: 'Unknown', solar_kwh_per_m2_day: null };
+    const data = await res.json();
+    const annual = data?.properties?.parameter?.ALLSKY_SFC_SW_DWN?.ANN ?? null;
+    return classifySolarIrradiance(annual);
+}
+
 // ─── /pricing Handler (USDA AMS) ──────────────────────────────────────────────
-async function handlePricing(url, env, ctx) {
+async function handlePricing(url, env, ctx, origin) {
     const crop = url.searchParams.get('crop') ?? 'tomatoes';
     const region = url.searchParams.get('region') ?? 'Pacific-Northwest';
 
     const cacheKey = `price_${crop}_${region}`;
     if (env.ACRELOGIC_CACHE) {
         const cached = await env.ACRELOGIC_CACHE.get(cacheKey);
-        if (cached) return corsResponse(cached, 200, { 'X-Cache': 'HIT' });
+        if (cached) return corsResponse(cached, 200, { 'X-Cache': 'HIT' }, origin);
     }
 
     // USDA AMS Farmers Market Report — organic specialty crops
@@ -491,12 +633,13 @@ async function handlePricing(url, env, ctx) {
         const apiKey = env.USDA_AMS_KEY ?? '';
         // AMS Specialty Crops Market News — Pacific Northwest
         const amsUrl = `https://marsapi.ams.usda.gov/services/v1.2/reports/3160?q=${encodeURIComponent(crop)}&report_begin_date=${nDaysAgo(14)}&api_key=${apiKey}`;
-        const res = await fetch(amsUrl);
+        const res = await fetchWithTimeout(amsUrl);
         if (res.ok) {
             const data = await res.json();
             const organic = data?.results?.filter(r => r.organic === 'Organic') ?? [];
             if (organic.length > 0) {
-                priceData.price_per_lb = parseFloat(organic[0].avg_price) ?? null;
+                const parsedAvg = parseFloat(organic[0].avg_price);
+                priceData.price_per_lb = Number.isFinite(parsedAvg) ? parsedAvg : null;
                 priceData.source = 'usda_ams';
                 priceData.report_date = organic[0].report_date;
             }
@@ -509,26 +652,27 @@ async function handlePricing(url, env, ctx) {
     if (env.ACRELOGIC_CACHE) {
         ctx.waitUntil(env.ACRELOGIC_CACHE.put(cacheKey, body, { expirationTtl: 60 * 60 * 24 })); // 24hr cache
     }
-    return corsResponse(body, 200);
+    return corsResponse(body, 200, {}, origin);
 }
 
 // ─── /ai-plan-generator Handler ────────────────────────────────────────────────
-async function handleAiPlanGenerator(request, env) {
+async function handleAiPlanGenerator(request, env, origin) {
     if (request.method !== 'POST') {
-        return corsResponse(JSON.stringify({ error: 'POST required' }), 405);
+        return corsResponse(JSON.stringify({ error: 'POST required' }), 405, {}, origin);
     }
+    const blocked = await guardAiRequest(request, env, origin);
+    if (blocked) return blocked;
+
     const apiKey = env.GOOGLE_API_KEY;
     if (!apiKey) {
-        return corsResponse(JSON.stringify({ error: 'AI not configured' }), 503);
+        return corsResponse(JSON.stringify({ error: 'AI not configured' }), 503, {}, origin);
     }
 
-    let body;
-    try { body = await request.json(); } catch (e) {
-        console.error('[ai-plan-generator] JSON parse error:', e.message);
-        return corsResponse(JSON.stringify({ error: 'Invalid JSON body' }), 400);
+    const parsed = await readJsonWithLimit(request, MAX_TEXT_BODY_BYTES);
+    if (parsed.error) {
+        return corsResponse(JSON.stringify({ error: parsed.error }), parsed.status, {}, origin);
     }
-
-    const { farmProfile = {}, memberCount = 10, availableCrops = [] } = body;
+    const { farmProfile = {}, memberCount = 10, availableCrops = [] } = parsed.data || {};
     // Allow as few as 1 member — scale beds accordingly
     const effectiveMembers = Math.max(1, parseInt(memberCount) || 10);
 
@@ -565,18 +709,19 @@ Return ONLY a JSON object in this exact format (no markdown, no explanation):
 }`;
 
     const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
-    const res = await fetch(geminiUrl, {
+    const res = await fetchWithTimeout(geminiUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
             contents: [{ role: 'user', parts: [{ text: prompt }] }],
             generationConfig: { temperature: 0.4, maxOutputTokens: 1024, responseMimeType: 'application/json' },
         }),
-    });
+    }, 20000);
 
     if (!res.ok) {
         const err = await res.text();
-        return corsResponse(JSON.stringify({ error: 'AI service error', detail: err }), 502);
+        console.error('[ai-plan-generator] Gemini error:', err);
+        return corsResponse(JSON.stringify({ error: 'AI service error' }), 502, {}, origin);
     }
 
     const data = await res.json();
@@ -586,25 +731,36 @@ Return ONLY a JSON object in this exact format (no markdown, no explanation):
     try {
         plan = JSON.parse(text);
     } catch {
-        // Try to extract JSON from text
         const match = text.match(/\{[\s\S]*\}/);
-        plan = match ? JSON.parse(match[0]) : { beds: [], csa_notes: 'Could not generate plan' };
+        if (!match) {
+            return corsResponse(JSON.stringify({ error: 'Malformed AI plan output' }), 502, {}, origin);
+        }
+        try {
+            plan = JSON.parse(match[0]);
+        } catch {
+            return corsResponse(JSON.stringify({ error: 'Malformed AI plan output' }), 502, {}, origin);
+        }
     }
 
-    return corsResponse(JSON.stringify({ plan }), 200);
+    return corsResponse(JSON.stringify({ plan }), 200, {}, origin);
 }
 
 // ─── /ai-vision Handler (Gemini Vision — Pest/Disease ID) ───────────────────
-async function handleAiVision(request, env) {
-    if (request.method !== 'POST') return corsResponse(JSON.stringify({ error: 'POST required' }), 405);
+async function handleAiVision(request, env, origin) {
+    if (request.method !== 'POST') return corsResponse(JSON.stringify({ error: 'POST required' }), 405, {}, origin);
+    const blocked = await guardAiRequest(request, env, origin);
+    if (blocked) return blocked;
+
     const apiKey = env.GOOGLE_API_KEY;
-    if (!apiKey) return corsResponse(JSON.stringify({ error: 'AI not configured' }), 503);
+    if (!apiKey) return corsResponse(JSON.stringify({ error: 'AI not configured' }), 503, {}, origin);
 
-    let body;
-    try { body = await request.json(); } catch { return corsResponse(JSON.stringify({ error: 'Invalid JSON' }), 400); }
+    const parsed = await readJsonWithLimit(request, MAX_VISION_BODY_BYTES);
+    if (parsed.error) {
+        return corsResponse(JSON.stringify({ error: parsed.error }), parsed.status, {}, origin);
+    }
 
-    const { imageBase64, mimeType = 'image/jpeg', farmContext = {} } = body;
-    if (!imageBase64) return corsResponse(JSON.stringify({ error: 'imageBase64 required' }), 400);
+    const { imageBase64, mimeType = 'image/jpeg', farmContext = {} } = parsed.data || {};
+    if (!imageBase64) return corsResponse(JSON.stringify({ error: 'imageBase64 required' }), 400, {}, origin);
 
     const { cropNames = [], location = 'unknown location', farmProfile = {} } = farmContext;
     const cropList = cropNames.length ? cropNames.join(', ') : 'unknown crops';
@@ -626,7 +782,7 @@ Analyze the image and provide:
 Be specific and practical. If it looks healthy, say so clearly.`;
 
     const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
-    const res = await fetch(geminiUrl, {
+    const res = await fetchWithTimeout(geminiUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -640,30 +796,32 @@ Be specific and practical. If it looks healthy, say so clearly.`;
             }],
             generationConfig: { temperature: 0.3, maxOutputTokens: 800 },
         }),
-    });
+    }, 20000);
 
     if (!res.ok) {
         const err = await res.text();
-        return corsResponse(JSON.stringify({ error: 'AI vision error', detail: err }), 502);
+        console.error('[ai-vision] Gemini error:', err);
+        return corsResponse(JSON.stringify({ error: 'AI vision error' }), 502, {}, origin);
     }
 
     const data = await res.json();
     const text = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? 'Could not analyze image';
-    return corsResponse(JSON.stringify({ diagnosis: text }), 200);
+    return corsResponse(JSON.stringify({ diagnosis: text }), 200, {}, origin);
 }
 
 // ─── Helpers ───────────────────────────────────────────────────────────────────
-function corsResponse(body, status = 200, extraHeaders = {}) {
-    return new Response(body, {
-        status,
-        headers: {
-            'Content-Type': 'application/json',
-            'Access-Control-Allow-Origin': '*',
-            'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-            'Access-Control-Allow-Headers': 'Content-Type',
-            ...extraHeaders,
-        },
-    });
+function corsResponse(body, status = 200, extraHeaders = {}, origin = '') {
+    const headers = {
+        'Content-Type': 'application/json',
+        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+        'Access-Control-Allow-Headers': 'Content-Type, X-AcreLogic-Token',
+        'Vary': 'Origin',
+        ...extraHeaders,
+    };
+    if (origin && isAllowedOrigin(origin)) {
+        headers['Access-Control-Allow-Origin'] = origin;
+    }
+    return new Response(body, { status, headers });
 }
 
 function capitalizeWords(str) {

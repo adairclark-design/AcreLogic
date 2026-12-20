@@ -22,25 +22,14 @@ import {
 import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
 import { BETA_MODE } from '../services/tierLimits';
 
-// ─── Stripe redirect helper (preserved for post-beta reactivation) ────────────
-// Stamps the purchased tier into localStorage BEFORE opening Stripe.
-// When Stripe redirects back (to any URL on this domain), AppNavigator detects
-// the pending flag and routes to SuccessScreen automatically — regardless of
-// whether the Stripe Payment Link has a custom success_url configured.
-function openStripeWithPendingFlag(stripeUrl, tier) {
-    try {
-        if (typeof localStorage !== 'undefined') {
-            localStorage.setItem('acrelogic_pending_tier', tier);
-        }
-    } catch {}
-    Linking.openURL(stripeUrl);
+// ─── Billing placeholder (Stripe Checkout Sessions require server verification) ─
+// Test Payment Links and client-side `acrelogic_pending_tier` grants have been
+// removed to prevent unverified tier spoofing. Paid checkout stays disabled
+// until server-verified Checkout Sessions + webhook entitlement lookup ship.
+function handleCheckoutUnavailable() {
+    // Intentionally disabled during free beta / prior to verified Stripe backend.
 }
 import HomeLogoButton from '../components/HomeLogoButton';
-
-// ─── Stripe Payment Links ─────────────────────────────────────────────────────
-const STRIPE_BASIC_URL       = 'https://buy.stripe.com/test_9B66oH5b18Rr3Mcgpt0sU04';
-const STRIPE_PREMIUM_URL     = 'https://buy.stripe.com/test_fZucN50ULebLeqQ8X10sU05';
-const STRIPE_SEASON_PASS_URL = 'https://buy.stripe.com/test_cNi4gzfPF1oZ4Qg2yD0sU06';
 
 // Pricing constants — single source of truth for display
 const SEASON_PASS_PRICE = 49.99;
@@ -160,9 +149,9 @@ function TierCard({ tier, delay, billingMode }) {
         if (isPremium) {
             displayPrice = `$${SEASON_PASS_PRICE.toFixed(2)}`;
             displayPriceSub = `one-time · full year · (~$${MONTHLY_EQUIV}/mo)`;
-            displayCta = BETA_MODE ? 'Free During Beta 🎉' : 'Get Season Pass →';
-            displayOnPress = BETA_MODE ? null : () => openStripeWithPendingFlag(STRIPE_SEASON_PASS_URL, 'premium');
-            displayDisabled = BETA_MODE ? true : false;
+            displayCta = BETA_MODE ? 'Free During Beta 🎉' : 'Coming Soon';
+            displayOnPress = BETA_MODE ? null : handleCheckoutUnavailable;
+            displayDisabled = true;
             badge = 'BEST VALUE';
             badgeColor = '#F59E0B';
             extraNote = <SavingsCallout />;
@@ -250,9 +239,9 @@ function MobileTierCard({ tier, billingMode }) {
         if (isPremium) {
             displayPrice = `$${SEASON_PASS_PRICE.toFixed(2)}`;
             displayPriceSub = 'one-time';
-            displayCta = BETA_MODE ? 'Free During Beta 🎉' : 'Get Season Pass →';
-            displayOnPress = BETA_MODE ? null : () => openStripeWithPendingFlag(STRIPE_SEASON_PASS_URL, 'premium');
-            displayDisabled = BETA_MODE ? true : false;
+            displayCta = BETA_MODE ? 'Free During Beta 🎉' : 'Coming Soon';
+            displayOnPress = BETA_MODE ? null : handleCheckoutUnavailable;
+            displayDisabled = true;
             badge = 'BEST VALUE';
             badgeColor = '#F59E0B';
         } else if (isBasic) {
@@ -354,9 +343,9 @@ const TIERS = [
         priceSub: 'per month',
         tagline: 'Perfect for serious home gardeners.',
         highlight: false,
-        cta: BETA_MODE ? 'Free During Beta 🎉' : 'Subscribe →',
-        ctaDisabled: BETA_MODE ? true : false,
-        onPress: BETA_MODE ? null : () => openStripeWithPendingFlag(STRIPE_BASIC_URL, 'basic'),
+        cta: BETA_MODE ? 'Free During Beta 🎉' : 'Coming Soon',
+        ctaDisabled: true,
+        onPress: BETA_MODE ? null : handleCheckoutUnavailable,
     },
     {
         key: 'premium',
@@ -365,9 +354,9 @@ const TIERS = [
         priceSub: 'per month',
         tagline: 'Everything for market farmers.',
         highlight: true,
-        cta: BETA_MODE ? 'Free During Beta 🎉' : 'Subscribe →',
-        ctaDisabled: BETA_MODE ? true : false,
-        onPress: BETA_MODE ? null : () => openStripeWithPendingFlag(STRIPE_PREMIUM_URL, 'premium'),
+        cta: BETA_MODE ? 'Free During Beta 🎉' : 'Coming Soon',
+        ctaDisabled: true,
+        onPress: BETA_MODE ? null : handleCheckoutUnavailable,
     },
 ];
 

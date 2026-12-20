@@ -385,7 +385,7 @@ const CROP_IMAGES = {
   'shungiku': require('../../assets/crops/shungiku.jpg'),
   'siberian_kale': require('../../assets/crops/siberian_kale.png'),
   'skirret': require('../../assets/crops/skirret.png'),
-  'skullcap': require('../../assets/crops/skullcap.jpg'),
+  // SAFETY: skullcap.jpg removed (depicted toxic Monkshood / Aconitum napellus) — pending verified Scutellaria lateriflora replacement.
   'snap_peas_cascadia': require('../../assets/crops/snap_peas_cascadia.png'),
   'snapdragon_rocket': require('../../assets/crops/snapdragon_rocket.png'),
   'snow_pea_mammoth': require('../../assets/crops/snow_pea_mammoth.png'),
