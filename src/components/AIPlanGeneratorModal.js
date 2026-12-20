@@ -20,6 +20,7 @@ import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
 import { callAiPlanGenerator } from '../services/aiAdvisorService';
 import { getCropsForWindow, getCropById } from '../services/database';
 import { getSuccessionCandidatesRanked, autoGenerateSuccessions } from '../services/successionEngine';
+import { getCrop, resolveCropId } from '../services/cropCatalog';
 
 const MEMBER_PRESETS = [10, 20, 30, 50, 100];
 
@@ -105,22 +106,28 @@ export default function AIPlanGeneratorModal({ visible, farmProfile, frostFreeDa
                 for (const cropName of (bedPlan.crops ?? [])) {
                     if (remainingDays < 20) break;
 
-                    // Fuzzy match: find crop by name (case-insensitive prefix)
-                    const match = allCrops.find(c =>
-                        c.name.toLowerCase().startsWith(cropName.toLowerCase().slice(0, 4)) ||
-                        cropName.toLowerCase().startsWith(c.name.toLowerCase().slice(0, 4))
-                    );
+                    // Strict canonical/name match (replaces ambiguous 4-char prefix match)
+                    const rawQuery = String(cropName || '').trim();
+                    const qLower = rawQuery.toLowerCase();
+                    if (!qLower) continue;
+                    const escaped = qLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                    const wordBoundary = new RegExp(`\\b${escaped}\\b`, 'i');
+                    const match =
+                        getCrop(resolveCropId(rawQuery)) ||
+                        allCrops.find(c => (c.name || '').toLowerCase() === qLower) ||
+                        allCrops.find(c => `${c.name || ''} ${c.variety || ''}`.trim().toLowerCase() === qLower) ||
+                        allCrops.find(c => wordBoundary.test(c.name || '')) ||
+                        null;
                     if (!match) continue;
 
-                    // Use successionEngine to get a dated slot
-                    const previousCrop = successions.length > 0 ? successions[successions.length - 1] : null;
+                    // Use successionEngine to get a dated slot honoring exact canonical crop ID
                     const candidates = await getSuccessionCandidatesRanked(
                         { successions },
                         farmProfile ?? { frost_free_days: frostFreeDays },
                         { maxResults: 1, forceIncludeCropId: match.id }
                     ).catch(() => []);
 
-                    const best = candidates.find(c => c.crop?.id === match.id) ?? candidates[0];
+                    const best = candidates.find(c => resolveCropId(c.crop?.id) === resolveCropId(match.id));
                     if (!best?.fits) continue;
 
                     const slot = {

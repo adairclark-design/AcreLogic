@@ -59,7 +59,8 @@ await test('Phase 1A: persistence.js enforces readback verification, safe migrat
     // deleteFarmPlan must remove parent plan BEFORE removing child blocks/beds
     const delFnStart = src.indexOf('export function deleteFarmPlan(');
     assert.ok(delFnStart > 0);
-    const delFn = src.slice(delFnStart, delFnStart + 2400);
+    const delFnEnd = src.indexOf('\nexport function loadBlocksForPlan(', delFnStart);
+    const delFn = src.slice(delFnStart, delFnEnd > delFnStart ? delFnEnd : delFnStart + 4000);
     const rmParentIdx = delFn.indexOf('if (!_savePlans(remainingPlans)) {');
     const rmChildIdx = delFn.indexOf('_removeItem(`acrelogic_block_beds_${b.id}`)');
     assert.ok(rmParentIdx > 0 && rmChildIdx > rmParentIdx, 'Parent plan must be removed before child bed storage');

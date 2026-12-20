@@ -23,8 +23,10 @@ import {
     getRemainingFrostFreeDays,
     getIdealStartDate,
 } from './climateService';
-import { getCrop, parseStringArray } from './cropCatalog';
+import { getCrop, resolveCropId, parseStringArray } from './cropCatalog';
 import { getPeakCoverageInWindow } from './farmUtils';
+import { getShelterConfig } from './shelterConfig';
+import { parseLocalDate } from '../utils/dateUtils';
 
 
 // ─── Safe Array Parser ────────────────────────────────────────────────────────
@@ -37,10 +39,22 @@ function safeParseArray(value, fallback = []) {
 }
 
 // ─── Agronomic Viability Windows ──────────────────────────────────────────────
-export function checkAgronomicViability(cropSeason, plantDateStr, shelterType = 'uncovered') {
-    const d = new Date(plantDateStr + 'T12:00:00');
-    const month = d.getMonth() + 1; // 1-12
-    const day = d.getDate();        // 1-31
+export function checkAgronomicViability(cropSeason, plantDateStr, shelterType = 'uncovered', farmProfile = null) {
+    const parsed = parseLocalDate(typeof plantDateStr === 'string' ? plantDateStr.slice(0, 10) : '');
+    let month;
+    let day;
+    if (parsed) {
+        month = parsed.m;
+        day = parsed.d;
+    } else {
+        const d = new Date(plantDateStr + 'T12:00:00');
+        month = d.getMonth() + 1;
+        day = d.getDate();
+    }
+    // Southern Hemisphere calendar flip (+6 months) for northern-referenced planting windows
+    if (Number(farmProfile?.lat) < 0) {
+        month = ((month - 1 + 6) % 12) + 1;
+    }
     const md = month + (day / 100); // e.g., 4.15 = April 15, 6.30 = June 30
 
     if (shelterType === 'greenhouse') {
@@ -180,7 +194,7 @@ function repeatPenalty(crop, farmCropCount, diversityWeight) {
 export async function getSuccessionCandidatesRanked(bedState, farmProfile, options = {}) {
     const { successions = [] } = bedState;
     const { lat = 45.5, first_frost_date } = farmProfile;
-    const { forceSeasonClass, includeCovers = true, maxResults = 8, strategy, farmUsedCategories, farmCropCount, shelterType = 'none', gapEndDate = null } = options;
+    const { forceSeasonClass, includeCovers = true, maxResults = 8, strategy, farmUsedCategories, farmCropCount, shelterType = 'none', gapEndDate = null, forceIncludeCropId = null } = options;
 
     // Resolve strategy weights
     const strat = AUTOFILL_STRATEGIES.find(s => s.id === strategy) ?? DEFAULT_STRATEGY;
@@ -189,11 +203,12 @@ export async function getSuccessionCandidatesRanked(bedState, farmProfile, optio
     // If the last planted crop didn't completely fill the bed, we should suggest planting NEXT TO IT
     // in the exact same timeframe, rather than shifting purely to the chronological end.
     const lastSuccession = successions[successions.length - 1] ?? null;
-    
-    // Evaluate spring offset based on shelter
-    let shelterSpringOffsetDays = 0;
-    if (shelterType === 'rowCover') shelterSpringOffsetDays = -7;
-    else if (shelterType === 'greenhouse') shelterSpringOffsetDays = -21;
+
+    // Single-source shelter offset (skip if profile was already extended by buildEffectiveProfile)
+    const alreadyExtended = Boolean(farmProfile?._shelterApplied && farmProfile._shelterApplied !== 'none');
+    const shelterCfg = getShelterConfig(shelterType);
+    const shelterSpringOffsetDays = alreadyExtended ? 0 : shelterCfg.springOffsetDays;
+    const shelterFallExtDays = alreadyExtended ? 0 : shelterCfg.fallExtensionDays;
 
     const baseStartDate = farmProfile?.last_frost_date ?? new Date().toISOString().slice(0, 10);
     let nextStartDate = addDays(baseStartDate, shelterSpringOffsetDays);
@@ -218,8 +233,7 @@ export async function getSuccessionCandidatesRanked(bedState, farmProfile, optio
         remainingDays = Math.max(0, Math.round((gapEndDateObj - new Date(nextStartDate)) / 86400000));
     } else {
         remainingDays = getRemainingFrostFreeDays(farmProfile, new Date(nextStartDate));
-        if (shelterType === 'rowCover') remainingDays += 7;
-        else if (shelterType === 'greenhouse') remainingDays += 21;
+        remainingDays += shelterFallExtDays;
     }
 
     // Detect season class for this window
@@ -250,11 +264,33 @@ export async function getSuccessionCandidatesRanked(bedState, farmProfile, optio
     );
 
     // Sort by score descending (hard-filters removed per user request so farmers can force manual overrides)
-    const ranked = scored
-        .sort((a, b) => b.score - a.score)
-        .slice(0, maxResults);
+    const sorted = scored.sort((a, b) => b.score - a.score);
 
-    return ranked;
+    // Honor explicit forceIncludeCropId (e.g., AI plan mapping) using canonical crop ID
+    if (forceIncludeCropId) {
+        const canonicalForced = resolveCropId(forceIncludeCropId);
+        let forcedEntry = sorted.find(r => resolveCropId(r.crop?.id) === canonicalForced);
+        if (!forcedEntry) {
+            const forcedCrop = getCrop(canonicalForced);
+            if (forcedCrop) {
+                forcedEntry = await scoreCrop(
+                    forcedCrop, previousCrop, successions, farmProfile, nextStartDate, remainingDays,
+                    strat, farmUsedCategories ?? new Set(), farmCropCount ?? {},
+                    options.priorYearCrops ?? [], { ...options, gapEndDate }
+                );
+            }
+        }
+        if (forcedEntry) {
+            const rest = sorted.filter(r => resolveCropId(r.crop?.id) !== canonicalForced);
+            if (forcedEntry.fits) {
+                return [forcedEntry, ...rest].slice(0, maxResults);
+            }
+            // Keep forced entry available so callers can inspect fits: false rather than substituting silently
+            return [forcedEntry, ...rest.slice(0, Math.max(0, maxResults - 1))];
+        }
+    }
+
+    return sorted.slice(0, maxResults);
 }
 
 /**
@@ -337,12 +373,11 @@ async function scoreCrop(crop, previousCrop, successions, farmProfile, nextStart
         reasons.push(`${remainingDays} days left — cover crop ideal`);
     }
 
-    // ── evaluate specific crop start dates ──────────────────────────────────────
-    let shelterSpringOffsetDays = 0;
-    if (options && options.shelterType) {
-        if (options.shelterType === 'rowCover') shelterSpringOffsetDays = -7;
-        else if (options.shelterType === 'greenhouse') shelterSpringOffsetDays = -21;
-    }
+    // ── evaluate specific crop start dates (skip shelter offset if profile already extended) ──
+    const alreadyExtended = Boolean(farmProfile?._shelterApplied && farmProfile._shelterApplied !== 'none');
+    const scoreShelterCfg = getShelterConfig(options?.shelterType);
+    const shelterSpringOffsetDays = alreadyExtended ? 0 : scoreShelterCfg.springOffsetDays;
+    const shelterFallExtDays = alreadyExtended ? 0 : scoreShelterCfg.fallExtensionDays;
     const effectiveLastFrost = addDays(farmProfile.last_frost_date, shelterSpringOffsetDays);
 
     let idealStart = getIdealStartDate(crop, effectiveLastFrost);
@@ -362,9 +397,7 @@ async function scoreCrop(crop, previousCrop, successions, farmProfile, nextStart
         actualRemainingDays = Math.max(0, Math.round((_gapEndObj - new Date(cropStartDate)) / 86400000));
     } else {
         actualRemainingDays = getRemainingFrostFreeDays(farmProfile, new Date(cropStartDate));
-        // Re-add shelter offsets to actual timeline
-        if (options?.shelterType === 'rowCover') actualRemainingDays += 7;
-        else if (options?.shelterType === 'greenhouse') actualRemainingDays += 21;
+        actualRemainingDays += shelterFallExtDays;
     }
 
     // ── 4. Season class fit ─────────────────────────────────────────────────
@@ -386,7 +419,7 @@ async function scoreCrop(crop, previousCrop, successions, farmProfile, nextStart
     
     // ── 5. Agronomic Viability Window Check ────────────────────────────────
     // Use the explicit planting window schedules instead of arbitrary math penalties
-    const viability = checkAgronomicViability(crop.season, cropStartDate, options?.shelterType || 'uncovered');
+    const viability = checkAgronomicViability(crop.season, cropStartDate, options?.shelterType || 'uncovered', farmProfile);
     
     // Prevent false-positive 'out-of-season' warnings if the crop natively requires/provides overwinter protection
     const inheritsProtection = canOverwinter || isExplicitOverwinter;
@@ -541,7 +574,7 @@ export async function autoGenerateSuccessions(
 
         if (candidates.length === 0) break;
 
-        const best = candidates.find(c => c.fits) ?? candidates[0];
+        const best = candidates.find(c => c.fits) ?? null;
         if (!best || best.score < -20) break;
 
         // Update local count so next slot in this bed also avoids already-placed crops
@@ -638,7 +671,7 @@ export async function autoFillRemainingBeds(filledBeds, emptyBedNumbers, farmPro
         const filtered = candidates
             .filter(c => cropPassesFilters(c.crop))
             .filter(c => (farmCropCount[c.crop.id] ?? 0) < maxRepeat);
-        const best = filtered[0];
+        const best = filtered.find(c => c.fits) ?? null;
 
         // Auto-generator must still respect hard limits (don't auto-fill rotation violations)
         if (!best || best.score < -20) {

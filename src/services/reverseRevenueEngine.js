@@ -16,6 +16,14 @@ import {
     getMarketableYieldPerPlant,
     resolveCropPricing,
 } from './cropNormalization.js';
+import {
+    parseLocalDate,
+    formatLocalDate,
+    addLocalDays,
+    diffLocalDays,
+} from '../utils/dateUtils.js';
+
+export { parseLocalDate, formatLocalDate, addLocalDays, diffLocalDays };
 
 export const SUPPORTED_STRATEGIES = Object.freeze(['balanced', 'space_efficient']);
 export const SUPPORTED_CHANNELS = Object.freeze(['farmers_market', 'wholesale']);
@@ -24,66 +32,6 @@ const DEFAULT_ESTABLISHMENT_SURVIVAL_RATE = 0.90;
 const CONSERVATIVE_YIELD_FACTOR = 0.80;
 const DEFAULT_RELATIVE_PLANNING_DAYS = 150;
 const DEFAULT_ROW_SPACING_IN = 18;
-const MS_PER_DAY = 86400000;
-
-// ─── Pure Local Calendar Date Arithmetic (No DST / UTC Drift) ────────────────
-
-/**
- * Parse 'YYYY-MM-DD' into a pure calendar integer triple { y, m, d }.
- * Returns null if invalid (including impossible dates like 2026-02-29).
- */
-export function parseLocalDate(str) {
-    if (typeof str !== 'string') return null;
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str.trim());
-    if (!match) return null;
-    const y = Number(match[1]);
-    const m = Number(match[2]);
-    const d = Number(match[3]);
-    if (m < 1 || m > 12 || d < 1 || d > 31) return null;
-    const check = new Date(Date.UTC(y, m - 1, d));
-    if (
-        check.getUTCFullYear() !== y ||
-        check.getUTCMonth() + 1 !== m ||
-        check.getUTCDate() !== d
-    ) {
-        return null;
-    }
-    return { y, m, d };
-}
-
-function toDayNumber(dateObj) {
-    return Math.floor(Date.UTC(dateObj.y, dateObj.m - 1, dateObj.d) / MS_PER_DAY);
-}
-
-function fromDayNumber(dayNum) {
-    const dt = new Date(dayNum * MS_PER_DAY);
-    return {
-        y: dt.getUTCFullYear(),
-        m: dt.getUTCMonth() + 1,
-        d: dt.getUTCDate(),
-    };
-}
-
-export function formatLocalDate(dateObj) {
-    if (!dateObj) return null;
-    const y = String(dateObj.y).padStart(4, '0');
-    const m = String(dateObj.m).padStart(2, '0');
-    const d = String(dateObj.d).padStart(2, '0');
-    return `${y}-${m}-${d}`;
-}
-
-export function addLocalDays(dateStr, days) {
-    const parsed = typeof dateStr === 'string' ? parseLocalDate(dateStr) : dateStr;
-    if (!parsed || !Number.isFinite(days)) return null;
-    return formatLocalDate(fromDayNumber(toDayNumber(parsed) + Math.trunc(days)));
-}
-
-export function diffLocalDays(startStr, endStr) {
-    const a = typeof startStr === 'string' ? parseLocalDate(startStr) : startStr;
-    const b = typeof endStr === 'string' ? parseLocalDate(endStr) : endStr;
-    if (!a || !b) return null;
-    return toDayNumber(b) - toDayNumber(a);
-}
 
 function formatRelativeLabel(dayOffset) {
     const week = Math.max(1, Math.floor(dayOffset / 7) + 1);
@@ -286,8 +234,9 @@ function allocateBoundedWeights({ ids, rawScores, lockedWeights = {}, strategy, 
 // ─── Growing Window & Explicit Planting Wave Generator ───────────────────────
 
 function getColdOffsetDays(crop) {
-    const rating = String(crop.hardiness_rating || crop.frost_tolerance || '').toLowerCase();
-    if (rating.includes('very_hardy') || rating.includes('hardy')) return -28;
+    if (crop.hard_frost === true) return -28;
+    const rating = String(crop.hardiness_rating || crop.frost_hardiness || crop.frost_tolerance || '').toLowerCase();
+    if (rating.includes('very_hardy') || rating.includes('hardy') && !rating.includes('half') && !rating.includes('semi')) return -28;
     if (rating.includes('semi') || rating.includes('half') || rating.includes('frost_tolerant') || crop.frost_tolerant === true) return -14;
     if (rating.includes('cool') || crop.category === 'Brassica' || crop.category === 'Root' || crop.category === 'Allium' || crop.category === 'Greens') {
         return -14;
@@ -328,7 +277,7 @@ function resolveSeasonWindow(climate = {}, warnings = []) {
             };
         }
         return {
-            climateState: state,
+            climateState: 'custom',
             isRelativeSchedule: false,
             windowStart: start,
             windowEnd: end,
@@ -402,10 +351,17 @@ function generateFeasibleWaves(crop, windowInfo, startMethod) {
     }
 
     const harvestWindowDays = Math.max(0, Number(crop.harvest_window_days) || 14);
-    const isTransplant = crop.planting_method === 'transplant' || startMethod === 'purchased_starts' ||
-        Number(crop.indoor_start_weeks) > 0;
-    const indoorWeeks = isTransplant && startMethod !== 'purchased_starts'
-        ? Math.max(0, Number(crop.indoor_start_weeks) || 0)
+    const leadWeeks = Math.max(
+        0,
+        Number(crop.seed_start_weeks_before_transplant) || Number(crop.indoor_start_weeks) || 0
+    );
+    const isTransplant =
+        String(crop.planting_method || '').toLowerCase() === 'transplant' ||
+        crop.seed_type === 'TP' ||
+        startMethod === 'purchased_starts' ||
+        leadWeeks > 0;
+    const indoorWeeks = isTransplant && startMethod !== 'purchased_starts' && startMethod !== 'vegetative'
+        ? leadWeeks
         : 0;
     const indoorLeadDays = Math.round(indoorWeeks * 7);
 

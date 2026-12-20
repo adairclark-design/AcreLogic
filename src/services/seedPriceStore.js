@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { generateCategoricalPricing } from './seedProcurementService';
+import { resolveCropId } from './cropNormalization';
 import cropDbRaw from '../data/crops.json';
 
 // Singleton cache to survive remounts
@@ -7,7 +8,7 @@ let globalPriceCache = null;
 const listeners = new Set();
 
 const ALL_SEED_LIST = cropDbRaw.crops.map(c => ({
-    cropId: c.id,
+    cropId: resolveCropId(c.id),
     name: c.variety && c.variety !== 'Primary' ? `${c.name} ${c.variety}` : c.name,
     emoji: c.emoji || '🌱',
     category: c.category,
@@ -18,8 +19,8 @@ function notify() {
     for (const listener of listeners) listener(globalPriceCache);
 }
 
-/** Compute lowestPrice and merge a batch of price items into cacheMap */
-function _mergePrices(prices, nameToId, cacheMap) {
+/** Compute lowestPrice and merge a batch of price items into cacheMap keyed strictly by canonical cropId */
+function _mergePrices(prices, cacheMap) {
     for (const item of prices) {
         let minPrice = Infinity;
         for (const vParams of Object.values(item.vendors)) {
@@ -27,10 +28,12 @@ function _mergePrices(prices, nameToId, cacheMap) {
                 minPrice = vParams.price;
             }
         }
-        item.lowestPrice = minPrice === Infinity ? null : minPrice;
-        const trueId = nameToId[item.name] || item.cropId;
-        item.cropId = trueId;
-        cacheMap[trueId] = item;
+        const canonicalId = resolveCropId(item.cropId);
+        cacheMap[canonicalId] = {
+            ...item,
+            cropId: canonicalId,
+            lowestPrice: minPrice === Infinity ? null : minPrice,
+        };
     }
 }
 
@@ -41,16 +44,12 @@ export function hydrateSeedPrices() {
     
     // Only price real crops (ignore Cover Crops bulk sizing)
     const allTarget = ALL_SEED_LIST.filter(c => c.category !== 'Cover Crop');
-    
-    // Build lookup dictionary
-    const nameToId = {};
-    for (const c of allTarget) nameToId[c.name] = c.cropId;
 
     // Generate math-based approximations instantly
     const prices = generateCategoricalPricing(allTarget);
     
     const cacheMap = {};
-    _mergePrices(prices, nameToId, cacheMap);
+    _mergePrices(prices, cacheMap);
 
     globalPriceCache = cacheMap;
     notify();

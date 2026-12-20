@@ -22,6 +22,7 @@ import { saveBedSuccessions, saveBedShelters, saveSeasonSnapshot, getPriorYearBe
 import { checkBedCompanions, checkBlockNeighborWarnings } from '../services/companionService';
 import { getIdealStartDate, addDays } from "../services/climateService";
 import { inferZoneFromFrostDates, getPeakCoverageInWindow } from '../services/farmUtils';
+import { SHELTER_CONFIG, getShelterSpringOffset, buildEffectiveProfile as buildSharedEffectiveProfile } from '../services/shelterConfig';
 import cropData from '../data/crops.json';
 import { useFocusEffect } from '@react-navigation/native';
 
@@ -1820,7 +1821,7 @@ const SuccessionDrawer = ({ visible, bedNumber, blockName, currentSuccessions, a
                 {seasonMonths.length > 0 && (
                     <View style={styles.monthsBar}>
                         <Text style={styles.monthsBarLabel}>
-                            {bedShelterType === 'greenhouse' ? '🏡 +45d' : bedShelterType === 'rowCover' ? '☔ +25d' : '🌿 Season'}
+                            {SHELTER_CONFIG[bedShelterType]?.shortBadge ?? SHELTER_CONFIG.none.shortBadge}
                         </Text>
                         {seasonMonths.map(m => (
                             <View key={m} style={styles.monthsPill}>
@@ -2464,26 +2465,9 @@ export default function BedWorkspaceScreen({ navigation, route }) {
         return () => { const e = document.getElementById(id); if (e) e.remove(); };
     }, [singleBedMode]);
 
-    // Extension in days (net gain on each end of season) per shelter type
-    const SHELTER_EXT = { none: 0, rowCover: 7, greenhouse: 21 };
-
+    // Single-source shelter effective profile helper (prevents double-extension)
     function buildEffectiveProfile(profile, shelterType) {
-        const ext = SHELTER_EXT[shelterType ?? 'none'] ?? 0;
-        if (!profile) return profile;
-        const shiftDate = (iso, days) => {
-            if (!iso) return iso;
-            const baseIso = `${activeYear}-${iso.slice(5)}`;
-            const d = new Date(baseIso + 'T12:00:00');
-            if (isNaN(d.getTime())) return iso;
-            d.setDate(d.getDate() + days);
-            return d.toISOString().split('T')[0];
-        };
-        return {
-            ...profile,
-            frost_free_days: (profile.frost_free_days ?? 170) + ext * 2,
-            last_frost_date:  shiftDate(profile.last_frost_date,  -ext),
-            first_frost_date: shiftDate(profile.first_frost_date,  ext),
-        };
+        return buildSharedEffectiveProfile(profile, shelterType, activeYear);
     }
     const [drawerCandidates, setDrawerCandidates] = useState([]);
     const [drawerLoading, setDrawerLoading] = useState(false);
@@ -3495,8 +3479,7 @@ export default function BedWorkspaceScreen({ navigation, route }) {
                     const prevShelter = bedShelter[bedKey] ?? 'none';
                     if (prevShelter === shelterType) return;
 
-                    const getOffset = (type) => type === 'greenhouse' ? -42 : type === 'rowCover' ? -14 : 0;
-                    const delta = getOffset(shelterType) - getOffset(prevShelter);
+                    const delta = getShelterSpringOffset(shelterType) - getShelterSpringOffset(prevShelter);
 
                     // Compute shifted successions EAGERLY (before any async state update)
                     // so that openBed() gets the correct post-shift anchor immediately.

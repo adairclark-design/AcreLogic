@@ -25,7 +25,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
 import {
     loadBlocks, loadBlocksForPlan, saveBlock, normalizeBlock, deleteBlock,
-    loadBlockBeds, saveBlockBeds,
+    loadBlockBeds, saveBlockBeds, getFarmBoundaryKey,
     getUsedBlockNames, generateUniqueBlockName, loadSavedPlan, saveFarmProfile,
 } from '../services/persistence';
 import {
@@ -632,6 +632,15 @@ export default function FarmSatelliteScreen({ navigation, route }) {
     const [livePackedBeds, setLivePackedBeds] = useState({ ns: null, ew: null });
 
     const planId = route?.params?.planId;
+    const farmKey = getFarmBoundaryKey(planId);
+    const farmKeyRef = useRef(farmKey);
+    farmKeyRef.current = farmKey;
+    const readFarmPrefsWithFallback = () => {
+        const scoped = loadMapPreferences(farmKeyRef.current);
+        if (scoped && Object.keys(scoped).length > 0) return scoped;
+        if (farmKeyRef.current !== 'farm_total') return loadMapPreferences('farm_total');
+        return scoped;
+    };
 
     // Re-run packBeds whenever the boundary or bed spec changes.
     // Uses the same engine as Auto-Fill so the panel matches exactly.
@@ -721,9 +730,9 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             // Stamp block → use stable blockId; farm boundary → always use 'farm_total'.
             // MapboxDraw UUIDs are regenerated every session, so saving under fid directly
             // would lose prefs on page reload (and on deselect→reselect within a session).
-            return stampMeta ? stampMeta.blockId : 'farm_total';
+            return stampMeta ? stampMeta.blockId : farmKeyRef.current;
         }
-        return showPanel ? 'farm_total' : null;
+        return showPanel ? farmKeyRef.current : null;
     };
 
     const handleSetIsPosLocked = (updater) => {
@@ -856,7 +865,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             }
             farmBoundaryRef.current = { id: restoredFarmId, type: 'Feature', properties: {}, geometry: snap.farmGeometry };
             lastValidBoundaryRef.current = snap.farmGeometry;
-            savePolygon('farm_total', snap.farmGeometry);
+            savePolygon(farmKeyRef.current, snap.farmGeometry);
             const coords = snap.farmGeometry.coordinates[0];
             setDrawnSqFt(polygonAreaSqFt(coords));
         } else {
@@ -864,7 +873,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             all.features.filter(f => !stampDrawIdsRef.current[f.id]).forEach(f => draw.delete(f.id));
             farmBoundaryRef.current = null;
             lastValidBoundaryRef.current = null;
-            savePolygon('farm_total', null);
+            savePolygon(farmKeyRef.current, null);
             setDrawnSqFt(0);
             setShowPanel(false);
         }
@@ -1606,10 +1615,10 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     farmFeat = nonStampFeatures[nonStampFeatures.length - 1];
                     lastValidBoundaryRef.current = farmFeat.geometry; // track last valid
                     farmBoundaryRef.current = { id: farmFeat.id, type: 'Feature', properties: {}, geometry: farmFeat.geometry };
-                    savePolygon('farm_total', farmFeat.geometry);
+                    savePolygon(farmKeyRef.current, farmFeat.geometry);
                 } else {
                     farmBoundaryRef.current = null;
-                    savePolygon('farm_total', null);
+                    savePolygon(farmKeyRef.current, null);
                 }
                 // Save edited stamps so vertex dragging persists
                 for (let f of (e?.features ?? [])) {
@@ -1859,8 +1868,8 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     const stampMeta = stampDrawIdsRef.current[activeFeature.id];
                     if (!stampMeta) setIsDraftBlock(false); // Reset to boundary mode for unsaved features
 
-                    const prefsKey = stampMeta ? stampMeta.blockId : 'farm_total';
-                    const prefs = loadMapPreferences(prefsKey);
+                    const prefsKey = stampMeta ? stampMeta.blockId : farmKeyRef.current;
+                    const prefs = stampMeta ? loadMapPreferences(prefsKey) : readFarmPrefsWithFallback();
                     setIsPosLocked(prefs.isPosLocked ?? false);
                     setIsManipLocked(prefs.isManipLocked ?? false);
                     setAllowDrawOverlap(prefs.allowOverlap ?? false);
@@ -1875,7 +1884,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     setShowPanel(true);
 
                     // Load UI preferences for the farm boundary
-                    const prefs = loadMapPreferences('farm_total');
+                    const prefs = readFarmPrefsWithFallback();
                     setIsPosLocked(prefs.isPosLocked ?? false);
                     setIsManipLocked(prefs.isManipLocked ?? false);
                     setAllowDrawOverlap(prefs.allowOverlap ?? false);
@@ -1913,7 +1922,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 }
                 // Skip handleDrawUpdate for programmatic adds (page restore via drawRef.current.add()).
                 // At this point draw.getAll() is empty — MapboxDraw hasn't committed the feature yet.
-                // Calling handleDrawUpdate here would trigger savePolygon('farm_total', null),
+                // Calling handleDrawUpdate here would trigger savePolygon(farmKeyRef.current, null),
                 // permanently erasing the saved farm boundary from localStorage.
                 // map.on('load') already sets farmBoundaryRef and savePolygon directly.
                 if (!isProgrammaticAdd.current) {
@@ -1951,7 +1960,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         blocksDeleted = true;
                     } else {
                         farmBoundaryRef.current = null;
-                        savePolygon('farm_total', null);
+                        savePolygon(farmKeyRef.current, null);
                     }
                 });
                 if (blocksDeleted) setBlocks(loadBlocksForPlan(planId));
@@ -1984,10 +1993,12 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     document.removeEventListener('mousedown', capturePreSnap, true);
                 };
 
-                // Restore farm boundary
+                // Restore farm boundary (prefer plan-scoped key; read-only fallback to legacy 'farm_total')
                 const polygons = loadPolygons();
-                if (polygons['farm_total'] && drawRef.current) {
-                    const feat = { type: 'Feature', properties: {}, geometry: polygons['farm_total'] };
+                const savedBoundary = polygons[farmKeyRef.current]
+                    ?? (farmKeyRef.current !== 'farm_total' ? polygons['farm_total'] : null);
+                if (savedBoundary && drawRef.current) {
+                    const feat = { type: 'Feature', properties: {}, geometry: savedBoundary };
                     isProgrammaticAdd.current = true; // prevent draw.create from showing confirm dialog
                     try {
                         if (!feat.geometry || !feat.geometry.coordinates || !Array.isArray(feat.geometry.coordinates) || feat.geometry.coordinates.length === 0) {
@@ -2011,8 +2022,8 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         setShowPanel(sqFt > 100);
                         // Restore farm boundary prefs immediately so locks are active
                         // without requiring the user to click the boundary first.
-                        const farmPrefs = loadMapPreferences('farm_total');
-                        blockPrefsRef.current['farm_total'] = farmPrefs;
+                        const farmPrefs = readFarmPrefsWithFallback();
+                        blockPrefsRef.current[farmKeyRef.current] = farmPrefs;
                         if (farmPrefs.isPosLocked) { setIsPosLocked(true); isPosLockedRef.current = true; }
                         if (farmPrefs.isManipLocked) { setIsManipLocked(true); isManipLockedRef.current = true; }
                         if (farmPrefs.allowOverlap) { setAllowDrawOverlap(true); allowOverlapRef.current = true; }
@@ -2021,7 +2032,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         if (farmPrefs.drawPathWidthFt) setDrawPathWidthFt(farmPrefs.drawPathWidthFt);
                     } catch (e) {
                         console.error('Failed to restore farm boundary:', e);
-                        savePolygon('farm_total', null); // Clear corrupted data
+                        savePolygon(farmKeyRef.current, null); // Clear corrupted data
                         farmBoundaryRef.current = null;
                         setDrawnSqFt(0);
                     } finally {
@@ -2715,7 +2726,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
         farmBoundaryRef.current = null;
         lastValidBoundaryRef.current = null;
         stampDrawIdsRef.current = {};
-        savePolygon('farm_total', null);
+        savePolygon(farmKeyRef.current, null);
         setDrawnSqFt(0);
         setShowPanel(false);
         setActiveFeatureId(null);
@@ -2788,7 +2799,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
 
             // Persist bed dimensions to map prefs so the panel restores them on re-click
             // Read from 'farm_total' to preserve any checkbox states they just set before saving
-            const oldPrefs = loadMapPreferences('farm_total') || {};
+            const oldPrefs = readFarmPrefsWithFallback() || {};
             const initPrefs = {
                 bedLengthFt: bLen,
                 drawBedWidthFt: bWid,
@@ -2951,7 +2962,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             seenLower.add(low);
             cleaned.push(name);
         }
-        if (geometry) savePolygon('farm_total', geometry);
+        if (geometry) savePolygon(farmKeyRef.current, geometry);
         cleaned.forEach(name => {
             const id = generateBlockId();
             const block = normalizeBlock({
@@ -3473,7 +3484,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
         }
         farmBoundaryRef.current = { id: ids?.[0] ?? null, type: 'Feature', properties: {}, geometry: geom };
         lastValidBoundaryRef.current = geom;
-        savePolygon('farm_total', geom);
+        savePolygon(farmKeyRef.current, geom);
         setDrawnSqFt(gpsPendingResult.areaSqFt);
         setShowPanel(true);
         setGpsPendingResult(null);

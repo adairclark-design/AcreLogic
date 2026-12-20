@@ -4,6 +4,12 @@
  * Falls back to cached local data if offline.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+    parseLocalDate,
+    addLocalDays,
+    diffLocalDays,
+    todayLocalIso,
+} from '../utils/dateUtils';
 
 // ─── USDA Zone → Frost Date Estimates (Conservative / 75th Percentile) ────────
 // These use the conservative 75th-percentile last-frost date across US stations
@@ -151,33 +157,44 @@ export async function fetchFarmProfileByCoords(lat, lon) {
  */
 export function getRemainingFrostFreeDays(profile, fromDate = new Date()) {
     if (!profile?.first_frost_date) {
-        return 365; // Frost-free climate (Zones 10a–11b)
+        return 365; // Frost-free climate (no fabricated frost cutoff)
     }
-    const firstFrost = new Date(`${profile.first_frost_date}T00:00:00`);
-    const from = new Date(fromDate);
-    if (Number.isNaN(firstFrost.getTime()) || Number.isNaN(from.getTime())) {
-        return 180;
+    const fromIso = typeof fromDate === 'string' ? fromDate.slice(0, 10) : todayLocalIso(fromDate);
+    if (!fromIso) return 180;
+    let firstFrost = String(profile.first_frost_date).slice(0, 10);
+    const parsedFrom = parseLocalDate(fromIso);
+    const parsedFirst = parseLocalDate(firstFrost);
+    const parsedLast = profile.last_frost_date ? parseLocalDate(String(profile.last_frost_date).slice(0, 10)) : null;
+    if (!parsedFrom || !parsedFirst) return 180;
+    // Southern Hemisphere rollover: fall frost in next calendar year
+    if (
+        parsedLast &&
+        (parsedFirst.m < parsedLast.m || (parsedFirst.m === parsedLast.m && parsedFirst.d < parsedLast.d)) &&
+        diffLocalDays(parsedLast, parsedFrom) >= 0 &&
+        diffLocalDays(parsedFrom, parsedFirst) < 0
+    ) {
+        firstFrost = `${parsedFirst.y + 1}-${String(parsedFirst.m).padStart(2, '0')}-${String(parsedFirst.d).padStart(2, '0')}`;
     }
-    const remainingMs = firstFrost - from;
-    return Math.max(0, Math.floor(remainingMs / (1000 * 60 * 60 * 24)));
+    const remaining = diffLocalDays(fromIso, firstFrost);
+    return remaining === null ? 180 : Math.max(0, remaining);
 }
 
 /**
  * Determine whether a date falls in the cool or warm season.
- * Cool: temps < 70°F avg (spring, fall)
+ * Cool: temps < 70°F avg (spring, fall, mild winter)
  * Warm: temps > 70°F avg (summer)
  */
 export function getSeasonClass(dateStr, lat) {
-    const month = new Date(dateStr).getMonth() + 1; // 1-12
+    const parsed = parseLocalDate(typeof dateStr === 'string' ? dateStr.slice(0, 10) : '');
+    const month = parsed ? parsed.m : (new Date(dateStr).getMonth() + 1); // 1-12
 
-    // Northern hemisphere: cool = Mar-May, Sep-Nov; warm = Jun-Aug
+    // Northern hemisphere: warm = Jun-Aug; cool = Mar-May, Sep-Nov, Dec-Feb
     if (lat >= 0) {
-        if ((month >= 3 && month <= 5) || (month >= 9 && month <= 11)) return 'cool';
         if (month >= 6 && month <= 8) return 'warm';
-        return 'cool'; // Dec, Jan, Feb — still cool crops viable with row cover
+        return 'cool';
     }
-    // Southern hemisphere (flip)
-    if ((month >= 9 && month <= 11) || (month >= 3 && month <= 5)) return 'warm';
+    // Southern hemisphere (correct astronomical/meteorological flip: warm = Dec-Feb)
+    if (month === 12 || month <= 2) return 'warm';
     return 'cool';
 }
 
@@ -186,10 +203,8 @@ export function getSeasonClass(dateStr, lat) {
  * for transplant crops that need X weeks indoors before transplanting.
  */
 export function getSeedStartDate(lastFrostDateStr, weeksBeforeLastFrost) {
-    const lastFrost = new Date(`${lastFrostDateStr}T00:00:00`);
-    const seedStart = new Date(lastFrost);
-    seedStart.setDate(seedStart.getDate() - weeksBeforeLastFrost * 7);
-    return seedStart.toISOString().split('T')[0];
+    if (!lastFrostDateStr) return null;
+    return addLocalDays(String(lastFrostDateStr).slice(0, 10), -(Number(weeksBeforeLastFrost) || 0) * 7);
 }
 
 /**
@@ -286,17 +301,9 @@ export function getIdealStartDate(crop, lastFrostDateStr) {
  * Add days to a date string, return ISO date string.
  */
 export function addDays(dateStr, days) {
-    const base = dateStr ? new Date(`${dateStr}T00:00:00`) : new Date();
-    if (Number.isNaN(base.getTime())) {
-        const fallback = new Date();
-        fallback.setDate(fallback.getDate() + (Number(days) || 0));
-        return fallback.toISOString().split('T')[0];
-    }
-    base.setDate(base.getDate() + (Number(days) || 0));
-    const y = base.getFullYear();
-    const m = String(base.getMonth() + 1).padStart(2, '0');
-    const d = String(base.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
+    const delta = Number(days) || 0;
+    const baseIso = typeof dateStr === 'string' && dateStr ? dateStr.slice(0, 10) : todayLocalIso();
+    return addLocalDays(baseIso, delta) ?? addLocalDays(todayLocalIso(), delta);
 }
 
 /**
@@ -331,13 +338,26 @@ function normalizeFarmProfile(raw, address) {
     
     const finalZone = isLakeOswego ? '8b' : (raw.usda_zone ?? 'Unknown');
 
+    const isFrostFree = Boolean(
+        raw.is_frost_free === true ||
+        (Number(raw.frost_free_days) >= 360) ||
+        (raw.last_frost_date === null && raw.first_frost_date === null)
+    );
+    const lastFrost = isFrostFree ? null : (raw.last_frost_date ?? null);
+    const firstFrost = isFrostFree ? null : (raw.first_frost_date ?? null);
+    const climateState = isFrostFree
+        ? 'frost_free'
+        : (lastFrost && firstFrost ? 'frost_defined' : 'unknown');
+
     return {
         address: address ?? null,
         lat: raw.lat ?? null,
         lon: raw.lon ?? null,
-        frost_free_days: raw.frost_free_days ?? 170,
-        last_frost_date: raw.last_frost_date ?? `${new Date().getFullYear()}-04-15`,
-        first_frost_date: raw.first_frost_date ?? `${new Date().getFullYear()}-10-15`,
+        frost_free_days: isFrostFree ? 365 : (raw.frost_free_days ?? null),
+        last_frost_date: lastFrost,
+        first_frost_date: firstFrost,
+        is_frost_free: isFrostFree,
+        climate_state: climateState,
         usda_zone: finalZone,
         soil_type: raw.soil_type ?? 'Unknown',
         elevation_ft: raw.elevation_ft ?? null,

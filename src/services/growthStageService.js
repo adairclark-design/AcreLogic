@@ -14,11 +14,13 @@
  *   > 100%: Harvest now (overdue flag)
  */
 
+import { diffLocalDays, todayLocalIso } from '../utils/dateUtils.js';
+
 // ─── Generic stage tips by category ─────────────────────────────────────────
 // Key order matters — matched top-to-bottom
 const STAGE_TIPS = [
     {
-        pctMin: 101, pctMax: Infinity,
+        pctMin: 100, pctMax: Infinity,
         tip: (crop) => `🚨 ${crop.name || 'This crop'} is past peak — harvest immediately before quality drops.`,
         badge: '🚨 Harvest Now',
         urgent: true,
@@ -122,8 +124,10 @@ export function getGrowthStage(succession, today = new Date()) {
     const { crop_id, start_date, dtm, category, name, in_row_spacing_in } = succession;
     if (!start_date || !dtm) return null;
 
-    const startDate = new Date(start_date);
-    const daysInGround = Math.max(0, Math.floor((today - startDate) / 86400000));
+    const startIso = typeof start_date === 'string' ? start_date.slice(0, 10) : todayLocalIso(start_date);
+    const todayIso = typeof today === 'string' ? today.slice(0, 10) : todayLocalIso(today);
+    const rawDiff = diffLocalDays(startIso, todayIso);
+    const daysInGround = Math.max(0, rawDiff ?? 0);
     const pct = dtm > 0 ? (daysInGround / dtm) * 100 : 0;
 
     // Find applicable stage
@@ -155,7 +159,7 @@ export function getGrowthStage(succession, today = new Date()) {
         daysRemaining: Math.max(0, dtm - daysInGround),
         badge: stage.badge,
         tip,
-        urgent: stage.urgent || pct > 100,
+        urgent: stage.urgent || pct >= 100,
     };
 }
 

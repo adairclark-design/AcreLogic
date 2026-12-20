@@ -11,7 +11,7 @@ import {
     parseStringArray,
 } from './cropCatalog';
 
-export const SQLITE_SCHEMA_VERSION = '2';
+export const SQLITE_SCHEMA_VERSION = '3';
 
 export const SCHEMA_META_DDL = `
 CREATE TABLE IF NOT EXISTS schema_meta (
@@ -154,40 +154,125 @@ const webDB = {
     async getLatestFarmPlan() { return Object.values(_webStore.farmPlans).slice(-1)[0] ?? null; },
     async updateFarmPlan(planId, updates) { _webStore.farmPlans[planId] = { ..._webStore.farmPlans[planId], ...updates }; },
     async saveBedAssignment(planId, bedNumber, slot, data) {
-        const id = `bed_${planId}_${bedNumber}_${slot}`;
+        const blockId = String(data?.block_id ?? data?.blockId ?? '');
+        const id = `bed_${planId}_${blockId}_${bedNumber}_${slot}`;
         if (!_webStore.bedAssignments[planId]) _webStore.bedAssignments[planId] = {};
-        _webStore.bedAssignments[planId][id] = { id, planId, bedNumber, slot, ...data };
+        _webStore.bedAssignments[planId][id] = { id, planId, block_id: blockId, bedNumber, slot, ...data };
         return id;
     },
     async getBedAssignments(planId) { return Object.values(_webStore.bedAssignments[planId] ?? {}); },
-    async getBedSuccessions(planId, bedNumber) {
-        return Object.values(_webStore.bedAssignments[planId] ?? {}).filter(b => b.bedNumber === bedNumber);
+    async getBedSuccessions(planId, bedNumber, blockId = null) {
+        return Object.values(_webStore.bedAssignments[planId] ?? {}).filter(b =>
+            b.bedNumber === bedNumber && (blockId === null || (b.block_id ?? '') === String(blockId))
+        );
     },
     async saveCalendarEntry(planId, entry) {
-        const id = `cal_${planId}_${entry.bed_number}_${entry.action}_${entry.entry_date}`;
+        const blockId = String(entry?.block_id ?? entry?.blockId ?? '');
+        const id = `cal_${planId}_${blockId}_${entry.bed_number}_${entry.action}_${entry.entry_date}`;
         if (!_webStore.calendarEntries[planId]) _webStore.calendarEntries[planId] = {};
-        _webStore.calendarEntries[planId][id] = { id, planId, ...entry };
+        _webStore.calendarEntries[planId][id] = { id, planId, block_id: blockId, ...entry };
     },
     async getCalendarEntries(planId) {
         return Object.values(_webStore.calendarEntries[planId] ?? {}).sort((a, b) => a.entry_date?.localeCompare(b.entry_date));
     },
     async saveYieldEstimate(planId, estimate) {
-        const id = `yield_${planId}_${estimate.bed_number}_${estimate.succession_slot}`;
+        const blockId = String(estimate?.block_id ?? estimate?.blockId ?? '');
+        const id = `yield_${planId}_${blockId}_${estimate.bed_number}_${estimate.succession_slot}`;
         if (!_webStore.yieldEstimates[planId]) _webStore.yieldEstimates[planId] = {};
-        _webStore.yieldEstimates[planId][id] = { id, planId, ...estimate };
+        _webStore.yieldEstimates[planId][id] = { id, planId, block_id: blockId, ...estimate };
     },
     async getYieldEstimates(planId) { return Object.values(_webStore.yieldEstimates[planId] ?? {}); },
 };
 
-// ─── SQLite Native DB (lazy-loaded on native only) ────────────────────────────
+// ─── SQLite v3 Block-Scoped DDLs (exported for migration tests) ───────────────
+export const BED_ASSIGNMENTS_V3_DDL = `
+CREATE TABLE IF NOT EXISTS bed_assignments (
+  id TEXT PRIMARY KEY,
+  plan_id TEXT NOT NULL REFERENCES farm_plans(id) ON DELETE CASCADE,
+  block_id TEXT NOT NULL DEFAULT '',
+  bed_number INTEGER NOT NULL,
+  succession_slot INTEGER NOT NULL DEFAULT 1,
+  crop_id TEXT REFERENCES crops(id),
+  start_date TEXT,
+  end_date TEXT,
+  action TEXT,
+  rows_used INTEGER,
+  plants_count INTEGER,
+  seed_amount_oz REAL,
+  seed_amount_lbs REAL,
+  seed_amount_label TEXT,
+  jang_config TEXT,
+  interplant_crop_id TEXT,
+  interplant_plants_count INTEGER,
+  notes TEXT,
+  is_auto_generated INTEGER DEFAULT 0,
+  user_verified INTEGER DEFAULT 0,
+  UNIQUE(plan_id, block_id, bed_number, succession_slot)
+);`;
+
+export const CALENDAR_ENTRIES_V3_DDL = `
+CREATE TABLE IF NOT EXISTS calendar_entries (
+  id TEXT PRIMARY KEY,
+  plan_id TEXT NOT NULL REFERENCES farm_plans(id) ON DELETE CASCADE,
+  block_id TEXT NOT NULL DEFAULT '',
+  bed_number INTEGER NOT NULL,
+  bed_label TEXT,
+  entry_date TEXT NOT NULL,
+  action TEXT NOT NULL,
+  crop_id TEXT REFERENCES crops(id),
+  crop_name TEXT,
+  crop_variety TEXT,
+  seed_amount_label TEXT,
+  plant_count INTEGER,
+  row_count INTEGER,
+  spacing_label TEXT,
+  jang_config_label TEXT,
+  dtm INTEGER,
+  special_notes TEXT,
+  estimated_harvest_date TEXT
+);`;
+
+export const YIELD_ESTIMATES_V3_DDL = `
+CREATE TABLE IF NOT EXISTS yield_estimates (
+  id TEXT PRIMARY KEY,
+  plan_id TEXT NOT NULL REFERENCES farm_plans(id) ON DELETE CASCADE,
+  block_id TEXT NOT NULL DEFAULT '',
+  bed_number INTEGER NOT NULL,
+  crop_id TEXT REFERENCES crops(id),
+  crop_name TEXT,
+  crop_variety TEXT,
+  succession_slot INTEGER,
+  estimated_yield_lbs REAL,
+  estimated_yield_bunches INTEGER,
+  price_per_lb REAL,
+  price_per_bunch REAL,
+  gross_revenue_low REAL,
+  gross_revenue_high REAL,
+  bed_days_used INTEGER,
+  notes TEXT
+);`;
+
+// ─── SQLite Native DB (singleton init promise with retry on failure) ──────────
 let _db = null;
+let _dbPromise = null;
 async function getDB() {
     if (_db) return _db;
-    const SQLite = await import('expo-sqlite');
-    _db = await SQLite.openDatabaseAsync('acrelogic.db');
-    await _db.execAsync('PRAGMA journal_mode = WAL;');
-    await initSchema(_db);
-    return _db;
+    if (!_dbPromise) {
+        _dbPromise = (async () => {
+            const SQLite = await import('expo-sqlite');
+            const db = await SQLite.openDatabaseAsync('acrelogic.db');
+            await db.execAsync('PRAGMA journal_mode = WAL;');
+            await db.execAsync('PRAGMA foreign_keys = ON;');
+            await initSchema(db);
+            _db = db;
+            return db;
+        })().catch(err => {
+            _dbPromise = null;
+            _db = null;
+            throw err;
+        });
+    }
+    return _dbPromise;
 }
 
 // ─── Schema ────────────────────────────────────────────────────────────────────
@@ -216,69 +301,14 @@ async function initSchema(db) {
       updated_at TEXT DEFAULT (datetime('now'))
     );
 
-    -- ── Bed Assignments ───────────────────────────────────────────────────────
-    CREATE TABLE IF NOT EXISTS bed_assignments (
-      id TEXT PRIMARY KEY,
-      plan_id TEXT NOT NULL REFERENCES farm_plans(id) ON DELETE CASCADE,
-      bed_number INTEGER NOT NULL,
-      succession_slot INTEGER NOT NULL DEFAULT 1, -- 1=primary, 2=second, 3=third, etc.
-      crop_id TEXT REFERENCES crops(id),
-      start_date TEXT,              -- ISO date: YYYY-MM-DD
-      end_date TEXT,                -- ISO date: DTM + harvest window
-      action TEXT,                  -- 'direct_seed' | 'transplant' | 'cover_crop'
-      rows_used INTEGER,
-      plants_count INTEGER,
-      seed_amount_oz REAL,
-      seed_amount_lbs REAL,
-      seed_amount_label TEXT,       -- human-readable e.g. "1/8 lb"
-      jang_config TEXT,             -- JSON: {model, wheel, finger, brush}
-      interplant_crop_id TEXT,
-      interplant_plants_count INTEGER,
-      notes TEXT,
-      is_auto_generated INTEGER DEFAULT 0,
-      user_verified INTEGER DEFAULT 0,
-      UNIQUE(plan_id, bed_number, succession_slot)
-    );
+    -- ── Bed Assignments (v3 block-scoped) ─────────────────────────────────────
+    ${BED_ASSIGNMENTS_V3_DDL}
 
-    -- ── Calendar Entries (derived from bed_assignments) ───────────────────────
-    CREATE TABLE IF NOT EXISTS calendar_entries (
-      id TEXT PRIMARY KEY,
-      plan_id TEXT NOT NULL REFERENCES farm_plans(id) ON DELETE CASCADE,
-      bed_number INTEGER NOT NULL,
-      bed_label TEXT,               -- "Bed A6"
-      entry_date TEXT NOT NULL,     -- ISO date
-      action TEXT NOT NULL,         -- 'direct_seed' | 'transplant' | 'seed_start' | 'cover_crop'
-      crop_id TEXT REFERENCES crops(id),
-      crop_name TEXT,
-      crop_variety TEXT,
-      seed_amount_label TEXT,
-      plant_count INTEGER,
-      row_count INTEGER,
-      spacing_label TEXT,
-      jang_config_label TEXT,       -- "JANG XJ24 F11B14"
-      dtm INTEGER,
-      special_notes TEXT,           -- "Trellised" | "Interplanted with: Basil"
-      estimated_harvest_date TEXT
-    );
+    -- ── Calendar Entries (v3 block-scoped) ────────────────────────────────────
+    ${CALENDAR_ENTRIES_V3_DDL}
 
-    -- ── Yield Estimates ───────────────────────────────────────────────────────
-    CREATE TABLE IF NOT EXISTS yield_estimates (
-      id TEXT PRIMARY KEY,
-      plan_id TEXT NOT NULL REFERENCES farm_plans(id) ON DELETE CASCADE,
-      bed_number INTEGER NOT NULL,
-      crop_id TEXT REFERENCES crops(id),
-      crop_name TEXT,
-      crop_variety TEXT,
-      succession_slot INTEGER,
-      estimated_yield_lbs REAL,
-      estimated_yield_bunches INTEGER,
-      price_per_lb REAL,
-      price_per_bunch REAL,
-      gross_revenue_low REAL,
-      gross_revenue_high REAL,
-      bed_days_used INTEGER,
-      notes TEXT
-    );
+    -- ── Yield Estimates (v3 block-scoped) ─────────────────────────────────────
+    ${YIELD_ESTIMATES_V3_DDL}
 
     -- ── Pricing Cache (USDA AMS) ───────────────────────────────────────────────
     CREATE TABLE IF NOT EXISTS pricing_cache (
@@ -291,9 +321,10 @@ async function initSchema(db) {
   `);
 
     await migrateAndSeedCrops(db);
+    await migrateBlockScopedTables(db);
 }
 
-// ─── Transactional v2 migration + full catalog seed ───────────────────────────
+// ─── Atomic crops rebuild + full catalog seed (never leaves empty crops table) ─
 async function migrateAndSeedCrops(db) {
     const allCrops = getAllCrops();
 
@@ -308,25 +339,7 @@ async function migrateAndSeedCrops(db) {
     );
     const missingColumns = CROPS_V2_COLUMNS.some(col => !colNames.has(col));
 
-    // 2. Rebuild `crops` table transactionally if legacy schema detected
-    if (hasLegacyCheck || missingColumns) {
-        await db.execAsync('PRAGMA foreign_keys = OFF;');
-        try {
-            await db.execAsync('BEGIN TRANSACTION;');
-            await db.execAsync('DROP TABLE IF EXISTS crops_v2;');
-            await db.execAsync(CROPS_TABLE_V2_DDL);
-            await db.execAsync('DROP TABLE crops;');
-            await db.execAsync('ALTER TABLE crops_v2 RENAME TO crops;');
-            await db.execAsync('COMMIT;');
-        } catch (err) {
-            try { await db.execAsync('ROLLBACK;'); } catch {}
-            throw err;
-        } finally {
-            await db.execAsync('PRAGMA foreign_keys = ON;');
-        }
-    }
-
-    // 3. Detect incomplete seed (e.g., partial 128-row v1 commit) or catalog bump
+    // 2. Detect incomplete seed or catalog bump
     const countRow = await db.getFirstAsync('SELECT COUNT(*) as count FROM crops');
     const metaCatRow = await db.getFirstAsync(
         "SELECT value FROM schema_meta WHERE key = 'catalog_version'"
@@ -344,8 +357,16 @@ async function migrateAndSeedCrops(db) {
     const placeholders = CROPS_V2_COLUMNS.map(() => '?').join(', ');
     const insertSql = `INSERT OR REPLACE INTO crops (${colSql}) VALUES (${placeholders})`;
 
-    await db.execAsync('BEGIN TRANSACTION;');
+    // 3. Rebuild (if needed) AND seed atomically within ONE recoverable transaction
+    await db.execAsync('PRAGMA foreign_keys = OFF;');
     try {
+        await db.execAsync('BEGIN TRANSACTION;');
+        if (hasLegacyCheck || missingColumns) {
+            await db.execAsync('DROP TABLE IF EXISTS crops_v2;');
+            await db.execAsync(CROPS_TABLE_V2_DDL);
+            await db.execAsync('DROP TABLE crops;');
+            await db.execAsync('ALTER TABLE crops_v2 RENAME TO crops;');
+        }
         for (const crop of allCrops) {
             await db.runAsync(insertSql, cropToSqlRow(crop));
         }
@@ -353,10 +374,6 @@ async function migrateAndSeedCrops(db) {
         if (!verifyRow || verifyRow.count < allCrops.length) {
             throw new Error(`Seed verification failed: expected >=${allCrops.length}, got ${verifyRow?.count}`);
         }
-        await db.runAsync(
-            "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('schema_version', ?)",
-            [SQLITE_SCHEMA_VERSION]
-        );
         await db.runAsync(
             "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('catalog_version', ?)",
             [CATALOG_VERSION]
@@ -366,6 +383,89 @@ async function migrateAndSeedCrops(db) {
     } catch (err) {
         try { await db.execAsync('ROLLBACK;'); } catch {}
         throw err;
+    } finally {
+        await db.execAsync('PRAGMA foreign_keys = ON;');
+    }
+}
+
+// ─── Transactional v3 migration adding block_id across user-owned tables ───────
+async function migrateBlockScopedTables(db) {
+    const tableSpecs = [
+        {
+            name: 'bed_assignments',
+            ddl: BED_ASSIGNMENTS_V3_DDL,
+            copyCols: [
+                'id', 'plan_id', 'bed_number', 'succession_slot', 'crop_id', 'start_date', 'end_date',
+                'action', 'rows_used', 'plants_count', 'seed_amount_oz', 'seed_amount_lbs',
+                'seed_amount_label', 'jang_config', 'interplant_crop_id', 'interplant_plants_count',
+                'notes', 'is_auto_generated', 'user_verified',
+            ],
+        },
+        {
+            name: 'calendar_entries',
+            ddl: CALENDAR_ENTRIES_V3_DDL,
+            copyCols: [
+                'id', 'plan_id', 'bed_number', 'bed_label', 'entry_date', 'action', 'crop_id',
+                'crop_name', 'crop_variety', 'seed_amount_label', 'plant_count', 'row_count',
+                'spacing_label', 'jang_config_label', 'dtm', 'special_notes', 'estimated_harvest_date',
+            ],
+        },
+        {
+            name: 'yield_estimates',
+            ddl: YIELD_ESTIMATES_V3_DDL,
+            copyCols: [
+                'id', 'plan_id', 'bed_number', 'crop_id', 'crop_name', 'crop_variety', 'succession_slot',
+                'estimated_yield_lbs', 'estimated_yield_bunches', 'price_per_lb', 'price_per_bunch',
+                'gross_revenue_low', 'gross_revenue_high', 'bed_days_used', 'notes',
+            ],
+        },
+    ];
+
+    const tablesToMigrate = [];
+    for (const spec of tableSpecs) {
+        const info = await db.getAllAsync(`PRAGMA table_info(${spec.name})`);
+        const cols = new Set((info || []).map(c => c.name));
+        if (cols.size > 0 && !cols.has('block_id')) {
+            tablesToMigrate.push({ ...spec, existingCols: spec.copyCols.filter(c => cols.has(c)) });
+        }
+    }
+
+    if (tablesToMigrate.length === 0) {
+        await db.runAsync(
+            "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('schema_version', ?)",
+            [SQLITE_SCHEMA_VERSION]
+        );
+        return;
+    }
+
+    await db.execAsync('PRAGMA foreign_keys = OFF;');
+    try {
+        await db.execAsync('BEGIN TRANSACTION;');
+        for (const spec of tablesToMigrate) {
+            const tempName = `${spec.name}_v3`;
+            const tempDdl = spec.ddl.replace(`CREATE TABLE IF NOT EXISTS ${spec.name}`, `CREATE TABLE ${tempName}`);
+            const colList = spec.existingCols.join(', ');
+            await db.execAsync(`DROP TABLE IF EXISTS ${tempName};`);
+            await db.execAsync(tempDdl);
+            await db.execAsync(`INSERT INTO ${tempName} (${colList}, block_id) SELECT ${colList}, '' FROM ${spec.name};`);
+            await db.execAsync(`DROP TABLE ${spec.name};`);
+            await db.execAsync(`ALTER TABLE ${tempName} RENAME TO ${spec.name};`);
+        }
+        const fkViolations = await db.getAllAsync('PRAGMA foreign_key_check;');
+        if (Array.isArray(fkViolations) && fkViolations.length > 0) {
+            console.warn('[DB] Foreign key check warnings after v3 migration:', fkViolations.length);
+        }
+        await db.runAsync(
+            "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('schema_version', ?)",
+            [SQLITE_SCHEMA_VERSION]
+        );
+        await db.execAsync('COMMIT;');
+        console.log(`[DB] Migrated ${tablesToMigrate.map(t => t.name).join(', ')} to v${SQLITE_SCHEMA_VERSION} (block-scoped)`);
+    } catch (err) {
+        try { await db.execAsync('ROLLBACK;'); } catch {}
+        throw err;
+    } finally {
+        await db.execAsync('PRAGMA foreign_keys = ON;');
     }
 }
 
@@ -452,16 +552,17 @@ export async function updateFarmPlan(planId, updates) {
 export async function saveBedAssignment(planId, bedNumber, slot, data) {
     if (Platform.OS === 'web') return webDB.saveBedAssignment(planId, bedNumber, slot, data);
     const db = await getDB();
-    const id = `bed_${planId}_${bedNumber}_${slot}`;
+    const blockId = String(data?.block_id ?? data?.blockId ?? '');
+    const id = `bed_${planId}_${blockId}_${bedNumber}_${slot}`;
     await db.runAsync(
         `INSERT OR REPLACE INTO bed_assignments
-       (id, plan_id, bed_number, succession_slot, crop_id, start_date, end_date,
+       (id, plan_id, block_id, bed_number, succession_slot, crop_id, start_date, end_date,
         action, rows_used, plants_count, seed_amount_oz, seed_amount_lbs,
         seed_amount_label, jang_config, interplant_crop_id, interplant_plants_count,
         notes, is_auto_generated, user_verified)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
-            id, planId, bedNumber, slot,
+            id, planId, blockId, bedNumber, slot,
             data.crop_id, data.start_date, data.end_date, data.action,
             data.rows_used, data.plants_count, data.seed_amount_oz,
             data.seed_amount_lbs, data.seed_amount_label,
@@ -482,21 +583,31 @@ export async function getBedAssignments(planId) {
      FROM bed_assignments ba
      LEFT JOIN crops c ON ba.crop_id = c.id
      WHERE ba.plan_id = ?
-     ORDER BY ba.bed_number, ba.succession_slot`,
+     ORDER BY ba.block_id, ba.bed_number, ba.succession_slot`,
         [planId]
     );
     return rows;
 }
 
-export async function getBedSuccessions(planId, bedNumber) {
-    if (Platform.OS === 'web') return webDB.getBedSuccessions(planId, bedNumber);
+export async function getBedSuccessions(planId, bedNumber, blockId = null) {
+    if (Platform.OS === 'web') return webDB.getBedSuccessions(planId, bedNumber, blockId);
     const db = await getDB();
+    if (blockId !== null) {
+        return db.getAllAsync(
+            `SELECT ba.*, c.name, c.variety, c.emoji, c.dtm, c.harvest_window_days, c.feed_class
+         FROM bed_assignments ba
+         LEFT JOIN crops c ON ba.crop_id = c.id
+         WHERE ba.plan_id = ? AND ba.block_id = ? AND ba.bed_number = ?
+         ORDER BY ba.succession_slot`,
+            [planId, String(blockId), bedNumber]
+        );
+    }
     return db.getAllAsync(
         `SELECT ba.*, c.name, c.variety, c.emoji, c.dtm, c.harvest_window_days, c.feed_class
      FROM bed_assignments ba
      LEFT JOIN crops c ON ba.crop_id = c.id
      WHERE ba.plan_id = ? AND ba.bed_number = ?
-     ORDER BY ba.succession_slot`,
+     ORDER BY ba.block_id, ba.succession_slot`,
         [planId, bedNumber]
     );
 }
@@ -505,15 +616,16 @@ export async function getBedSuccessions(planId, bedNumber) {
 export async function saveCalendarEntry(planId, entry) {
     if (Platform.OS === 'web') return webDB.saveCalendarEntry(planId, entry);
     const db = await getDB();
-    const id = `cal_${planId}_${entry.bed_number}_${entry.action}_${entry.entry_date}`;
+    const blockId = String(entry?.block_id ?? entry?.blockId ?? '');
+    const id = `cal_${planId}_${blockId}_${entry.bed_number}_${entry.action}_${entry.entry_date}`;
     await db.runAsync(
         `INSERT OR REPLACE INTO calendar_entries
-       (id, plan_id, bed_number, bed_label, entry_date, action, crop_id,
+       (id, plan_id, block_id, bed_number, bed_label, entry_date, action, crop_id,
         crop_name, crop_variety, seed_amount_label, plant_count, row_count,
         spacing_label, jang_config_label, dtm, special_notes, estimated_harvest_date)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
-            id, planId, entry.bed_number, entry.bed_label, entry.entry_date, entry.action,
+            id, planId, blockId, entry.bed_number, entry.bed_label, entry.entry_date, entry.action,
             entry.crop_id, entry.crop_name, entry.crop_variety, entry.seed_amount_label,
             entry.plant_count, entry.row_count, entry.spacing_label, entry.jang_config_label,
             entry.dtm, entry.special_notes, entry.estimated_harvest_date,
@@ -525,7 +637,7 @@ export async function getCalendarEntries(planId) {
     if (Platform.OS === 'web') return webDB.getCalendarEntries(planId);
     const db = await getDB();
     return db.getAllAsync(
-        'SELECT * FROM calendar_entries WHERE plan_id = ? ORDER BY entry_date, bed_number',
+        'SELECT * FROM calendar_entries WHERE plan_id = ? ORDER BY entry_date, block_id, bed_number',
         [planId]
     );
 }
@@ -534,15 +646,16 @@ export async function getCalendarEntries(planId) {
 export async function saveYieldEstimate(planId, estimate) {
     if (Platform.OS === 'web') return webDB.saveYieldEstimate(planId, estimate);
     const db = await getDB();
-    const id = `yield_${planId}_${estimate.bed_number}_${estimate.succession_slot}`;
+    const blockId = String(estimate?.block_id ?? estimate?.blockId ?? '');
+    const id = `yield_${planId}_${blockId}_${estimate.bed_number}_${estimate.succession_slot}`;
     await db.runAsync(
         `INSERT OR REPLACE INTO yield_estimates
-       (id, plan_id, bed_number, crop_id, crop_name, crop_variety, succession_slot,
+       (id, plan_id, block_id, bed_number, crop_id, crop_name, crop_variety, succession_slot,
         estimated_yield_lbs, estimated_yield_bunches, price_per_lb, price_per_bunch,
         gross_revenue_low, gross_revenue_high, bed_days_used, notes)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
-            id, planId, estimate.bed_number, estimate.crop_id, estimate.crop_name,
+            id, planId, blockId, estimate.bed_number, estimate.crop_id, estimate.crop_name,
             estimate.crop_variety, estimate.succession_slot, estimate.estimated_yield_lbs,
             estimate.estimated_yield_bunches, estimate.price_per_lb, estimate.price_per_bunch,
             estimate.gross_revenue_low, estimate.gross_revenue_high,
@@ -555,7 +668,7 @@ export async function getYieldEstimates(planId) {
     if (Platform.OS === 'web') return webDB.getYieldEstimates(planId);
     const db = await getDB();
     return db.getAllAsync(
-        'SELECT * FROM yield_estimates WHERE plan_id = ? ORDER BY bed_number, succession_slot',
+        'SELECT * FROM yield_estimates WHERE plan_id = ? ORDER BY block_id, bed_number, succession_slot',
         [planId]
     );
 }

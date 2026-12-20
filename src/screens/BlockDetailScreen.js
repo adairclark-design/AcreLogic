@@ -21,6 +21,7 @@ import { blockSummaryLine } from '../services/farmUtils';
 import cropData from '../data/crops.json';
 import { getSuccessionCandidatesRanked } from '../services/successionEngine';
 import { addDays } from '../services/climateService';
+import { SHELTER_CONFIG, getShelterSpringOffset } from '../services/shelterConfig';
 import CROP_IMAGES from '../data/cropImages';
 import HomeLogoButton from '../components/HomeLogoButton';
 import GlobalNavBar from '../components/GlobalNavBar';
@@ -45,11 +46,11 @@ function cropMeta(cropId) {
     return cropData.crops.find(c => c.id === cropId);
 }
 
-// Shelter extension constants
+// Shelter extension constants (sourced from single-source shelterConfig)
 const SHELTER_EXTENSION = {
-    none:       { days: 0,  label: '🌿 Open',       ext: '' },
-    rowCover:   { days: 14, label: '☔️ Row Cover',  ext: '+14d' },
-    greenhouse: { days: 42, label: '🏡 Greenhouse', ext: '+42d' },
+    none:       { days: SHELTER_CONFIG.none.totalExtensionDays,       label: '🌿 Open',       ext: SHELTER_CONFIG.none.extBadge },
+    rowCover:   { days: SHELTER_CONFIG.rowCover.totalExtensionDays,   label: '☔️ Row Cover',  ext: SHELTER_CONFIG.rowCover.extBadge },
+    greenhouse: { days: SHELTER_CONFIG.greenhouse.totalExtensionDays, label: '🏡 Greenhouse', ext: SHELTER_CONFIG.greenhouse.extBadge },
 };
 
 function buildShelterProfile(farmProfile, shelterType) {
@@ -721,8 +722,7 @@ export default function BlockDetailScreen({ navigation, route }) {
                 const prevShelter = existing.shelterType ?? 'none';
                 if (prevShelter === type) return;
 
-                const getOffset = (t) => t === 'greenhouse' ? -21 : t === 'rowCover' ? -7 : 0;
-                const delta = getOffset(type) - getOffset(prevShelter);
+                const delta = getShelterSpringOffset(type) - getShelterSpringOffset(prevShelter);
 
                 let updatedSuccs = existing.successions;
                 if (delta !== 0 && existing.successions.length > 0) {

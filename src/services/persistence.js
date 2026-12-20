@@ -929,6 +929,10 @@ export function saveFarmPlan(plan) {
     return updated;
 }
 
+export function getFarmBoundaryKey(planId) {
+    return planId ? `farm_total_${planId}` : 'farm_total';
+}
+
 export function deleteFarmPlan(planId) {
     if (!isWeb || !planId) return false;
     // Capture child blocks BEFORE modifying storage
@@ -953,34 +957,37 @@ export function deleteFarmPlan(planId) {
     _removeItem(`acrelogic_plan_crops_${planId}`);
     _removeItem(`acrelogic_obstacles_${planId}`);
 
-    // Clean up polygons and map prefs belonging ONLY to removed blocks
-    if (removedBlockIds.size > 0) {
-        try {
-            const polyRaw = _getItem('acrelogic_block_polygons');
-            if (polyRaw) {
-                const polys = JSON.parse(polyRaw);
-                let changed = false;
-                removedBlockIds.forEach(id => {
-                    if (id in polys) { delete polys[id]; changed = true; }
-                });
-                if (changed) _setItem('acrelogic_block_polygons', JSON.stringify(polys));
-            }
-        } catch (e) {
-            console.warn('[Persistence] Failed to clean polygons for deleted plan:', e);
+    // Clean up plan-scoped farm boundary and polygons/prefs belonging ONLY to removed blocks
+    // (Never delete legacy unscoped 'farm_total' so other legacy plans are preserved.)
+    const scopedBoundaryKey = getFarmBoundaryKey(planId);
+    const keysToClean = new Set(removedBlockIds);
+    if (scopedBoundaryKey !== 'farm_total') keysToClean.add(scopedBoundaryKey);
+
+    try {
+        const polyRaw = _getItem('acrelogic_block_polygons');
+        if (polyRaw) {
+            const polys = JSON.parse(polyRaw);
+            let changed = false;
+            keysToClean.forEach(id => {
+                if (id in polys) { delete polys[id]; changed = true; }
+            });
+            if (changed) _setItem('acrelogic_block_polygons', JSON.stringify(polys));
         }
-        try {
-            const prefsRaw = _getItem('AcreLogic_Map_Preferences');
-            if (prefsRaw) {
-                const prefs = JSON.parse(prefsRaw);
-                let changed = false;
-                removedBlockIds.forEach(id => {
-                    if (id in prefs) { delete prefs[id]; changed = true; }
-                });
-                if (changed) _setItem('AcreLogic_Map_Preferences', JSON.stringify(prefs));
-            }
-        } catch (e) {
-            console.warn('[Persistence] Failed to clean map prefs for deleted plan:', e);
+    } catch (e) {
+        console.warn('[Persistence] Failed to clean polygons for deleted plan:', e);
+    }
+    try {
+        const prefsRaw = _getItem('AcreLogic_Map_Preferences');
+        if (prefsRaw) {
+            const prefs = JSON.parse(prefsRaw);
+            let changed = false;
+            keysToClean.forEach(id => {
+                if (id in prefs) { delete prefs[id]; changed = true; }
+            });
+            if (changed) _setItem('AcreLogic_Map_Preferences', JSON.stringify(prefs));
         }
+    } catch (e) {
+        console.warn('[Persistence] Failed to clean map prefs for deleted plan:', e);
     }
 
     // Clear active planId pointer only if it matches the deleted plan
