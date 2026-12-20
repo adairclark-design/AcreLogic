@@ -25,7 +25,7 @@
     {
       "id": "radish_french_breakfast",
       "field": "yield_lbs_per_100ft",
-      "before": 250.0,
+      "before": 250,
       "after": 60,
       "evidence": "restored from src/data/crops.json.bak2",
       "confidence": "verified_bak2"
@@ -65,7 +65,7 @@
     {
       "id": "turnip_hakurei",
       "field": "yield_bunches_per_100ft",
-      "before": 500.0,
+      "before": 500,
       "after": 120,
       "evidence": "restored from crops.json.bak2 (reversing patch_crop_yields.py /3)",
       "confidence": "verified_bak2"
@@ -6379,6 +6379,106 @@
       "after": 120,
       "evidence": "matched harvest_expectation '120 lbs per 100ft' (was ~12.5x)",
       "confidence": "verified_harvest_expectation"
+    }
+  ],
+  "bunch_yield_corrections": [
+    {
+      "id": "carrot_nantes",
+      "original_bunches_per_100ft": 1250,
+      "corrected_bunches_per_100ft": 100,
+      "divisor": 12.5,
+      "reason": "1250 / 12.5 = 100 bunches/100ft (matches 80 lbs/100ft at ~0.8 lb/bunch)"
+    },
+    {
+      "id": "beet_chioggia",
+      "original_bunches_per_100ft": 938,
+      "corrected_bunches_per_100ft": 75,
+      "divisor": 12.5,
+      "reason": "round(938 / 12.5) = 75 bunches/100ft (matches 75 lbs/100ft at ~1.0 lb/bunch)"
+    },
+    {
+      "id": "beet_cylindra",
+      "original_bunches_per_100ft": 938,
+      "corrected_bunches_per_100ft": 75,
+      "divisor": 12.5,
+      "reason": "round(938 / 12.5) = 75 bunches/100ft (matches 75 lbs/100ft at ~1.0 lb/bunch)"
+    },
+    {
+      "id": "beet_bulls_blood",
+      "original_bunches_per_100ft": 938,
+      "corrected_bunches_per_100ft": 75,
+      "divisor": 12.5,
+      "reason": "round(938 / 12.5) = 75 bunches/100ft (matches 75 lbs/100ft at ~1.0 lb/bunch)"
+    },
+    {
+      "id": "beet_early_wonder",
+      "original_bunches_per_100ft": 938,
+      "corrected_bunches_per_100ft": 75,
+      "divisor": 12.5,
+      "reason": "round(938 / 12.5) = 75 bunches/100ft (matches 75 lbs/100ft at ~1.0 lb/bunch)"
+    },
+    {
+      "id": "beet_red_ace",
+      "original_bunches_per_100ft": 938,
+      "corrected_bunches_per_100ft": 75,
+      "divisor": 12.5,
+      "reason": "round(938 / 12.5) = 75 bunches/100ft (matches 75 lbs/100ft at ~1.0 lb/bunch)"
+    },
+    {
+      "id": "beet_avalanche",
+      "original_bunches_per_100ft": 938,
+      "corrected_bunches_per_100ft": 75,
+      "divisor": 12.5,
+      "reason": "round(938 / 12.5) = 75 bunches/100ft (matches 75 lbs/100ft at ~1.0 lb/bunch)"
+    },
+    {
+      "id": "beet_boro",
+      "original_bunches_per_100ft": 938,
+      "corrected_bunches_per_100ft": 75,
+      "divisor": 12.5,
+      "reason": "round(938 / 12.5) = 75 bunches/100ft (matches 75 lbs/100ft at ~1.0 lb/bunch)"
+    },
+    {
+      "id": "beet_kestrel",
+      "original_bunches_per_100ft": 938,
+      "corrected_bunches_per_100ft": 75,
+      "divisor": 12.5,
+      "reason": "round(938 / 12.5) = 75 bunches/100ft (matches 75 lbs/100ft at ~1.0 lb/bunch)"
+    },
+    {
+      "id": "beet_merlin",
+      "original_bunches_per_100ft": 938,
+      "corrected_bunches_per_100ft": 75,
+      "divisor": 12.5,
+      "reason": "round(938 / 12.5) = 75 bunches/100ft (matches 75 lbs/100ft at ~1.0 lb/bunch)"
+    },
+    {
+      "id": "beet_robin",
+      "original_bunches_per_100ft": 938,
+      "corrected_bunches_per_100ft": 75,
+      "divisor": 12.5,
+      "reason": "round(938 / 12.5) = 75 bunches/100ft (matches 75 lbs/100ft at ~1.0 lb/bunch)"
+    },
+    {
+      "id": "beet_subeto",
+      "original_bunches_per_100ft": 938,
+      "corrected_bunches_per_100ft": 75,
+      "divisor": 12.5,
+      "reason": "round(938 / 12.5) = 75 bunches/100ft (matches 75 lbs/100ft at ~1.0 lb/bunch)"
+    },
+    {
+      "id": "beet_boldor",
+      "original_bunches_per_100ft": 938,
+      "corrected_bunches_per_100ft": 75,
+      "divisor": 12.5,
+      "reason": "round(938 / 12.5) = 75 bunches/100ft (matches 75 lbs/100ft at ~1.0 lb/bunch)"
+    },
+    {
+      "id": "beet_crosby_egyptian",
+      "original_bunches_per_100ft": 938,
+      "corrected_bunches_per_100ft": 75,
+      "divisor": 12.5,
+      "reason": "round(938 / 12.5) = 75 bunches/100ft (matches 75 lbs/100ft at ~1.0 lb/bunch)"
     }
   ]
 }

@@ -19,6 +19,7 @@
 import { getCropById, getYieldEstimates } from './database';
 import { fetchOrganicPrice } from './climateService';
 import { LBS_PER_BUNCH } from '../constants/cropConstants';
+import { diffLocalDays } from '../utils/dateUtils';
 
 const BED_LENGTH_FT = 50;
 
@@ -69,14 +70,12 @@ export async function calculateBedYield(bedInfo, successions, farmProfile, prici
         const crop = await getCropById(succ.crop_id);
         if (!crop || crop.feed_class === 'cover_crop') continue;
 
-        // Compute actual bed-days used
-        const startDate = new Date(`${succ.start_date}T00:00:00`);
-        const endDate = new Date(`${succ.end_date}T00:00:00`);
-        const bedDaysUsed = Math.round((endDate - startDate) / (1000 * 60 * 60 * 24));
+        // Compute actual bed-days used using local calendar arithmetic (no UTC-midnight shift)
+        const bedDaysUsed = Math.max(0, diffLocalDays(succ.start_date, succ.end_date) ?? 0);
 
         // Yield calculation based on true linear row-feet
         const bedLengthFt = typeof bedInfo === 'object' && bedInfo.bed_length_ft ? bedInfo.bed_length_ft : BED_LENGTH_FT;
-        const fraction = succ.coverage_fraction ?? 1.0;
+        const fraction = Number(succ.coverage_fraction ?? succ.coverage ?? 1.0) || 1.0;
         const yieldLbs = calcYieldLbs(crop, bedLengthFt, fraction);
         
         let yieldBunches = calcYieldBunches(crop, bedLengthFt, fraction);
@@ -115,8 +114,8 @@ export async function calculateBedYield(bedInfo, successions, farmProfile, prici
         // Revenue: Calculate gross revenue natively off the Total Seasonal Yield.
         // DO NOT multiply by harvestCount, as yieldLbs and yieldBunches are already cumulative.
         const harvestCount = crop.harvest_count ?? 1;
-        const revenueLow = calculateRevenue(yieldLbsLow, yieldBunchesLow, organicPriceLb, organicPriceBunch);
-        const revenueHigh = calculateRevenue(yieldLbsHigh, yieldBunchesHigh, organicPriceLb, organicPriceBunch);
+        const revenueLow = calculateRevenue(yieldLbsLow, yieldBunchesLow, organicPriceLb, organicPriceBunch, crop.yield_unit);
+        const revenueHigh = calculateRevenue(yieldLbsHigh, yieldBunchesHigh, organicPriceLb, organicPriceBunch, crop.yield_unit);
         const revenueMid = Math.round((revenueLow + revenueHigh) / 2);
 
         const rawCsa = Number(crop.csa_lbs_per_share);
@@ -320,11 +319,18 @@ function calcYieldBunches(crop, bedLengthFt, fraction = 1.0) {
     return perFt * linearFt;
 }
 
-function calculateRevenue(yieldLbs, yieldBunches, priceLb, priceBunch) {
-    // Use the higher-revenue unit as the primary
-    const revByLb = yieldLbs * priceLb;
-    const revByBunch = yieldBunches && priceBunch ? yieldBunches * priceBunch : 0;
-    return Math.max(revByLb, revByBunch);
+export function calculateRevenue(yieldLbs, yieldBunches, priceLb, priceBunch, yieldUnit = 'lbs') {
+    // Respect declared yield_unit — NEVER Math.max across conflicting units
+    if (yieldUnit === 'bunches' && yieldBunches > 0 && priceBunch > 0) {
+        return yieldBunches * priceBunch;
+    }
+    if (yieldLbs > 0 && priceLb > 0) {
+        return yieldLbs * priceLb;
+    }
+    if (yieldBunches > 0 && priceBunch > 0) {
+        return yieldBunches * priceBunch;
+    }
+    return 0;
 }
 
 function numberWithCommas(x) {

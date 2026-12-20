@@ -11,6 +11,7 @@
 import { getCropById } from './database';
 import { addDays, getSeedStartDate, formatDateDisplay } from './climateService';
 import { inferZoneFromFrostDates } from './farmUtils';
+import { computeCropSeedRequirement } from './seedRateCalculator';
 
 const BUY_STARTS_LEAD_DAYS = 7;
 
@@ -312,10 +313,11 @@ function computePlantCount(crop, bedLengthFt) {
  * for use by the volume converter. Mirrors the math in formatSeedAmount
  * but returns a plain number rather than a formatted string.
  */
-export function computeSeedOz(crop, bedLengthFt = 50) {
-    if (crop.feed_class === 'cover_crop') return null; // volume not applicable to broadcast cover crops
-    const seedOz = (crop.seed_oz_per_100ft ?? 1) * (bedLengthFt / 100);
-    return seedOz * (1 + (crop.loss_buffer_pct ?? 20) / 100);
+export function computeSeedOz(crop, bedLengthFt = 50, coverageFraction = 1.0) {
+    if (!crop || crop.feed_class === 'cover_crop') return null; // volume not applicable to broadcast cover crops
+    const req = computeCropSeedRequirement(crop, { bedLengthFt, coverageFraction });
+    if (!req || req.type !== 'oz') return null;
+    return req.val;
 }
 
 /**
@@ -334,16 +336,21 @@ function defaultHarvestWindow(crop) {
  * Format seed quantity with clear unit context.
  * #1: Always append "seed/bed" or "seed/tray" so it's never ambiguous.
  */
-function formatSeedAmount(crop, bedLengthFt, forSeedStart = false) {
-    if (crop.feed_class === 'cover_crop') {
-        const rawOz = (crop.seed_oz_per_100ft ?? 80) * (bedLengthFt / 100);
-        const rawLbs = rawOz / 16;
-        const withBuffer = rawLbs * (1 + (crop.loss_buffer_pct ?? 10) / 100);
-        return `${withBuffer.toFixed(1)} lbs seed/bed (broadcast)`;
+function formatSeedAmount(crop, bedLengthFt, forSeedStart = false, coverageFraction = 1.0) {
+    const req = computeCropSeedRequirement(crop, { bedLengthFt, coverageFraction });
+    if (!req) return '';
+
+    if (req.isCoverCrop) {
+        const withBufferLbs = req.val / 16;
+        return `${withBufferLbs.toFixed(1)} lbs seed/bed (broadcast)`;
     }
 
-    const seedOz = (crop.seed_oz_per_100ft ?? 1) * (bedLengthFt / 100);
-    const withBuffer = seedOz * (1 + (crop.loss_buffer_pct ?? 20) / 100);
+    if (req.type === 'seeds') {
+        const qty = `${req.val.toLocaleString()} seeds`;
+        return forSeedStart ? `${qty} seed/tray` : `${qty} seed/bed`;
+    }
+
+    const withBuffer = req.val;
 
     let qty;
     if (withBuffer >= 16) qty = `${(withBuffer / 16).toFixed(2)} lbs`;

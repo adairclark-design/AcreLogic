@@ -7,7 +7,7 @@
  */
 import { CROP_RETAIL_PRICES, getRegionalMultiplier } from './cropPricing.js';
 
-export const CATALOG_VERSION = '2026.12.2';
+export const CATALOG_VERSION = '2026.12.3';
 
 /**
  * Permanent compatibility alias map: legacy or variant ID -> canonical ID.
@@ -58,6 +58,14 @@ export const CATEGORY_WHOLESALE_ESTIMATE = {
     Grain: 1.75,
     Specialty: 4.0,
     Flower: 8.0,
+};
+
+export const CATEGORY_WHOLESALE_BUNCH_ESTIMATE = {
+    Root: 2.50,
+    Greens: 2.50,
+    Herb: 2.25,
+    Allium: 2.25,
+    Brassica: 2.75,
 };
 
 export const CATEGORY_ORGANIC_DEFAULT_PCT = {
@@ -155,6 +163,20 @@ function deriveYieldConfidence(crop, productionType) {
     const y = Number(crop.yield_lbs_per_100ft);
     const b = Number(crop.yield_bunches_per_100ft);
     if (!(y > 0) && !(b > 0)) return 'unknown';
+
+    // Biological plausibility gate: single-harvest root/tuber/allium crops cannot yield >1 bunch per plant
+    if (
+        deriveYieldUnit(crop, productionType) === 'bunches' &&
+        ['Root', 'Tuber', 'Allium'].includes(crop.category) &&
+        b > 0
+    ) {
+        const spacingIn = Number(crop.in_row_spacing_in);
+        const plantsRow = Number.isFinite(spacingIn) && spacingIn > 0 ? (1200 / spacingIn) : null;
+        if (plantsRow && (b / plantsRow) > 1.0) {
+            return 'unknown';
+        }
+    }
+
     if (crop.harvest_expectation && String(crop.harvest_expectation).trim().length > 0) {
         return 'verified';
     }
@@ -185,6 +207,7 @@ export function normalizeCropRecord(rawCrop) {
         feed_class,
         production_type,
         yield_basis,
+        seed_rate_basis: rawCrop.seed_rate_basis || 'bed_100ft',
         yield_unit,
         yield_period: 'cycle', // yield_lbs_per_100ft is cumulative across harvest_count
         yield_confidence,
@@ -301,28 +324,51 @@ export function resolveCropPricing(crop, opts = {}) {
     let source = 'unavailable';
 
     if (channel === 'wholesale') {
-        const ws = isBunch ? Number(crop.wholesale_price_per_bunch) : Number(crop.wholesale_price_per_lb);
-        if (Number.isFinite(ws) && ws > 0) {
-            basePrice = ws;
-            source = 'crop_verified';
-        } else if (CATEGORY_WHOLESALE_ESTIMATE[cat] > 0) {
-            basePrice = CATEGORY_WHOLESALE_ESTIMATE[cat];
-            source = 'category_estimate';
+        if (isBunch) {
+            const wsBunch = Number(crop.wholesale_price_per_bunch);
+            if (Number.isFinite(wsBunch) && wsBunch > 0) {
+                basePrice = wsBunch;
+                source = 'crop_verified';
+            } else if (CATEGORY_WHOLESALE_BUNCH_ESTIMATE[cat] > 0) {
+                basePrice = CATEGORY_WHOLESALE_BUNCH_ESTIMATE[cat];
+                source = 'category_estimate';
+            }
+        } else {
+            const ws = Number(crop.wholesale_price_per_lb);
+            if (Number.isFinite(ws) && ws > 0) {
+                basePrice = ws;
+                source = 'crop_verified';
+            } else if (CATEGORY_WHOLESALE_ESTIMATE[cat] > 0) {
+                basePrice = CATEGORY_WHOLESALE_ESTIMATE[cat];
+                source = 'category_estimate';
+            }
         }
     } else if (channel === 'farmers_market') {
-        const ret = Number(CROP_RETAIL_PRICES[crop.id]);
-        if (Number.isFinite(ret) && ret > 0) {
-            basePrice = ret;
-            source = 'crop_verified';
+        if (isBunch) {
+            // Never apply $/lb retail tables directly as $/bunch prices
+            const wsBunch = Number(crop.wholesale_price_per_bunch);
+            if (Number.isFinite(wsBunch) && wsBunch > 0) {
+                basePrice = Math.round(wsBunch * 1.5 * 100) / 100;
+                source = 'category_estimate';
+            } else if (CATEGORY_WHOLESALE_BUNCH_ESTIMATE[cat] > 0) {
+                basePrice = Math.round(CATEGORY_WHOLESALE_BUNCH_ESTIMATE[cat] * 1.5 * 100) / 100;
+                source = 'category_estimate';
+            }
         } else {
-            const ws = isBunch ? Number(crop.wholesale_price_per_bunch) : Number(crop.wholesale_price_per_lb);
-            if (Number.isFinite(ws) && ws > 0) {
-                // Only fall back to wholesale-derived estimate when no retail price exists
-                basePrice = Math.round(ws * 1.5 * 100) / 100;
-                source = 'category_estimate';
-            } else if (CATEGORY_RETAIL_ESTIMATE[cat] > 0) {
-                basePrice = CATEGORY_RETAIL_ESTIMATE[cat];
-                source = 'category_estimate';
+            const ret = Number(CROP_RETAIL_PRICES[crop.id]);
+            if (Number.isFinite(ret) && ret > 0) {
+                basePrice = ret;
+                source = 'crop_verified';
+            } else {
+                const ws = Number(crop.wholesale_price_per_lb);
+                if (Number.isFinite(ws) && ws > 0) {
+                    // Only fall back to wholesale-derived estimate when no retail price exists
+                    basePrice = Math.round(ws * 1.5 * 100) / 100;
+                    source = 'category_estimate';
+                } else if (CATEGORY_RETAIL_ESTIMATE[cat] > 0) {
+                    basePrice = CATEGORY_RETAIL_ESTIMATE[cat];
+                    source = 'category_estimate';
+                }
             }
         }
     } else {

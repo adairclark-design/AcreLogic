@@ -27,6 +27,7 @@ import GlobalNavBar from '../components/GlobalNavBar';
 import { loadBlocksForPlan, loadBlockBeds } from '../services/persistence';
 import { getSortedVendors, vendorCarriesCrop } from '../services/seedProcurementService';
 import { VENDOR_CONFIG, solveOptimalCart } from '../services/seedCostOptimizer';
+import { computeCropSeedRequirement } from '../services/seedRateCalculator';
 
 const CROPS_MAP = Object.fromEntries(cropData.crops.map(c => [c.id, c]));
 
@@ -175,28 +176,8 @@ function fmtReq(item) {
 function computeSeedReq(succession, bedLengthFt = 30) {
     const meta = CROPS_MAP[succession.crop_id];
     if (!meta) return null;
-    
-    // Check coverage and evaluate total bed length used
-    const fraction = succession.coverage_fraction ?? 1.0;
-    const rows = meta.rows_per_30in_bed ?? 1;
-    const linearFt = bedLengthFt * rows * fraction;
-    
-    // Standard buffer math
-    const buffer = 1 + (meta.loss_buffer_pct ?? 20) / 100;
-
-    // Transplant or Seed Count explicitly (Feed My Family equivalence)
-    if (meta.seed_type === 'TP' || !meta.seed_oz_per_100ft) {
-        const spacingIn = meta.in_row_spacing_in || 12; // fallback
-        const plantCount = (linearFt * 12) / spacingIn;
-        const germRate = meta.germination_rate_pct ?? 0.8;
-        const totalSeedsNeeded = Math.ceil((plantCount * buffer) / germRate);
-        return { type: 'seeds', val: totalSeedsNeeded };
-    }
-
-    // Direct Seed (DS) ounces
-    const ozPer100ft = meta.seed_oz_per_100ft;
-    const rawOz = (linearFt / 100) * ozPer100ft;
-    return { type: 'oz', val: rawOz * buffer };
+    const coverageFraction = Number(succession.coverage_fraction ?? succession.coverage ?? 1.0) || 1.0;
+    return computeCropSeedRequirement(meta, { bedLengthFt, coverageFraction });
 }
 
 async function buildSeedList(planId) {
