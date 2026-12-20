@@ -176,7 +176,9 @@ export default function RevenuePlannerScreen({ navigation, route }) {
             return (
                 (c.name || '').toLowerCase().includes(q) ||
                 (c.variety || '').toLowerCase().includes(q) ||
-                (c.category || '').toLowerCase().includes(q)
+                (c.category || '').toLowerCase().includes(q) ||
+                (c.subcategory || '').toLowerCase().includes(q) ||
+                (c.id || '').toLowerCase().replace(/_/g, ' ').includes(q)
             );
         });
     }, [eligibleCrops, activeFilter, searchQuery]);
