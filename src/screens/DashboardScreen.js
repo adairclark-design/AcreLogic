@@ -23,7 +23,7 @@ import {
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
-import { loadSavedPlan } from '../services/persistence';
+import { loadSavedPlan, loadBlocksForPlan, loadBlockBeds } from '../services/persistence';
 import { generateFullCalendar } from '../services/calendarGenerator';
 import { getActiveCrops } from '../services/growthStageService';
 import CROP_IMAGES from '../data/cropImages';
@@ -168,6 +168,8 @@ export default function DashboardScreen({ navigation, route }) {
     const [loading, setLoading] = useState(true);
     const fadeAnim = useRef(new Animated.Value(0)).current;
 
+    const activePlanId = route?.params?.planId ?? loadSavedPlan()?.planId ?? null;
+
     useFocusEffect(useCallback(() => {
         // ── Step 1: Get farm profile ─────────────────────────────────────────
         // Try route params first, then fall back to localStorage
@@ -178,8 +180,7 @@ export default function DashboardScreen({ navigation, route }) {
         }
         setFarmProfile(fp);
 
-        // ── Step 2: Aggregate successions from ALL data sources ───────────────
-        // Source A: 8-Bed Workspace flat store (acrelogic_bed_successions)
+        // ── Step 2: Aggregate successions strictly for the active plan ───────
         const merged = {};   // { [virtualBedKey]: [...successions] }
         let virtualBedCounter = 1;
 
@@ -187,35 +188,24 @@ export default function DashboardScreen({ navigation, route }) {
             // Source A: route params (passed from HeroScreen)
             const paramSuccessions = route?.params?.bedSuccessions ?? null;
             if (paramSuccessions && Object.keys(paramSuccessions).length > 0) {
-                for (const [num, succs] of Object.entries(paramSuccessions)) {
+                for (const [, succs] of Object.entries(paramSuccessions)) {
                     if (Array.isArray(succs) && succs.length > 0) {
                         merged[String(virtualBedCounter++)] = succs;
                     }
                 }
-            }
-
-            if (typeof localStorage !== 'undefined') {
-
-
-                // Source C: Farm Designer per-block bed stores
-                for (let i = 0; i < localStorage.length; i++) {
-                    const key = localStorage.key(i);
-                    if (!key?.startsWith('acrelogic_block_beds_')) continue;
-                    try {
-                        const raw = localStorage.getItem(key);
-                        if (!raw) continue;
-                        const blockData = JSON.parse(raw);
-                        for (const [, value] of Object.entries(blockData)) {
-                            // v1 shape: array of successions directly
-                            // v2 shape: { successions: [...], shelterType }
-                            const succs = Array.isArray(value)
-                                ? value
-                                : (value?.successions ?? []);
-                            if (succs.length > 0) {
-                                merged[String(virtualBedCounter++)] = succs;
-                            }
+            } else if (activePlanId) {
+                // Source B: blocks belonging strictly to activePlanId
+                const planBlocks = loadBlocksForPlan(activePlanId);
+                for (const block of planBlocks) {
+                    const blockData = loadBlockBeds(block.id);
+                    for (const [, value] of Object.entries(blockData || {})) {
+                        const succs = Array.isArray(value)
+                            ? value
+                            : (value?.successions ?? []);
+                        if (succs.length > 0) {
+                            merged[String(virtualBedCounter++)] = succs;
                         }
-                    } catch { /* skip corrupt block */ }
+                    }
                 }
             }
         } catch (e) {
@@ -229,6 +219,7 @@ export default function DashboardScreen({ navigation, route }) {
             setLoading(false);
             setCalendarEntries([]);
             setActiveCrops([]);
+            Animated.timing(fadeAnim, { toValue: 1, duration: 250, useNativeDriver: true }).start();
             return;
         }
 
@@ -249,7 +240,7 @@ export default function DashboardScreen({ navigation, route }) {
                 Animated.timing(fadeAnim, { toValue: 1, duration: 400, useNativeDriver: true }).start();
             }
         })();
-    }, []));
+    }, [activePlanId]));
 
     // ── Derived data ──────────────────────────────────────────────────────────
     const now = today();
@@ -276,7 +267,7 @@ export default function DashboardScreen({ navigation, route }) {
 
     return (
         <View style={s.container}>
-            <GlobalNavBar navigation={navigation} farmProfile={farmProfile} planId={farmProfile?.planId ?? null} activeRoute="FarmDesigner" />
+            <GlobalNavBar navigation={navigation} farmProfile={farmProfile} planId={activePlanId} activeRoute="FarmDesigner" />
             {/* Header */}
             <View style={s.header}>
                 <TouchableOpacity style={s.backBtn} onPress={() => navigation.goBack()}>
@@ -298,7 +289,7 @@ export default function DashboardScreen({ navigation, route }) {
                 </TouchableOpacity>
                 <TouchableOpacity
                     style={s.workspaceBtn}
-                    onPress={() => navigation.navigate('FarmDesigner', { farmProfile })}
+                    onPress={() => navigation.navigate('FarmDesigner', { farmProfile, planId: activePlanId })}
                 >
                     <Text style={s.workspaceBtnText}>My Farm →</Text>
                 </TouchableOpacity>

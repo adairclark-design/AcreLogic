@@ -288,7 +288,7 @@ export default function FieldJournalScreen({ navigation, route }) {
 
     return (
         <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-            <GlobalNavBar navigation={navigation} farmProfile={{}} planId={activeBlockId} activeRoute="FieldJournal" />
+            <GlobalNavBar navigation={navigation} farmProfile={route?.params?.farmProfile ?? {}} planId={route?.params?.planId ?? null} activeRoute="FieldJournal" />
 
             {/* Block & Quadrant Nav Header */}
             <View style={styles.header}>

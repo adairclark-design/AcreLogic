@@ -15,7 +15,18 @@
  *   3. Seed Shopping List  — packets & estimated cost
  *   4. Yield & ROI Forecast — season totals + per-crop breakdown
  */
-import { Platform } from 'react-native';
+import { Platform, Image } from 'react-native';
+import CROP_IMAGES from '../data/cropImages';
+
+// ─── HTML escaping helper ────────────────────────────────────────────────────
+function escHtml(val) {
+    return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
 
 // ─── Platform branch ──────────────────────────────────────────────────────────
 async function printHTML(html, filename = 'acrelogic-plan') {
@@ -37,7 +48,7 @@ async function printHTML(html, filename = 'acrelogic-plan') {
         setTimeout(() => { win.print(); }, 380);
     } else {
         try {
-            const Print   = (await import('expo-print')).default;
+            const Print   = await import('expo-print');
             const Sharing = await import('expo-sharing');
             const { uri } = await Print.printToFileAsync({ html, base64: false });
             if (await Sharing.isAvailableAsync()) {
@@ -50,6 +61,7 @@ async function printHTML(html, filename = 'acrelogic-plan') {
             }
         } catch (err) {
             console.warn('[planExporter] native print failed:', err);
+            throw err;
         }
     }
 }
@@ -63,8 +75,14 @@ function todayLabel() {
 
 // ─── Image → inline base64 data URL ──────────────────────────────────────────
 async function imageToDataURL(src) {
+    if (!src) return null;
     try {
-        const res  = await fetch(src);
+        const res = await fetch(src);
+        if (!res || !res.ok) return null;
+        const ct = (res.headers && typeof res.headers.get === 'function'
+            ? (res.headers.get('content-type') || '')
+            : '').toLowerCase();
+        if (!ct.startsWith('image/')) return null;
         const blob = await res.blob();
         return await new Promise((resolve, reject) => {
             const reader = new FileReader();
@@ -244,59 +262,59 @@ function cropCardHTML(item, imgSrc) {
         facts.push('<div class="fact"><span class="fi">&#127807;</span><span class="fl">Method</span><span class="fv">' + (item.seedType === 'DS' ? 'Direct Sow' : 'Transplant') + '</span></div>');
     }
     if (item.indoorSeedDate) {
-        var indoorVal = item.indoorSeedDate;
+        var indoorVal = escHtml(item.indoorSeedDate);
         if (item.todayIndoorDate && item.todayIndoorDate !== item.indoorSeedDate) {
-            indoorVal += ' &middot; (' + item.todayIndoorDate + ' today)';
+            indoorVal += ' &middot; (' + escHtml(item.todayIndoorDate) + ' today)';
         }
         facts.push('<div class="fact"><span class="fi">&#128197;</span><span class="fl">Start seeds indoors</span><span class="fv hi">' + indoorVal + '</span></div>');
     } else if (item.seedStartWeeks) {
-        facts.push('<div class="fact"><span class="fi">&#128197;</span><span class="fl">Start seeds</span><span class="fv">' + item.seedStartWeeks + ' wks before LF</span></div>');
+        facts.push('<div class="fact"><span class="fi">&#128197;</span><span class="fl">Start seeds</span><span class="fv">' + escHtml(item.seedStartWeeks) + ' wks before LF</span></div>');
     }
     if (item.transplantDate) {
-        var tpVal = item.transplantDate;
+        var tpVal = escHtml(item.transplantDate);
         if (item.todayTransplantDate && item.todayTransplantDate !== item.transplantDate) {
-            tpVal += ' &middot; (' + item.todayTransplantDate + ' today)';
+            tpVal += ' &middot; (' + escHtml(item.todayTransplantDate) + ' today)';
         }
         facts.push('<div class="fact"><span class="fi">&#127828;</span><span class="fl">Transplant</span><span class="fv hi">' + tpVal + '</span></div>');
     }
     if (item.directSowDate) {
-        var sowVal = item.directSowDate;
+        var sowVal = escHtml(item.directSowDate);
         if (item.todayDirectSowDate && item.todayDirectSowDate !== item.directSowDate) {
-            sowVal += ' &middot; (' + item.todayDirectSowDate + ' today)';
+            sowVal += ' &middot; (' + escHtml(item.todayDirectSowDate) + ' today)';
         }
         facts.push('<div class="fact"><span class="fi">&#127807;</span><span class="fl">Sow date</span><span class="fv hi">' + sowVal + '</span></div>');
     }
     if (item.inRowSpacingIn) {
-        facts.push('<div class="fact"><span class="fi">&#8596;</span><span class="fl">In-row spacing</span><span class="fv">' + item.inRowSpacingIn + '"</span></div>');
+        facts.push('<div class="fact"><span class="fi">&#8596;</span><span class="fl">In-row spacing</span><span class="fv">' + escHtml(item.inRowSpacingIn) + '"</span></div>');
     }
     if (item.harvestStyle) {
-        facts.push('<div class="fact"><span class="fi">&#9986;</span><span class="fl">Harvest</span><span class="fv">' + item.harvestStyle + '</span></div>');
+        facts.push('<div class="fact"><span class="fi">&#9986;</span><span class="fl">Harvest</span><span class="fv">' + escHtml(item.harvestStyle) + '</span></div>');
     }
     if (item.yieldLow != null && item.yieldHigh != null) {
-        facts.push('<div class="fact"><span class="fi">&#128202;</span><span class="fl">Expected yield</span><span class="fv">' + item.yieldLow + '\u2013' + item.yieldHigh + ' lbs</span></div>');
+        facts.push('<div class="fact"><span class="fi">&#128202;</span><span class="fl">Expected yield</span><span class="fv">' + escHtml(item.yieldLow) + '\u2013' + escHtml(item.yieldHigh) + ' lbs</span></div>');
     }
 
     var cropIcon = imgSrc
-        ? '<img src="' + imgSrc + '" style="width:40px;height:40px;border-radius:6px;object-fit:cover;flex-shrink:0;box-shadow:0 1px 4px rgba(0,0,0,0.3);" alt="' + item.cropName + '">'
-        : '<span class="crop-row-emoji">' + (item.emoji || '\uD83C\uDF3F') + '</span>';
+        ? '<img src="' + escHtml(imgSrc) + '" style="width:40px;height:40px;border-radius:6px;object-fit:cover;flex-shrink:0;box-shadow:0 1px 4px rgba(0,0,0,0.3);" alt="' + escHtml(item.cropName) + '">'
+        : '<span class="crop-row-emoji">' + escHtml(item.emoji || '\uD83C\uDF3F') + '</span>';
 
     var PLACEHOLDER_VARIETIES = new Set(['Primary','Standard','Heirloom','Hybrid']);
     var variety = item.variety && !PLACEHOLDER_VARIETIES.has(item.variety)
-        ? '<span class="crop-row-variety">' + item.variety + '</span>'
+        ? '<span class="crop-row-variety">' + escHtml(item.variety) + '</span>'
         : '';
     var factsHTML = facts.length > 0
         ? '<div class="crop-facts">' + facts.join('') + '</div>'
         : '';
     var successionHTML = (item.needsSuccession && item.successionNote)
-        ? '<div class="succession-note">&#9889; ' + item.successionNote + '</div>'
+        ? '<div class="succession-note">&#9889; ' + escHtml(item.successionNote) + '</div>'
         : '';
     var noteHTML = item.consumptionNotes
-        ? '<div class="crop-note">&#128161; ' + item.consumptionNotes + '</div>'
+        ? '<div class="crop-note">&#128161; ' + escHtml(item.consumptionNotes) + '</div>'
         : '';
 
     return '<div class="crop-row">'
         + '<div class="crop-row-head">' + cropIcon
-        + '<span class="crop-row-name">' + item.cropName + '</span>' + variety + '</div>'
+        + '<span class="crop-row-name">' + escHtml(item.cropName) + '</span>' + variety + '</div>'
         + '<div class="crop-kpi">' + kpiHTML + '</div>'
         + factsHTML
         + successionHTML
@@ -412,7 +430,7 @@ function buildCalendarSectionHTML(crops) {
                 var e = week.events[ei];
                 var chip = CHIP_CLASS[e.type] || 'chip-sow';
                 var emoji = CHIP_EMOJI[e.type] || '';
-                var label = e.displayName + (e.roundLabel ? ' · ' + e.roundLabel : '');
+                var label = escHtml(e.displayName + (e.roundLabel ? ' · ' + e.roundLabel : ''));
                 html += '<span class="cal-chip ' + chip + '">' + emoji + ' ' + label + '</span>';
             }
             html += '</div></div>';
@@ -471,9 +489,9 @@ function seedSectionTableHTML(sectionCrops) {
         }
         var lineTotal = seedLineTotal(c);
         subtotal += lineTotal;
-        var cropLabel = c.cropName + (c.variety ? ' · ' + c.variety : '');
-        rows += '<tr><td>' + cropLabel + '</td><td style="color:#6B6B6B;">' + detail + '</td>'
-            + '<td style="font-weight:600;color:#2D4F1E;">' + packetsStr + '</td>'
+        var cropLabel = escHtml(c.cropName + (c.variety ? ' · ' + c.variety : ''));
+        rows += '<tr><td>' + cropLabel + '</td><td style="color:#6B6B6B;">' + escHtml(detail) + '</td>'
+            + '<td style="font-weight:600;color:#2D4F1E;">' + escHtml(packetsStr) + '</td>'
             + '<td style="font-weight:600;text-align:right;">' + fmtMoney(lineTotal) + '</td></tr>';
     }
     return rows + '<tr><td colspan="3" style="text-align:right;font-style:italic;color:#2D4F1E;font-weight:600;font-size:9px;padding-top:4px;">Section subtotal</td>'
@@ -588,7 +606,7 @@ function buildYieldSectionHTML(crops) {
         var rowValLow  = price != null ? Math.round((c.yieldLow  || 0) * price) : null;
         var rowValHigh = price != null ? Math.round((c.yieldHigh || 0) * price) : null;
         html += '<tr>'
-            + '<td style="color:#2D4F1E;font-weight:600;">' + c.cropName + (c.variety ? ' <span style="color:#6B6B6B;font-weight:400;">(' + c.variety + ')</span>' : '') + '</td>'
+            + '<td style="color:#2D4F1E;font-weight:600;">' + escHtml(c.cropName) + (c.variety ? ' <span style="color:#6B6B6B;font-weight:400;">(' + escHtml(c.variety) + ')</span>' : '') + '</td>'
             + '<td>' + (c.yieldLow || 0) + '&ndash;' + (c.yieldHigh || 0) + ' lbs</td>'
             + '<td style="color:#6B6B6B;">' + (price != null ? fmtMoney(price) : '&mdash;') + '</td>'
             + '<td style="text-align:right;font-weight:600;color:#BF360C;">' + (rowValLow != null ? fmtMoney(rowValLow) + '&ndash;' + fmtMoney(rowValHigh) : '&mdash;') + '</td>'
@@ -606,7 +624,7 @@ function buildYieldSectionHTML(crops) {
     if (specialCrops.length > 0) {
         html += '<p style="font-size:9px;color:#E65100;margin-top:8px;">&#127800; ' + specialCrops.length
             + ' crop' + (specialCrops.length !== 1 ? 's' : '') + ' not included in totals: '
-            + specialCrops.map(function(c) { return c.cropName; }).join(', ') + '.</p>';
+            + specialCrops.map(function(c) { return escHtml(c.cropName); }).join(', ') + '.</p>';
     }
 
     html += '<p class="yield-note">&#128202; Yields are estimates (±20% of your season goal). '
@@ -619,13 +637,11 @@ function buildYieldSectionHTML(crops) {
 async function buildFamilyPlanHTML(planResult, familySize) {
     var imgMap = {};
     if (Platform.OS === 'web') {
-        var baseUrl = window.location.origin;
-        await Promise.all(
+        await Promise.allSettled(
             planResult.supported.map(async function(item) {
                 var cropId = item.cropId ?? item.id;
                 if (!cropId) return;
-                var dataUrl = await imageToDataURL(baseUrl + '/crops/' + cropId + '.png');
-                if (!dataUrl) dataUrl = await imageToDataURL(baseUrl + '/crops/' + cropId + '.jpg');
+                var dataUrl = await loadImageAsDataURL(cropId);
                 if (dataUrl) { imgMap[cropId] = dataUrl; }
             })
         );
@@ -638,12 +654,12 @@ async function buildFamilyPlanHTML(planResult, familySize) {
         return cropCardHTML(item, imgMap[id] || null);
     }).join('');
 
-    var warnHTML = planResult.unsupportedCrops.length
-        ? '<div class="warn-bar">&#9888; No quantity data available for: ' + planResult.unsupportedCrops.join(', ') + '</div>'
+    var warnHTML = (planResult.unsupportedCrops || []).length
+        ? '<div class="warn-bar">&#9888; No quantity data available for: ' + planResult.unsupportedCrops.map(escHtml).join(', ') + '</div>'
         : '';
 
     var locationLine = (planResult.gardenProfile && planResult.gardenProfile.address)
-        ? (planResult.gardenProfile.address + ' &middot; ' + planResult.gardenProfile.frost_free_days + ' frost-free days')
+        ? (escHtml(planResult.gardenProfile.address) + ' &middot; ' + escHtml(planResult.gardenProfile.frost_free_days) + ' frost-free days')
         : 'Location not set &mdash; add your zip for exact planting dates';
 
     return '<!DOCTYPE html><html lang="en"><head>'
@@ -655,13 +671,13 @@ async function buildFamilyPlanHTML(planResult, familySize) {
         + '<div class="header">'
         + '<span class="logo-leaf">&#127807;</span>'
         + '<div class="logo-text"><h1>ACRELOGIC</h1><p>FAMILY PLANTING PLAN</p></div>'
-        + '<div class="header-meta">Generated ' + todayLabel() + '<br>Family of ' + familySize
+        + '<div class="header-meta">Generated ' + todayLabel() + '<br>Family of ' + escHtml(familySize)
         + '<br><span style="font-size:9px;opacity:0.7">' + locationLine + '</span></div>'
         + '</div>'
         + '<div class="body">'
         + '<div class="summary-banner">'
         + '<div class="sum-stat"><div class="val">' + crops.length + '</div><div class="lbl">Crops</div></div>'
-        + '<div class="sum-stat"><div class="val">' + familySize + '</div><div class="lbl">Family members</div></div>'
+        + '<div class="sum-stat"><div class="val">' + escHtml(familySize) + '</div><div class="lbl">Family members</div></div>'
         + '</div>'
         + warnHTML
         // ── Section 1: Crop Cards ──
@@ -685,7 +701,19 @@ async function buildFamilyPlanHTML(planResult, familySize) {
 
 // ─── 2. Garden Space Plan HTML ────────────────────────────────────────────────
 async function loadImageAsDataURL(cropId) {
-    if (Platform.OS !== 'web') return null;
+    if (!cropId || Platform.OS !== 'web') return null;
+    try {
+        var raw = CROP_IMAGES && CROP_IMAGES[cropId];
+        if (raw) {
+            var bundledUri = typeof raw === 'string'
+                ? raw
+                : (raw.uri ?? (Image && typeof Image.resolveAssetSource === 'function' ? Image.resolveAssetSource(raw)?.uri : null) ?? null);
+            if (bundledUri) {
+                var bundledDataUrl = await imageToDataURL(bundledUri);
+                if (bundledDataUrl) return bundledDataUrl;
+            }
+        }
+    } catch {}
     var baseUrl = window.location.origin;
     var url = await imageToDataURL(baseUrl + '/crops/' + cropId + '.png');
     if (!url) url = await imageToDataURL(baseUrl + '/crops/' + cropId + '.jpg');
@@ -709,13 +737,13 @@ async function buildGardenPlanHTML(planResult, spaceResult, familySize) {
     }).join('');
 
     var warnHTML = (planResult.unsupportedCrops || []).length
-        ? '<div class="warn-bar">&#9888; No quantity data available for: ' + planResult.unsupportedCrops.join(', ') + '</div>'
+        ? '<div class="warn-bar">&#9888; No quantity data available for: ' + planResult.unsupportedCrops.map(escHtml).join(', ') + '</div>'
         : '';
 
     var locationLine = (planResult.gardenProfile && planResult.gardenProfile.address)
-        ? (planResult.gardenProfile.address + ' &middot; ' + planResult.gardenProfile.frost_free_days + ' frost-free days')
+        ? (escHtml(planResult.gardenProfile.address) + ' &middot; ' + escHtml(planResult.gardenProfile.frost_free_days) + ' frost-free days')
         : (planResult.activeZoneLabel
-            ? ('Zone ' + planResult.activeZoneLabel)
+            ? ('Zone ' + escHtml(planResult.activeZoneLabel))
             : 'Location not set &mdash; add your zip for exact planting dates');
 
     return '<!DOCTYPE html><html lang="en"><head>'
@@ -727,12 +755,12 @@ async function buildGardenPlanHTML(planResult, spaceResult, familySize) {
         + '<div class="header">'
         + '<span class="logo-leaf">&#127807;</span>'
         + '<div class="logo-text"><h1>ACRELOGIC</h1><p>GARDEN SPACE PLAN</p></div>'
-        + '<div class="header-meta">Generated ' + todayLabel() + '<br>Family of ' + familySize + '</div>'
+        + '<div class="header-meta">Generated ' + todayLabel() + '<br>Family of ' + escHtml(familySize) + '</div>'
         + '</div>'
         + '<div class="body">'
         + '<div class="summary-banner">'
         + '<div class="sum-stat"><div class="val">' + crops.length + '</div><div class="lbl">Crops</div></div>'
-        + '<div class="sum-stat"><div class="val">' + familySize + '</div><div class="lbl">Family</div></div>'
+        + '<div class="sum-stat"><div class="val">' + escHtml(familySize) + '</div><div class="lbl">Family</div></div>'
         + '</div>'
         + (spaceResult && spaceResult.totalBeds > 0
             ? '<div style="text-align:center;padding:6px 0 12px;color:#6b6b6b;font-size:11px;">'
@@ -762,15 +790,6 @@ async function buildGardenPlanHTML(planResult, spaceResult, familySize) {
 // ─── 3. Reverse-Engineer Revenue Planting & Spacing Plan HTML ─────────────────
 // Strictly honors creator's guardrail: plant counts, plant/row spacing, and
 // planting dates ONLY — zero bed diagrams, zero bed counts, zero forced mapping.
-function escHtml(val) {
-    return String(val ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-}
-
 export function buildRevenuePlanHTML(planResult, meta = {}) {
     var safePlan = planResult || {};
     var rows = Array.isArray(safePlan.primaryPlan) ? safePlan.primaryPlan : [];

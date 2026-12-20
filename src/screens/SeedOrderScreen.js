@@ -24,7 +24,7 @@ import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
 import cropData from '../data/crops.json';
 import CROP_IMAGES from '../data/cropImages';
 import GlobalNavBar from '../components/GlobalNavBar';
-import { loadBlocks, loadBlockBeds } from '../services/persistence';
+import { loadBlocksForPlan, loadBlockBeds } from '../services/persistence';
 import { getSortedVendors, vendorCarriesCrop } from '../services/seedProcurementService';
 import { VENDOR_CONFIG, solveOptimalCart } from '../services/seedCostOptimizer';
 
@@ -206,9 +206,8 @@ async function buildSeedList(planId) {
 
 
 
-        // Source 2 — Farm Designer per-block stores
-        const allBlocks = loadBlocks();
-        const activeBlocks = planId ? allBlocks.filter(b => b?.planId === planId) : allBlocks;
+        // Source 2 — Farm Designer per-block stores (strictly scoped to planId)
+        const activeBlocks = planId ? loadBlocksForPlan(planId) : [];
         
         for (const block of activeBlocks) {
             const blockData = loadBlockBeds(block.id);

@@ -73,7 +73,7 @@ export default function HarvestForecastScreen({ navigation, route }) {
 
     return (
         <View style={styles.container}>
-            <GlobalNavBar navigation={navigation} farmProfile={farmProfile} planId={farmProfile?.planId ?? null} activeRoute="YieldSummary" />
+            <GlobalNavBar navigation={navigation} farmProfile={farmProfile} planId={route?.params?.planId ?? farmProfile?.planId ?? null} activeRoute="YieldSummary" />
             {/* Header */}
             <View style={styles.header}>
                 <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>

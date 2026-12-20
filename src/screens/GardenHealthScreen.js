@@ -2,8 +2,8 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Animated, Platform, Linking } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
-import { loadSavedPlan } from '../services/persistence';
-import { getCropById } from '../services/database';
+import { loadSavedPlan, loadBlocksForPlan, loadBlockBeds } from '../services/persistence';
+import { getCrop } from '../services/cropCatalog';
 import { inferZoneFromFrostDates } from '../services/farmUtils';
 
 function today() {
@@ -46,6 +46,8 @@ export default function GardenHealthScreen({ navigation, route }) {
     const [expandedCropId, setExpandedCropId] = useState(null);
     const fadeAnim = useRef(new Animated.Value(0)).current;
 
+    const activePlanId = route?.params?.planId ?? loadSavedPlan()?.planId ?? null;
+
     useFocusEffect(useCallback(() => {
         let fp = route?.params?.farmProfile ?? null;
         if (!fp) {
@@ -54,36 +56,24 @@ export default function GardenHealthScreen({ navigation, route }) {
         }
         setFarmProfile(fp);
 
-        // Load all successions
+        // Load successions strictly for the active plan
         const merged = {};
         let virtualBedCounter = 1;
 
         try {
             const paramSuccessions = route?.params?.bedSuccessions ?? null;
             if (paramSuccessions && Object.keys(paramSuccessions).length > 0) {
-                for (const [num, succs] of Object.entries(paramSuccessions)) {
+                for (const [, succs] of Object.entries(paramSuccessions)) {
                     if (Array.isArray(succs) && succs.length > 0) merged[String(virtualBedCounter++)] = succs;
                 }
-            } else if (typeof localStorage !== 'undefined') {
-                const flatRaw = localStorage.getItem('acrelogic_bed_successions');
-                if (flatRaw) {
-                    const flatData = JSON.parse(flatRaw);
-                    for (const [, succs] of Object.entries(flatData)) {
-                        if (Array.isArray(succs) && succs.length > 0) merged[String(virtualBedCounter++)] = succs;
+            } else if (activePlanId) {
+                const planBlocks = loadBlocksForPlan(activePlanId);
+                for (const block of planBlocks) {
+                    const blockData = loadBlockBeds(block.id);
+                    for (const [, value] of Object.entries(blockData || {})) {
+                        const succs = Array.isArray(value) ? value : (value?.successions ?? []);
+                        if (succs.length > 0) merged[String(virtualBedCounter++)] = succs;
                     }
-                }
-                for (let i = 0; i < localStorage.length; i++) {
-                    const key = localStorage.key(i);
-                    if (!key?.startsWith('acrelogic_block_beds_')) continue;
-                    try {
-                        const raw = localStorage.getItem(key);
-                        if (!raw) continue;
-                        const blockData = JSON.parse(raw);
-                        for (const [, value] of Object.entries(blockData)) {
-                            const succs = Array.isArray(value) ? value : (value?.successions ?? []);
-                            if (succs.length > 0) merged[String(virtualBedCounter++)] = succs;
-                        }
-                    } catch { /* skip corrupt */ }
                 }
             }
         } catch (e) {
@@ -104,15 +94,15 @@ export default function GardenHealthScreen({ navigation, route }) {
                     if (startT <= now + (30*86400000)) { 
                         if (!activeIds.has(succ.crop_id)) {
                             activeIds.add(succ.crop_id);
-                            const c = getCropById(succ.crop_id);
-                            if (c) activeFullCrops.push(c);
+                            const c = getCrop(succ.crop_id);
+                            if (c && c.name) activeFullCrops.push(c);
                         }
                     }
                 }
             });
         });
 
-        activeFullCrops.sort((a,b) => a.name.localeCompare(b.name));
+        activeFullCrops.sort((a,b) => (a.name || '').localeCompare(b.name || ''));
         setActiveCrops(activeFullCrops);
 
         // Action Queue logic
@@ -161,7 +151,7 @@ export default function GardenHealthScreen({ navigation, route }) {
         setActionQueue(deduped);
         setLoading(false);
         Animated.timing(fadeAnim, { toValue: 1, duration: 400, useNativeDriver: true }).start();
-    }, []));
+    }, [activePlanId]));
 
     if (loading) {
         return (
@@ -192,6 +182,14 @@ export default function GardenHealthScreen({ navigation, route }) {
                 contentContainerStyle={s.scroll}
                 showsVerticalScrollIndicator={false}
             >
+                {/* ── IPM Data Coverage Notice ── */}
+                <View style={s.ipmNotice}>
+                    <Text style={s.ipmNoticeTitle}>ℹ️ Pest & Disease IPM Profiles Coming Soon</Text>
+                    <Text style={s.ipmNoticeText}>
+                        Our crop catalog does not yet include verified pest and disease risk profiles. An empty Action Queue does not mean zero pest or disease risk — continue routine field scouting and log sightings below.
+                    </Text>
+                </View>
+
                 {/* ── Action Queue ── */}
                 <View style={s.sectionHeader}>
                     <Text style={s.sectionIcon}>🎯</Text>
@@ -201,8 +199,8 @@ export default function GardenHealthScreen({ navigation, route }) {
                 
                 {actionQueue.length === 0 ? (
                     <View style={s.emptyBox}>
-                        <Text style={s.emptyIcon}>✨</Text>
-                        <Text style={s.emptyMsg}>No major seasonal threats detected for your active crops right now.</Text>
+                        <Text style={s.emptyIcon}>📋</Text>
+                        <Text style={s.emptyMsg}>No pest or disease risk data is available yet for your active crops. Scout beds regularly.</Text>
                     </View>
                 ) : (
                     <View style={s.queueList}>
@@ -319,6 +317,16 @@ const s = StyleSheet.create({
     headerSub: { fontSize: 10, fontWeight: '700', color: 'rgba(255,248,240,0.6)', letterSpacing: 1, marginTop: 2 },
     
     scroll: { paddingTop: Spacing.md, paddingHorizontal: Spacing.md },
+    ipmNotice: {
+        backgroundColor: '#FFF8E1',
+        borderRadius: 8,
+        borderWidth: 1,
+        borderColor: '#FFE082',
+        padding: 12,
+        marginBottom: 8,
+    },
+    ipmNoticeTitle: { fontSize: 12, fontWeight: '800', color: '#795548', marginBottom: 4 },
+    ipmNoticeText: { fontSize: 12, color: '#5D4037', lineHeight: 17 },
     
     sectionHeader: { flexDirection: 'row', alignItems: 'center', marginTop: Spacing.md, gap: 6 },
     sectionIcon: { fontSize: 18 },

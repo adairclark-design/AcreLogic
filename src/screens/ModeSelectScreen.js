@@ -11,7 +11,7 @@
  */
 import React, { useEffect, useRef } from 'react';
 import {
-    View, Text, StyleSheet, TouchableOpacity,
+    View, Text, StyleSheet, TouchableOpacity, Alert,
     Animated, ImageBackground, Platform, ScrollView,
 } from 'react-native';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
@@ -99,15 +99,34 @@ export default function ModeSelectScreen({ navigation }) {
     }, []);
 
     const handleCardPress = (mode) => {
-        // When starting Feed My Family, wipe any saved state so the new plan starts fresh.
+        // When starting Feed My Family, confirm before wiping any existing saved plan.
         if (mode.key === 'family' && typeof localStorage !== 'undefined') {
-            [
-                'acrelogic_family_planner_selectedIds',
-                'acrelogic_family_planner_planResult',
-                'acrelogic_family_planner_excludedIds',
-                'acrelogic_family_planner_familySize',
-                'acrelogic_family_planner_gardenProfile',
-            ].forEach(key => { try { localStorage.removeItem(key); } catch {} });
+            const existingPlan = (() => {
+                try { return localStorage.getItem('acrelogic_family_planner_planResult'); } catch { return null; }
+            })();
+            const clearFamilyKeys = () => {
+                [
+                    'acrelogic_family_planner_selectedIds',
+                    'acrelogic_family_planner_planResult',
+                    'acrelogic_family_planner_excludedIds',
+                    'acrelogic_family_planner_familySize',
+                    'acrelogic_family_planner_gardenProfile',
+                ].forEach(key => { try { localStorage.removeItem(key); } catch {} });
+            };
+            if (existingPlan) {
+                const msg = 'Start a fresh family garden plan? Your saved family plan will be cleared.';
+                if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
+                    if (window.confirm(msg)) clearFamilyKeys();
+                } else {
+                    Alert.alert('Start Fresh Plan?', msg, [
+                        { text: 'Keep Existing', style: 'cancel', onPress: () => navigation.navigate(mode.route) },
+                        { text: 'Start Fresh', style: 'destructive', onPress: () => { clearFamilyKeys(); navigation.navigate(mode.route); } },
+                    ]);
+                    return;
+                }
+            } else {
+                clearFamilyKeys();
+            }
         }
         navigation.navigate(mode.route);
     };

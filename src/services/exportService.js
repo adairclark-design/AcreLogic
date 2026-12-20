@@ -45,8 +45,18 @@ export async function exportPDF(farmProfile, calendarEntries, yieldSummary, bedS
   const html = buildPDFHTML(farmProfile, calendarEntries, yieldSummary, bedSuccessions);
 
   if (Platform.OS === 'web') {
-    // Web: open print dialog in a new window
+    // Web: open print dialog in a new window (fallback to HTML download if popup blocked)
     const win = window.open('', '_blank');
+    if (!win) {
+      const blob = new Blob([html], { type: 'text/html' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `AcreLogic_FarmPlan_${todaySlug()}.html`;
+      a.click();
+      URL.revokeObjectURL(url);
+      return;
+    }
     win.document.write(html);
     win.document.close();
     win.focus();
@@ -325,17 +335,17 @@ function buildPDFHTML(farmProfile, calendarEntries, yieldSummary, bedSuccessions
       entries.map((entry, i) => `
         <tr style="${i === 0 ? 'border-top: 2px solid #e0d8c8;' : ''}">
           ${i === 0 ? `<td rowspan="${entries.length}" style="font-weight:700;color:${ORANGE};white-space:nowrap;padding:8px 10px;">${formatDateShort(date)}</td>` : ''}
-          <td style="padding:8px 6px;color:${GREEN};font-weight:600;">${entry.bed_label}</td>
+          <td style="padding:8px 6px;color:${GREEN};font-weight:600;">${escHtml(entry.bed_label)}</td>
           <td style="padding:8px 6px;">
             <span style="background:${actionBg(entry.action)};color:${actionFg(entry.action)};padding:2px 8px;border-radius:12px;font-size:10px;font-weight:700;">
-              ${formatAction(entry.action)}
+              ${escHtml(formatAction(entry.action))}
             </span>
           </td>
-          <td style="padding:8px 6px;font-weight:600;color:${GREEN};">${entry.crop_name ?? ''}</td>
-          <td style="padding:8px 6px;color:${GREY};font-size:12px;">${entry.crop_variety ?? ''}</td>
-          <td style="padding:8px 6px;font-size:12px;color:${GREY};">${entry.seed_amount_label ?? ''}</td>
-          <td style="padding:8px 6px;font-size:11px;color:${GREY};">${entry.jang_config_label ?? '—'}</td>
-          <td style="padding:8px 6px;font-size:11px;color:${GREY};">${entry.special_notes ?? ''}</td>
+          <td style="padding:8px 6px;font-weight:600;color:${GREEN};">${escHtml(entry.crop_name ?? '')}</td>
+          <td style="padding:8px 6px;color:${GREY};font-size:12px;">${escHtml(entry.crop_variety ?? '')}</td>
+          <td style="padding:8px 6px;font-size:12px;color:${GREY};">${escHtml(entry.seed_amount_label ?? '')}</td>
+          <td style="padding:8px 6px;font-size:11px;color:${GREY};">${escHtml(entry.jang_config_label ?? '—')}</td>
+          <td style="padding:8px 6px;font-size:11px;color:${GREY};">${escHtml(entry.special_notes ?? '')}</td>
         </tr>
       `)
     )
@@ -343,9 +353,9 @@ function buildPDFHTML(farmProfile, calendarEntries, yieldSummary, bedSuccessions
 
   const topCrops = (totals.top_crops_by_revenue ?? []).map((c, i) => `
     <tr style="${i % 2 === 0 ? 'background:#faf6f0;' : ''}">
-      <td style="padding:10px 12px;font-weight:600;color:${GREEN};">${c.crop_name}</td>
-      <td style="padding:10px 12px;color:${GREY};font-size:13px;">${c.crop_variety ?? ''}</td>
-      <td style="padding:10px 12px;">${c.bed_slots}</td>
+      <td style="padding:10px 12px;font-weight:600;color:${GREEN};">${escHtml(c.crop_name)}</td>
+      <td style="padding:10px 12px;color:${GREY};font-size:13px;">${escHtml(c.crop_variety ?? '')}</td>
+      <td style="padding:10px 12px;">${escHtml(c.bed_slots)}</td>
       <td style="padding:10px 12px;">${Math.round(c.total_yield_lbs ?? 0).toLocaleString()} lbs</td>
       <td style="padding:10px 12px;font-weight:700;color:${ORANGE};">$${Math.round(c.total_revenue_mid ?? 0).toLocaleString()}</td>
     </tr>
@@ -370,7 +380,7 @@ function buildPDFHTML(farmProfile, calendarEntries, yieldSummary, bedSuccessions
 <div style="background:${GREEN};color:${CREAM};padding:60px 48px;min-height:100vh;display:flex;flex-direction:column;justify-content:space-between;">
   <div>
     <div style="font-size:11px;letter-spacing:3px;color:${TAN};text-transform:uppercase;margin-bottom:12px;">AcreLogic · Farm Plan</div>
-    <h1 style="font-size:48px;color:${CREAM};line-height:1.1;margin-bottom:8px;">${farmAddress}</h1>
+    <h1 style="font-size:48px;color:${CREAM};line-height:1.1;margin-bottom:8px;">${escHtml(farmAddress)}</h1>
     <div style="font-size:16px;color:${TAN};margin-bottom:48px;">Generated ${today}</div>
 
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;max-width:500px;">
@@ -425,8 +435,8 @@ function buildPDFHTML(farmProfile, calendarEntries, yieldSummary, bedSuccessions
 function infoBlock(label, value) {
   return `
     <div>
-      <div style="font-size:10px;color:${TAN};letter-spacing:2px;text-transform:uppercase;margin-bottom:4px;">${label}</div>
-      <div style="font-size:18px;color:${CREAM};font-weight:700;">${value}</div>
+      <div style="font-size:10px;color:${TAN};letter-spacing:2px;text-transform:uppercase;margin-bottom:4px;">${escHtml(label)}</div>
+      <div style="font-size:18px;color:${CREAM};font-weight:700;">${escHtml(value)}</div>
     </div>
   `;
 }
@@ -466,9 +476,21 @@ function formatDateShort(dateStr) {
   } catch { return dateStr; }
 }
 
-function csvEscape(val) {
-  const str = String(val ?? '');
-  if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+export function escHtml(val) {
+  return String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function csvEscape(val) {
+  let str = String(val ?? '');
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+  if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
     return `"${str.replace(/"/g, '""')}"`;
   }
   return str;

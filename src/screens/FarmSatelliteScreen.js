@@ -25,6 +25,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
 import {
     loadBlocks, loadBlocksForPlan, saveBlock, normalizeBlock, deleteBlock,
+    loadBlockBeds, saveBlockBeds,
     getUsedBlockNames, generateUniqueBlockName, loadSavedPlan, saveFarmProfile,
 } from '../services/persistence';
 import {
@@ -581,6 +582,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
     const stampMoveHandlerRef = useRef(null);
     const stampSnappedCoordsRef = useRef(null);
     const stampNativeClickRef = useRef(null);
+    const lastStampTouchTsRef = useRef(0);
     const pathwayGapsRef = useRef({ horizontal: [], vertical: [] }); // pre-calculated inter-block gaps
     // Farm boundary polygon (GeoJSON Feature) for containment checks
     const farmBoundaryRef = useRef(null);
@@ -770,11 +772,16 @@ export default function FarmSatelliteScreen({ navigation, route }) {
     const buildSnap = useCallback(() => {
         const draw = drawRef.current;
         const blockData = {};
+        const blockBeds = {};
         const stampMeta = {};
         Object.entries(stampDrawIdsRef.current).forEach(([drawId, meta]) => {
             stampMeta[meta.blockId] = meta; // { blockId, blockName }
             const blk = blocksRef.current.find(b => b.id === meta.blockId);
             if (blk) blockData[meta.blockId] = blk;
+            const beds = loadBlockBeds(meta.blockId);
+            if (beds && Object.keys(beds).length > 0) {
+                blockBeds[meta.blockId] = JSON.parse(JSON.stringify(beds));
+            }
         });
         return {
             farmGeometry: farmBoundaryRef.current?.geometry ?? null,
@@ -786,6 +793,8 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             ),
             // Full block records so deleted blocks can be re-saved to localStorage
             blockData,
+            // Full per-block bed successions & shelters so Undo never loses plantings
+            blockBeds,
             // blockId → { blockId, blockName } so re-added stamps get the right registration
             stampMeta,
             obstacles: [...(obstaclesRef.current || [])],
@@ -907,10 +916,14 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     };
                 }
                 savePolygon(blockId, geo);
-                // Re-save block record to localStorage if it was deleted
+                // Re-save block record and planted beds/shelters to localStorage if deleted
                 const snapBlk = snap.blockData?.[blockId];
                 if (snapBlk) {
                     saveBlock({ ...snapBlk, geometry: geo });
+                }
+                const snapBeds = snap.blockBeds?.[blockId];
+                if (snapBeds) {
+                    saveBlockBeds(blockId, JSON.parse(JSON.stringify(snapBeds)));
                 }
             }
         });
@@ -1946,8 +1959,21 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 setShowPanel(false);
             });
 
+            // Surface Mapbox auth/style load errors rather than rendering a silent blank canvas
+            let mapLoadedOnce = false;
+            map.on('error', (errEvt) => {
+                const status = errEvt?.error?.status;
+                if (status === 401 || status === 403) {
+                    setLoadError('Mapbox token rejected (401/403). Please enter a valid Mapbox public token.');
+                } else if (!mapLoadedOnce) {
+                    const msg = errEvt?.error?.message || 'Unable to load satellite map style.';
+                    setLoadError(`Satellite map failed to load: ${msg}`);
+                }
+            });
+
             // Load existing block polygons + stamp layers
             map.on('load', () => {
+                mapLoadedOnce = true;
                 setMapReady(true);
                 // Capture pre-mutation snapshot on every mousedown
                 const canvasEl = map.getCanvas();
@@ -2140,10 +2166,13 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         ids = drawRef.current.add(feat.geometry);
                     } catch (e) {
                         console.error('Failed to port block into MapboxDraw due to invalid geometry:', e);
-                        // Do not register invalid blocks into MapboxDraw. They remain in blocks array as visual layers, but non-interactive.
+                        showToast('Cannot edit this block due to invalid geometry.', 'warn');
+                        return;
                     } finally {
                         isProgrammaticAdd.current = false;
                     }
+
+                    if (!ids || !ids[0]) return;
 
                     // Register as stamp so it doesn't overwrite the farm boundary
                     stampDrawIdsRef.current = {
@@ -2525,10 +2554,6 @@ export default function FarmSatelliteScreen({ navigation, route }) {
 
             const clickHandler = (e) => {
                 if (stampModeRef.current !== 'stamp') return;
-                // FIX 1: Push history BEFORE placing the stamp so Undo can remove it.
-                // Stamps are synchronous JS (not draw.* events) so mousedown pre-snap
-                // is not available — use explicit pushHistory() instead.
-                pushHistory();
                 // Prevent stamping ONLY if interacting with a vertex or existing stamp block
                 let features = [];
                 try {
@@ -2595,6 +2620,11 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             // Attach native canvas click + touchend listeners for desktop + mobile parity
             const canvas = map.getCanvas();
             const nativeClickHandler = (domEvent) => {
+                if (domEvent.type === 'touchend') {
+                    lastStampTouchTsRef.current = Date.now();
+                } else if (domEvent.type === 'click' && Date.now() - lastStampTouchTsRef.current < 450) {
+                    return; // Dedupe synthetic click fired right after touchend
+                }
                 const rect = canvas.getBoundingClientRect();
                 const pt = domEvent.changedTouches ? domEvent.changedTouches[0] : domEvent;
                 if (!pt) return;
@@ -2797,7 +2827,9 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             }, 150);
 
         } else if (pendingStamp) {
-            // ── Stamp block: add new feature to MapboxDraw ──
+            // ── Stamp block: push history ONLY on confirmed placement ──
+            pushHistory();
+            // Add new feature to MapboxDraw
             const { poly, widthFt, lengthFt, orientation, initialContainment } = pendingStamp;
 
             // Use the user's actual draw-panel bed dimensions (not hardcoded defaults)

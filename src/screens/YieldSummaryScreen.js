@@ -17,7 +17,7 @@ import { calculateFarmYield, buildWeeklyBoxSchedule, CSA_BOX_SLOTS, harvestTerm 
 import { generateFullCalendar } from '../services/calendarGenerator';
 import { exportPDF, exportCalendarCSV, exportYieldCSV, exportExcel } from '../services/exportService';
 import { fetchOrganicPrice } from '../services/climateService';
-import { loadBlocks, loadBlockBeds, loadActualHarvests, loadRevenueGoal, saveRevenueGoal, saveSeasonSnapshot } from '../services/persistence';
+import { loadBlocksForPlan, loadBlockBeds, loadActualHarvests, loadRevenueGoal, saveRevenueGoal, saveSeasonSnapshot } from '../services/persistence';
 import GlobalNavBar from '../components/GlobalNavBar';
 import AIAdvisorWidget from '../components/AIAdvisorWidget';
 
@@ -43,9 +43,8 @@ export default function YieldSummaryScreen({ navigation, route }) {
 
     const computeYield = async () => {
         try {
-            // MULTI-BLOCK AGGREGATION
-            let baseBlocks = loadBlocks().filter(b => b.planId === planId);
-            if (!baseBlocks.length) baseBlocks = loadBlocks(); // fallback
+            // MULTI-BLOCK AGGREGATION — strictly scoped to this plan (empty plans stay empty)
+            const baseBlocks = planId ? loadBlocksForPlan(planId) : [];
 
             let allBeds = [];
             if (routeSuccs && Object.keys(routeSuccs).length > 0) {

@@ -86,6 +86,17 @@ async function readJsonWithLimit(request, maxBytes) {
 }
 
 async function guardAiRequest(request, env, origin) {
+    // Reject disallowed browser Origins (missing Origin header remains allowed for native clients)
+    if (origin && !isAllowedOrigin(origin)) {
+        return corsResponse(JSON.stringify({ error: 'Origin not allowed' }), 403, {}, '');
+    }
+
+    // Require application/json Content-Type on AI POST endpoints
+    const ct = (request.headers.get('content-type') || '').toLowerCase();
+    if (!ct.includes('application/json')) {
+        return corsResponse(JSON.stringify({ error: 'Content-Type must be application/json' }), 415, {}, origin);
+    }
+
     // Optional shared-secret verification when configured in Worker secrets
     if (env.AI_SHARED_SECRET) {
         const provided = request.headers.get('X-AcreLogic-Token') || '';
@@ -94,7 +105,7 @@ async function guardAiRequest(request, env, origin) {
         }
     }
 
-    // KV-backed per-IP and global daily rate limits
+    // KV-backed per-IP and global daily rate limits (fail closed on KV errors)
     if (env.ACRELOGIC_CACHE) {
         const dayKey = new Date().toISOString().slice(0, 10);
         const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
@@ -129,6 +140,12 @@ async function guardAiRequest(request, env, origin) {
             ]);
         } catch (e) {
             console.warn('[Worker] Rate-limit check failed:', e.message);
+            return corsResponse(
+                JSON.stringify({ error: 'AI rate limiter temporarily unavailable. Please try again later.' }),
+                503,
+                {},
+                origin
+            );
         }
     }
 

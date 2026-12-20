@@ -52,7 +52,7 @@ const CROPS = cropDbRaw.crops
         name: c.name,
         variety: c.variety,
         emoji: c.emoji ?? '🌱',
-        dtm: c.dtm ? `${c.dtm}d` : '—',
+        dtm: c.dtm,
         spacing: c.in_row_spacing_in ? `${c.in_row_spacing_in}"` : '—',
         rowSpacing: c.row_spacing_in ? `${c.row_spacing_in}"` : '—',
         type: c.seed_type,

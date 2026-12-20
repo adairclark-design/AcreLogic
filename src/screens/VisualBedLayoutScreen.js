@@ -22,7 +22,7 @@ import React, {
     useEffect, useRef, useState, useCallback, useMemo,
 } from 'react';
 import {
-    View, Text, StyleSheet, TouchableOpacity, Platform, Modal,
+    View, Text, StyleSheet, TouchableOpacity, Platform, Modal, Alert,
     ScrollView, Image as RNImage, TextInput, useWindowDimensions,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -529,8 +529,14 @@ function AddBedSidebar({ onAdd, selectedBed, selectedCount = 1, onRotate, onDele
                 <TouchableOpacity
                     style={[sb.actionBtn, sb.delBtn]}
                     onPress={() => {
-                        if (window.confirm?.('Clear all beds from the canvas?')) onClearAll();
-                        else onClearAll(); // native fallback — always clear
+                        if (Platform.OS === 'web') {
+                            if (window.confirm?.('Clear all beds from the canvas?')) onClearAll();
+                        } else {
+                            Alert.alert('Clear Map?', 'Clear all beds from the canvas?', [
+                                { text: 'Cancel', style: 'cancel' },
+                                { text: 'Clear All', style: 'destructive', onPress: () => onClearAll() },
+                            ]);
+                        }
                     }}
                 >
                     <Text style={[sb.actionTxt, { color: '#C62828' }]}>🗑 Clear Map</Text>
@@ -1274,7 +1280,7 @@ function BedLayoutCanvas({ beds, selectedIds, onBedDrop, onBedClick, width, heig
 
         function toCanvas(e) {
             const rect = canvas.getBoundingClientRect();
-            const src = e.touches ? e.touches[0] : e;
+            const src = e.changedTouches?.[0] ?? e.touches?.[0] ?? e;
             return { x: src.clientX - rect.left, y: src.clientY - rect.top };
         }
 
@@ -1612,6 +1618,7 @@ export default function VisualBedLayoutScreen({ navigation, route }) {
     const selectedCount = allSelectedIds.length;
 
     // ── Load from persistence ────────────────────────────────────────────────
+    const hasHydratedLayoutRef = useRef(false);
     useFocusEffect(useCallback(() => {
         const saved = loadBedLayout();
 
@@ -1789,12 +1796,13 @@ export default function VisualBedLayoutScreen({ navigation, route }) {
             bedCounter.current = initialBedCount + 1;
             setBeds(initBeds);
         }
+        hasHydratedLayoutRef.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [route?.params?.spaceJson, route?.params?.initialBedCount, route?.params?.clearOnLoad, route?.params?.bedPlanJson]));
 
-    // ── Persist on every change ───────────────────────────────────────────────
+    // ── Persist on every change (only after initial hydration so empty mount never wipes) ──
     useEffect(() => {
-        if (beds.length > 0) saveBedLayout({ beds });
+        if (hasHydratedLayoutRef.current) saveBedLayout({ beds });
     }, [beds]);
 
     // ── Undo helpers ──────────────────────────────────────────────────────────

@@ -146,7 +146,7 @@ const webDB = {
         });
     },
     async createFarmPlan(data) {
-        const id = `plan_${Date.now()}`;
+        const id = data?.id || `plan_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
         _webStore.farmPlans[id] = { id, ...data };
         return id;
     },
@@ -410,7 +410,7 @@ export async function getSuccessionCandidates(previousCropId, remainingDays, sea
 export async function createFarmPlan(data) {
     if (Platform.OS === 'web') return webDB.createFarmPlan(data);
     const db = await getDB();
-    const id = `plan_${Date.now()}`;
+    const id = data?.id || `plan_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     await db.runAsync(
         `INSERT INTO farm_plans (id, name, address, lat, lon, frost_free_days,
        last_frost_date, first_frost_date, usda_zone, soil_type, elevation_ft,

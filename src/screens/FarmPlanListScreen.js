@@ -12,7 +12,7 @@
  */
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import {
-    View, Text, StyleSheet, TouchableOpacity, ScrollView,
+    View, Text, StyleSheet, TouchableOpacity, ScrollView, Alert,
     Animated, Platform, Dimensions, StatusBar, ImageBackground, Image as RNImage
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -142,11 +142,24 @@ export default function FarmPlanListScreen({ navigation }) {
     };
 
     const handleDeletePlan = (plan) => {
+        const msg = `Delete "${plan.name}"?\n\nThis will remove all ${plan.blockCount} blocks and crop plans inside it. This cannot be undone.`;
         if (Platform.OS === 'web') {
-            if (!window.confirm(`Delete "${plan.name}"?\n\nThis will remove all ${plan.blockCount} blocks and crop plans inside it. This cannot be undone.`)) return;
+            if (!window.confirm(msg)) return;
+            deleteFarmPlan(plan.id);
+            setPlans(loadFarmPlans());
+        } else {
+            Alert.alert('Delete Farm Plan?', msg, [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                    text: 'Delete',
+                    style: 'destructive',
+                    onPress: () => {
+                        deleteFarmPlan(plan.id);
+                        setPlans(loadFarmPlans());
+                    },
+                },
+            ]);
         }
-        deleteFarmPlan(plan.id);
-        setPlans(loadFarmPlans());
     };
 
     return (

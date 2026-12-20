@@ -407,7 +407,7 @@ const OverheadGrid = ({ bedSuccessions, onPressBed, onLongPressBed }) => {
 
 
 // ─── Succession Drawer ────────────────────────────────────────────────────────
-const SuccessionDrawer = ({ visible, bedNumber, blockName, currentSuccessions, allBedSuccessions, candidates, loading, frostFreeDays, onClose, onPlant, onPlantOutOfSeason, onRemoveSuccession, onShiftDates, fillRemainingDtm, onEditCoverage, bedShelterType, onSetShelter, farmProfile, fullPage, selectedCropIds = [], targetGap, onSetTargetGap, activeYear, setActiveYear }) => {
+const SuccessionDrawer = ({ visible, bedNumber, blockName, currentSuccessions, allBedSuccessions, candidates, loading, frostFreeDays, onClose, onPlant, onPlantOutOfSeason, onRemoveSuccession, onShiftDates, fillRemainingDtm, onEditCoverage, bedShelterType, onSetShelter, farmProfile, fullPage, selectedCropIds = [], targetGap, onSetTargetGap, activeYear, setActiveYear, navigation, planId }) => {
     const [frostFilter, setFrostFilter] = React.useState(false);
     const [searchQuery, setSearchQuery] = React.useState('');
     const [activeCategory, setActiveCategory] = React.useState('All');
@@ -1165,7 +1165,7 @@ const SuccessionDrawer = ({ visible, bedNumber, blockName, currentSuccessions, a
                                             const fullLabel = `${arrowL}${winterPrefix}${fracLabel}${cropLabel}${variety} | ${totalLabel} - ${method}${dateRange}${arrowR}`;
 
                                             const rowTop    = lane * (BAR_H + GAP);
-                                            const isEditing = editingIdx === idx;
+                                            const isEditing = editingIdx === s._origIdx;
                                             const bgCol = s.is_winter_override ? 'rgba(255,235,238,0.9)' : clr.bg;
                                             const borderCol = s.is_winter_override ? '#E53935' : (isEditing ? clr.text : 'transparent');
                                             const borderWidth = s.is_winter_override ? 1.5 : (isEditing ? 2 : 0);
@@ -1224,8 +1224,8 @@ const SuccessionDrawer = ({ visible, bedNumber, blockName, currentSuccessions, a
                                     </View>
 
                                     {/* Edit actions panel — rendered below canvas, not inline */}
-                                    {editingIdx != null && editingIdx < successions.length && (() => {
-                                        const s = successions[editingIdx];
+                                    {editingIdx != null && editingIdx < currentSuccessions.length && (() => {
+                                        const s = currentSuccessions[editingIdx];
                                         const cropLabel = s.crop_name ?? s.name ?? 'Unknown';
                                         
                                         // Standardize seed formatting
@@ -2009,8 +2009,8 @@ const SuccessionDrawer = ({ visible, bedNumber, blockName, currentSuccessions, a
                                             }}
                                             onPress={() => {
                                                 // Close drawer before navigating so it's clean when returning
-                                                setDrawerOpen(false);
-                                                navigation.navigate('VegetableGrid', { farmProfile, planId });
+                                                onClose?.();
+                                                navigation?.navigate('VegetableGrid', { farmProfile, planId });
                                             }}
                                         >
                                             <Text style={{ color: '#FFF', fontSize: 16, fontWeight: '700' }}>
@@ -2519,11 +2519,12 @@ export default function BedWorkspaceScreen({ navigation, route }) {
     // farmProfile is saved alongside so future sessions can detect a location change
     // and avoid restoring stale bed data from a different farm.
     useEffect(() => {
+        if (singleBedMode) return;
         saveBedSuccessions(bedSuccessions);
         saveSeasonSnapshot(bedSuccessions);
         if (farmProfile) saveFarmProfile(farmProfile);
         setRotationHistory(loadRotationHistory()); // re-read so bed cards update
-    }, [bedSuccessions]);
+    }, [bedSuccessions, singleBedMode]);
 
     const handleBedLongPress = useCallback((bedNumber) => {
         // Long-press → show inline BedNoteModal — no navigation away from this screen
@@ -3463,6 +3464,8 @@ export default function BedWorkspaceScreen({ navigation, route }) {
 
             <SuccessionDrawer
                 visible={drawerOpen}
+                navigation={navigation}
+                planId={planId}
                 bedNumber={activeBed}
                 blockName={blockParam?.name ?? route?.params?.blockName ?? null}
                 currentSuccessions={activeBed ? (bedSuccessions[String(activeBed)] ?? []) : []}

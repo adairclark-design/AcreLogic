@@ -508,13 +508,17 @@ export default function FamilyPlannerScreen({ navigation }) {
     const COVERAGE_STEPS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
 
     // ── State ──────────────────────────────────────────────────────────────
-    // Smart re-entry: if a saved plan exists, start on step 2 (plan view)
-    const hasSavedPlan = (() => {
+    // Smart re-entry: only start on step 2 if saved plan parses cleanly with supported array
+    const initialPlanResult = (() => {
         try {
-            return typeof localStorage !== 'undefined' && !!localStorage.getItem(STORAGE_KEY_PLAN);
-        } catch { return false; }
+            if (typeof localStorage === 'undefined') return null;
+            const saved = localStorage.getItem(STORAGE_KEY_PLAN);
+            if (!saved) return null;
+            const parsed = JSON.parse(saved);
+            return parsed && Array.isArray(parsed.supported) ? parsed : null;
+        } catch { return null; }
     })();
-    const [step, setStep] = useState(hasSavedPlan ? 2 : 0);
+    const [step, setStep] = useState(initialPlanResult ? 2 : 0);
     // familySize: restored from localStorage so it survives back-navigation
     const [familySize, setFamilySize]   = useState(() => {
         try {
@@ -543,12 +547,7 @@ export default function FamilyPlannerScreen({ navigation }) {
             return saved ? JSON.parse(saved) : null;
         } catch { return null; }
     });
-    const [planResult, setPlanResult] = useState(() => {
-        try {
-            const saved = typeof localStorage !== 'undefined' && localStorage.getItem(STORAGE_KEY_PLAN);
-            return saved ? JSON.parse(saved) : null;
-        } catch { return null; }
-    });
+    const [planResult, setPlanResult] = useState(() => initialPlanResult);
     const [viewMode, setViewMode] = useState('calendar');
     // Growing Goal: what % of the family's food needs to grow (10–100, default 100)
     const [coveragePct, setCoveragePct] = useState(() => {

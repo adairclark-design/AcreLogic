@@ -131,12 +131,14 @@ export default function LocationScreen({ navigation }) {
         const cityName = farmProfile.address?.split(',')[0]?.trim() ?? 'My Farm';
         const planName = `${cityName} Farm Plan`;
 
-        // Register plan in local persistence so FarmPlanList picks it up immediately
-        const localPlan = createLocalPlan(planName, farmProfile._raw);
-        const localPlanId = localPlan?.id ?? null;
+        // Mint ONE canonical plan ID shared across local persistence, DB, and navigation
+        const canonicalPlanId = `plan_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        createLocalPlan(planName, farmProfile._raw, canonicalPlanId);
+        savePlanId(canonicalPlanId);
 
         try {
-            const dbPlanId = await createDbFarmPlan({
+            await createDbFarmPlan({
+                id: canonicalPlanId,
                 name: planName,
                 address: farmProfile.address,
                 lat: farmProfile.lat,
@@ -150,10 +152,9 @@ export default function LocationScreen({ navigation }) {
                 sun_exposure: farmProfile.sunExposure,
                 num_beds: 8,
             });
-            savePlanId(dbPlanId);
-            navigation.navigate('FarmDesigner', { farmProfile: farmProfile._raw, planId: localPlanId, planName });
+            navigation.navigate('FarmDesigner', { farmProfile: farmProfile._raw, planId: canonicalPlanId, planName });
         } catch (err) {
-            navigation.navigate('FarmDesigner', { farmProfile: farmProfile._raw, planId: localPlanId, planName });
+            navigation.navigate('FarmDesigner', { farmProfile: farmProfile._raw, planId: canonicalPlanId, planName });
         }
     };
 

@@ -24,6 +24,11 @@ export default class ErrorBoundary extends React.Component {
     }
 
     handleReset = () => {
+        try {
+            if (typeof localStorage !== 'undefined') {
+                localStorage.removeItem('acrelogic_nav_state');
+            }
+        } catch {}
         this.setState({ hasError: false, error: null, errorInfo: null });
         if (this.props.onReset) {
             this.props.onReset();

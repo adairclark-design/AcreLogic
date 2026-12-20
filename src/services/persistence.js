@@ -325,7 +325,8 @@ export function loadBedLayout() {
 // ─── Actual Harvest Log ──────────────────────────────────────────────────────
 
 export function loadActualHarvests() {
-    try { return JSON.parse(localStorage.getItem(KEYS.ACTUAL_HARVESTS) ?? '[]'); }
+    if (!isWeb) return [];
+    try { return JSON.parse(_getItem(KEYS.ACTUAL_HARVESTS) ?? '[]'); }
     catch { return []; }
 }
 
@@ -364,8 +365,8 @@ export function saveActualHarvest({ bedNum, cropId, cropName, actualLbs, harvest
             issueCategories: Array.isArray(issueCategories) ? issueCategories : [],
             issueNote: issueNote?.trim() ?? '',
         };
-        localStorage.setItem(KEYS.ACTUAL_HARVESTS, JSON.stringify([entry, ...existing]));
-        return entry;
+        const ok = _setItem(KEYS.ACTUAL_HARVESTS, JSON.stringify([entry, ...existing]));
+        return ok ? entry : null;
     } catch { return null; }
 }
 
@@ -378,29 +379,29 @@ export function updateActualHarvestDate(id, newDateISO) {
         const idx = existing.findIndex(e => e.id === id);
         if (idx >= 0) {
             existing[idx].date = newDateISO;
-            localStorage.setItem(KEYS.ACTUAL_HARVESTS, JSON.stringify(existing));
+            _setItem(KEYS.ACTUAL_HARVESTS, JSON.stringify(existing));
         }
     } catch {}
 }
 
 
 export function deleteActualHarvest(id) {
+    if (!isWeb) return false;
     try {
         const updated = loadActualHarvests().filter(h => h.id !== id);
-        localStorage.setItem(KEYS.ACTUAL_HARVESTS, JSON.stringify(updated));
-    } catch {}
+        return _setItem(KEYS.ACTUAL_HARVESTS, JSON.stringify(updated));
+    } catch { return false; }
 }
 
 // ─── Revenue Goal ─────────────────────────────────────────────────────────────
 
 export function saveRevenueGoal(amount) {
-    try { localStorage.setItem(KEYS.REVENUE_GOAL, String(amount)); }
-    catch {}
+    return _setItem(KEYS.REVENUE_GOAL, String(amount));
 }
 
 export function loadRevenueGoal() {
     if (!isWeb) return 0;
-    try { return parseFloat(localStorage.getItem(KEYS.REVENUE_GOAL) ?? '0') || 0; }
+    try { return parseFloat(_getItem(KEYS.REVENUE_GOAL) ?? '0') || 0; }
     catch { return 0; }
 }
 
@@ -469,7 +470,8 @@ export function clearRevenuePlanDraft() {
 // }
 
 export function loadRotationHistory() {
-    try { return JSON.parse(localStorage.getItem(KEYS.ROTATION_HISTORY) ?? '{}'); }
+    if (!isWeb) return {};
+    try { return JSON.parse(_getItem(KEYS.ROTATION_HISTORY) ?? '{}'); }
     catch { return {}; }
 }
 
@@ -522,7 +524,7 @@ export function saveSeasonSnapshot(bedSuccessions) {
             }
         }
         
-        localStorage.setItem(KEYS.ROTATION_HISTORY, JSON.stringify(history));
+        _setItem(KEYS.ROTATION_HISTORY, JSON.stringify(history));
         return history;
     } catch (e) {
         console.warn('[Persistence] saveSeasonSnapshot failed:', e);
@@ -565,8 +567,8 @@ export function getPriorYearBedCrops(bedNum, currentYear) {
 }
 
 export function clearRotationHistory() {
-    if (!isWeb) return;
-    try { localStorage.removeItem(KEYS.ROTATION_HISTORY); } catch {}
+    if (!isWeb) return false;
+    return _removeItem(KEYS.ROTATION_HISTORY);
 }
 
 
@@ -736,8 +738,18 @@ export function generateUniqueBlockName(usedNames = null) {
     return `Block ${n}`;
 }
 
+function _writeVerified(key, serialized) {
+    if (!_setItem(key, serialized)) return false;
+    const readback = _getItem(key);
+    if (readback !== serialized) {
+        console.warn(`[Persistence] Readback verification failed for ${key}`);
+        return false;
+    }
+    return true;
+}
+
 function _saveBlocks(blocks) {
-    _setItem(BLOCKS_KEY, JSON.stringify(blocks));
+    return _writeVerified(BLOCKS_KEY, JSON.stringify(blocks));
 }
 
 export function saveBlock(block) {
@@ -756,9 +768,11 @@ export function saveBlock(block) {
 
 export function deleteBlock(blockId) {
     const blocks = loadBlocks().filter(b => b.id !== blockId);
-    _saveBlocks(blocks);
+    const ok = _saveBlocks(blocks);
+    if (!ok) return false;
     // Also clean up bed successions for this block
-    try { localStorage.removeItem(`acrelogic_block_beds_${blockId}`); } catch {}
+    _removeItem(`acrelogic_block_beds_${blockId}`);
+    return true;
 }
 
 export function updateBlockGridPosition(blockId, col, row) {
@@ -825,7 +839,7 @@ function _loadRawPlans() {
 }
 
 function _savePlans(plans) {
-    _setItem(FARM_PLANS_KEY, JSON.stringify(plans));
+    return _writeVerified(FARM_PLANS_KEY, JSON.stringify(plans));
 }
 
 /**
@@ -842,23 +856,38 @@ export function migrateBlocksToDefaultPlan() {
     // Find or create "Default Plan"
     let defaultPlan = plans.find(p => p.isDefault);
     if (!defaultPlan) {
+        let parsedProfile = null;
+        try {
+            const rawProfile = _getItem(KEYS.FARM_PROFILE);
+            parsedProfile = rawProfile ? JSON.parse(rawProfile) : null;
+        } catch (e) {
+            console.warn('[Persistence] Failed to parse farm profile during migration:', e);
+            parsedProfile = null;
+        }
         defaultPlan = {
             id: `plan_default_${Date.now()}`,
             name: 'Default Plan',
             isDefault: true,
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString(),
-            farmProfile: JSON.parse(localStorage.getItem(KEYS.FARM_PROFILE) ?? 'null'),
+            farmProfile: parsedProfile,
         };
         plans.unshift(defaultPlan);
-        _savePlans(plans);
+        // Never tag blocks with a planId that failed to persist!
+        if (!_savePlans(plans)) {
+            console.warn('[Persistence] Aborting block migration because default plan write failed.');
+            return null;
+        }
     }
 
     // Tag each unassigned block with the default planId
     const updatedBlocks = blocks.map(b =>
         b.planId ? b : { ...b, planId: defaultPlan.id, updatedAt: new Date().toISOString() }
     );
-    _saveBlocks(updatedBlocks);
+    if (!_saveBlocks(updatedBlocks)) {
+        console.warn('[Persistence] Failed to persist migrated block assignments.');
+        return null;
+    }
     return defaultPlan;
 }
 
@@ -901,18 +930,28 @@ export function saveFarmPlan(plan) {
 }
 
 export function deleteFarmPlan(planId) {
-    if (!isWeb || !planId) return;
-    // Delete all blocks in this plan and their bed/polygon/pref data
+    if (!isWeb || !planId) return false;
+    // Capture child blocks BEFORE modifying storage
     const blocks = loadBlocks();
     const planBlocks = blocks.filter(b => b.planId === planId);
     const removedBlockIds = new Set(planBlocks.map(b => b.id));
+
+    // Remove the parent plan FIRST so a failed parent write never orphans or deletes child data
+    const remainingPlans = _loadRawPlans().filter(p => p.id !== planId);
+    if (!_savePlans(remainingPlans)) {
+        console.warn('[Persistence] deleteFarmPlan aborted: failed to remove parent plan.');
+        return false;
+    }
+
+    // Now remove remaining child blocks and associated data
+    _saveBlocks(blocks.filter(b => b.planId !== planId));
     planBlocks.forEach(b => {
         _removeItem(`acrelogic_block_beds_${b.id}`);
     });
-    _saveBlocks(blocks.filter(b => b.planId !== planId));
 
-    // Clean up plan-scoped crop selections
+    // Clean up plan-scoped crop selections and obstacles
     _removeItem(`acrelogic_plan_crops_${planId}`);
+    _removeItem(`acrelogic_obstacles_${planId}`);
 
     // Clean up polygons and map prefs belonging ONLY to removed blocks
     if (removedBlockIds.size > 0) {
@@ -944,19 +983,23 @@ export function deleteFarmPlan(planId) {
         }
     }
 
-    // Remove the plan itself
-    _savePlans(_loadRawPlans().filter(p => p.id !== planId));
+    // Clear active planId pointer only if it matches the deleted plan
+    if (_getItem(KEYS.PLAN_ID) === planId) {
+        _removeItem(KEYS.PLAN_ID);
+    }
+    return true;
 }
 
 export function loadBlocksForPlan(planId) {
+    if (!planId) return [];
     return loadBlocks().filter(b => b.planId === planId);
 }
 
 /** Create a new empty farm plan and return it */
-export function createFarmPlan(name, farmProfile) {
+export function createFarmPlan(name, farmProfile, id = null) {
     if (!isWeb) return null;
     const plan = {
-        id: `plan_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        id: id || `plan_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         name: name || 'New Farm Plan',
         farmProfile: farmProfile ?? null,
         createdAt: new Date().toISOString(),
@@ -976,7 +1019,7 @@ export function loadPlanCrops(planId) {
     // into a fresh project that has never visited the VegetableGrid.
     if (!planId) return [];
     try {
-        const raw = localStorage.getItem(`acrelogic_plan_crops_${planId}`);
+        const raw = _getItem(`acrelogic_plan_crops_${planId}`);
         if (raw) {
             const parsed = JSON.parse(raw);
             if (Array.isArray(parsed)) return parsed;
@@ -990,11 +1033,7 @@ export function savePlanCrops(planId, cropIds) {
     // Do not write without a planId — writing to global_library would contaminate future
     // new projects that haven't selected any crops yet.
     if (!planId) return;
-    try {
-        localStorage.setItem(`acrelogic_plan_crops_${planId}`, JSON.stringify(cropIds));
-    } catch (e) {
-        console.warn('[Persistence] savePlanCrops failed:', e);
-    }
+    _setItem(`acrelogic_plan_crops_${planId}`, JSON.stringify(cropIds));
 }
 
 // ─── Cross-Block Global Bed Clipboard ─────────────────────────────────────────
