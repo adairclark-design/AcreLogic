@@ -21,7 +21,7 @@ import {
     Alert,
 } from 'react-native';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
-import { loadSavedPlan, saveFarmProfile } from '../services/persistence';
+import { loadSavedPlan, saveFarmProfile, loadFarmPlans, saveFarmPlan } from '../services/persistence';
 
 // ─── Reusable field component ──────────────────────────────────────────────────
 function FormField({ label, icon, value, onChangeText, placeholder, keyboardType = 'default', returnKeyType = 'next', onSubmitEditing, inputRef, autoCapitalize = 'words' }) {
@@ -129,6 +129,24 @@ export default function EditFarmProfileScreen({ navigation, route }) {
         };
 
         saveFarmProfile(updatedProfile);
+
+        // Keep matching named farm plan record in sync so FarmPlanList/Satellite stay consistent
+        try {
+            const activePlanId = loadSavedPlan()?.planId ?? null;
+            if (activePlanId) {
+                const plans = loadFarmPlans();
+                const match = plans.find(p => p.id === activePlanId);
+                if (match) {
+                    saveFarmPlan({
+                        ...match,
+                        name: trimmed,
+                        farmProfile: updatedProfile,
+                    });
+                }
+            }
+        } catch (e) {
+            console.warn('[EditFarmProfile] Failed to sync farm plan record:', e);
+        }
 
         // Pulse animation
         setSaved(true);

@@ -79,6 +79,7 @@ export default function YieldSummaryScreen({ navigation, route }) {
                                 global_id: `${block.name} - Bed ${bedNum}`,
                                 bed_label: `Bed ${bedNum}`,
                                 bed_length_ft,
+                                bedLengthFt: bed_length_ft,
                                 successions: succs,
                             });
                         }
@@ -161,7 +162,27 @@ export default function YieldSummaryScreen({ navigation, route }) {
                 activeRoute="YieldSummary" 
                 rightAction={
                     <View style={{ flexDirection: 'row', gap: 12 }}>
-                        <TouchableOpacity style={styles.headerActionBtn} onPress={() => navigation.navigate('HarvestForecast', { farmProfile, planId })}>
+                        <TouchableOpacity
+                            style={styles.headerActionBtn}
+                            onPress={() => {
+                                const forecastBeds = {};
+                                Object.entries(byBed).forEach(([bedKey, ests]) => {
+                                    if (Array.isArray(ests) && ests.length > 0) {
+                                        const bn = ests[0].bed_number ?? bedKey;
+                                        if (!forecastBeds[bn]) forecastBeds[bn] = [];
+                                        ests.forEach(e => {
+                                            forecastBeds[bn].push({
+                                                crop_id: e.crop_id,
+                                                start_date: e.start_date,
+                                                end_date: e.end_date,
+                                            });
+                                        });
+                                    }
+                                });
+                                const fallbackBeds = Object.keys(forecastBeds).length > 0 ? forecastBeds : (routeSuccs || {});
+                                navigation.navigate('HarvestForecast', { farmProfile, planId, bedSuccessions: fallbackBeds });
+                            }}
+                        >
                             <Text style={styles.headerActionText}>📅</Text>
                         </TouchableOpacity>
                         <TouchableOpacity style={styles.headerActionBtn} onPress={() => navigation.navigate('FieldJournal', { farmProfile, planId })}>

@@ -289,7 +289,7 @@ export async function generateBedCalendar(bedNumber, successions, farmProfile, b
 export async function generateFullCalendar(allBedSuccessions, farmProfile) {
     const allEntries = [];
     for (const bed of allBedSuccessions) {
-        const bedEntries = await generateBedCalendar(bed.bed_number, bed.successions, farmProfile, bed.bedLengthFt || 50);
+        const bedEntries = await generateBedCalendar(bed.bed_number, bed.successions, farmProfile, bed.bedLengthFt ?? bed.bed_length_ft ?? 50);
         allEntries.push(...bedEntries);
     }
     allEntries.sort((a, b) => {

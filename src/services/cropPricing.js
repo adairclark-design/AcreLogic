@@ -645,7 +645,7 @@ const STATE_REGION = {
 // ─── 3-digit zip prefix → state code ─────────────────────────────────────────
 // Covers all USPS zip prefix ranges. Source: USPS zip range assignments.
 const ZIP_PREFIX_STATE = {
-    '005':'MA','006':'MA','007':'MA','008':'MA','009':'MA',
+    '005':'NY','006':'PR','007':'PR','008':'PR','009':'PR',
     '010':'MA','011':'MA','012':'MA','013':'MA','014':'MA','015':'MA','016':'MA','017':'MA','018':'MA','019':'MA',
     '020':'MA','021':'MA','022':'MA','023':'MA','024':'MA','025':'MA','026':'MA','027':'MA',
     '028':'RI','029':'RI',

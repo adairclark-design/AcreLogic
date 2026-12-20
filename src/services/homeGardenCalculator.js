@@ -216,8 +216,18 @@ export function calculatePlantsNeeded(crop, familySize, gardenProfile = null, ov
     const linearFeetNeeded = Math.ceil((targetLbs / yieldPer100ft) * 100);
 
     // How many individual plants or seeds?
-    // In-row spacing gives us plants-per-foot
-    const inRowSpacingIn = crop.in_row_spacing_in ?? 6;
+    // Guard against zero/missing spacing (broadcast crops like shoots/annual ryegrass)
+    // so calculators never divide by zero or return Infinity.
+    const rawInRow = Number(crop.in_row_spacing_in);
+    if (crop.id === 'shoots' || crop.id === 'annual_ryegrass' || (Number.isFinite(rawInRow) && rawInRow === 0)) {
+        return {
+            cropId: crop.id,
+            cropName: crop.name,
+            isSupported: false,
+            reason: 'Broadcast or dense-seeded crop — plant-by-plant spacing does not apply.',
+        };
+    }
+    const inRowSpacingIn = Number.isFinite(rawInRow) && rawInRow > 0 ? rawInRow : 6;
     const plantsPerFoot = 12 / inRowSpacingIn;
     const plantsNeeded = Math.ceil(linearFeetNeeded * plantsPerFoot);
 
@@ -750,8 +760,12 @@ export function calculateBedsInSpace({
     const effectiveWidth  = spaceWidthFt  - _nsCount * _mainWidth;
     const effectiveLength = spaceLengthFt - _ewCount * _mainWidth;
 
-    const bedsAcrossWidth  = Math.max(0, Math.floor(effectiveWidth  / (bedWidthFt  + pathwayWidthFt)));
-    const bedsAlongLength  = Math.max(0, Math.floor(effectiveLength / (bedLengthFt + pathwayWidthFt)));
+    // Coerce numeric inputs defensively to prevent string concatenation ("2.5" + "2" === "2.52")
+    const numBedWidth = parseFloat(bedWidthFt) || 2.5;
+    const numBedLength = parseFloat(bedLengthFt) || 8;
+    const numPathWidth = Number.isFinite(parseFloat(pathwayWidthFt)) ? parseFloat(pathwayWidthFt) : 2;
+    const bedsAcrossWidth  = Math.max(0, Math.floor(effectiveWidth  / (numBedWidth  + numPathWidth)));
+    const bedsAlongLength  = Math.max(0, Math.floor(effectiveLength / (numBedLength + numPathWidth)));
 
     const totalBeds = bedsAcrossWidth * bedsAlongLength;
 

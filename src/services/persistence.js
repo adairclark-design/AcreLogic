@@ -574,17 +574,52 @@ const BLOCKS_KEY = 'acrelogic_farm_blocks';
  *    always have a usable scalar fallback.
  *  • Coerce bedCount and bedLengthFt to numbers when they come in as strings.
  */
+export const PERSISTENCE_SCHEMA_VERSION = 2;
+
+export function wrapVersionedPayload(data, meta = {}) {
+    return {
+        schemaVersion: PERSISTENCE_SCHEMA_VERSION,
+        catalogVersion: meta.catalogVersion ?? '2026.12.2',
+        planId: meta.planId ?? null,
+        revision: Number.isFinite(meta.revision) ? meta.revision : 1,
+        updatedAt: new Date().toISOString(),
+        data,
+    };
+}
+
+export function unwrapVersionedPayload(raw, fallback = null) {
+    if (raw === null || raw === undefined) return fallback;
+    let parsed = raw;
+    if (typeof raw === 'string') {
+        try {
+            parsed = JSON.parse(raw);
+        } catch {
+            return fallback;
+        }
+    }
+    if (parsed && typeof parsed === 'object' && 'schemaVersion' in parsed && 'data' in parsed) {
+        return parsed.data;
+    }
+    return parsed;
+}
+
 export function normalizeBlock(block) {
     const out = { ...block };
     if (Array.isArray(out.customBedLengths) && out.customBedLengths.length > 0) {
-        const lengths = out.customBedLengths.map(Number).filter(Boolean);
+        const lengths = out.customBedLengths.map(Number).filter(n => Number.isFinite(n) && n > 0);
         out.customBedLengths = lengths;
         out.bedCount = lengths.length;
-        out.bedLengthFt = Math.round(lengths.reduce((s, l) => s + l, 0) / lengths.length);
+        out.bedLengthFt = lengths.length > 0
+            ? Math.round(lengths.reduce((s, l) => s + parseFloat(l), 0) / lengths.length)
+            : (parseFloat(out.bedLengthFt) || 100);
     } else {
-        out.bedCount = Number(out.bedCount) || 0;
-        out.bedLengthFt = Number(out.bedLengthFt) || 100;
+        out.bedCount = parseInt(out.bedCount, 10) || 0;
+        out.bedLengthFt = parseFloat(out.bedLengthFt) || 100;
     }
+    out.bedWidthFt = parseFloat(out.bedWidthFt) || 2.5;
+    out.pathwayWidthFt = Number.isFinite(parseFloat(out.pathwayWidthFt))
+        ? parseFloat(out.pathwayWidthFt)
+        : 1;
     return out;
 }
 

@@ -1,0 +1,6384 @@
+{
+  "catalog_version": "2026.12.2",
+  "total_crops": 721,
+  "summary": {
+    "root_tuber_yields_corrected": 65,
+    "feed_class_normalized": 197,
+    "rotation_arrays_normalized": 345,
+    "total_ledger_entries": 610,
+    "by_confidence": {
+      "verified_bak2": 39,
+      "verified_schema": 542,
+      "estimated": 2,
+      "verified_harvest_expectation": 27
+    },
+    "by_field": {
+      "yield_lbs_per_100ft": 65,
+      "yield_bunches_per_100ft": 2,
+      "feed_class": 197,
+      "rotation_prefers_after": 144,
+      "rotation_cannot_follow": 201,
+      "in_row_spacing_in": 1
+    }
+  },
+  "entries": [
+    {
+      "id": "radish_french_breakfast",
+      "field": "yield_lbs_per_100ft",
+      "before": 250.0,
+      "after": 60,
+      "evidence": "restored from src/data/crops.json.bak2",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "radish_french_breakfast",
+      "field": "yield_bunches_per_100ft",
+      "before": 833.33,
+      "after": 200,
+      "evidence": "restored from crops.json.bak2 (reversing patch_crop_yields.py /3)",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "carrot_nantes",
+      "field": "yield_lbs_per_100ft",
+      "before": 1000,
+      "after": 80,
+      "evidence": "restored from src/data/crops.json.bak2",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "beet_chioggia",
+      "field": "yield_lbs_per_100ft",
+      "before": 938,
+      "after": 75,
+      "evidence": "restored from src/data/crops.json.bak2",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "turnip_hakurei",
+      "field": "yield_lbs_per_100ft",
+      "before": 333.33,
+      "after": 80,
+      "evidence": "restored from src/data/crops.json.bak2",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "turnip_hakurei",
+      "field": "yield_bunches_per_100ft",
+      "before": 500.0,
+      "after": 120,
+      "evidence": "restored from crops.json.bak2 (reversing patch_crop_yields.py /3)",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "parsnip_harris",
+      "field": "yield_lbs_per_100ft",
+      "before": 875,
+      "after": 70,
+      "evidence": "restored from src/data/crops.json.bak2",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "celeriac_monarch",
+      "field": "yield_lbs_per_100ft",
+      "before": 750,
+      "after": 60,
+      "evidence": "restored from src/data/crops.json.bak2",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "daikon_miyashige",
+      "field": "yield_lbs_per_100ft",
+      "before": 1250,
+      "after": 100,
+      "evidence": "restored from src/data/crops.json.bak2",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "rutabaga_laurentian",
+      "field": "yield_lbs_per_100ft",
+      "before": 1000,
+      "after": 80,
+      "evidence": "restored from src/data/crops.json.bak2",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "potato_red_norland",
+      "field": "yield_lbs_per_100ft",
+      "before": 2500,
+      "after": 200,
+      "evidence": "restored from src/data/crops.json.bak2",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "sweet_potato_beauregard",
+      "field": "yield_lbs_per_100ft",
+      "before": 1875,
+      "after": 150,
+      "evidence": "restored from src/data/crops.json.bak2",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "sunchoke_stampede",
+      "field": "yield_lbs_per_100ft",
+      "before": 1250,
+      "after": 100,
+      "evidence": "restored from src/data/crops.json.bak2",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "salsify_mammoth",
+      "field": "yield_lbs_per_100ft",
+      "before": 625,
+      "after": 50,
+      "evidence": "restored from src/data/crops.json.bak2",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "potato_fingerling",
+      "field": "yield_lbs_per_100ft",
+      "before": 1500,
+      "after": 120,
+      "evidence": "restored from src/data/crops.json.bak2",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "potato_purple_majesty",
+      "field": "yield_lbs_per_100ft",
+      "before": 1375,
+      "after": 110,
+      "evidence": "restored from src/data/crops.json.bak2",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "potato_russet",
+      "field": "yield_lbs_per_100ft",
+      "before": 1875,
+      "after": 150,
+      "evidence": "restored from src/data/crops.json.bak2",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "potato_german_butterball",
+      "field": "yield_lbs_per_100ft",
+      "before": 1625,
+      "after": 130,
+      "evidence": "restored from src/data/crops.json.bak2",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "jicama_standard",
+      "field": "yield_lbs_per_100ft",
+      "before": 750,
+      "after": 60,
+      "evidence": "restored from src/data/crops.json.bak2",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "taro_standard",
+      "field": "yield_lbs_per_100ft",
+      "before": 1250,
+      "after": 100,
+      "evidence": "restored from src/data/crops.json.bak2",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "horseradish_standard",
+      "field": "yield_lbs_per_100ft",
+      "before": 1000,
+      "after": 80,
+      "evidence": "restored from src/data/crops.json.bak2",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "burdock_gobo",
+      "field": "yield_lbs_per_100ft",
+      "before": 750,
+      "after": 60,
+      "evidence": "restored from src/data/crops.json.bak2",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "scorzonera_standard",
+      "field": "yield_lbs_per_100ft",
+      "before": 750,
+      "after": 60,
+      "evidence": "restored from src/data/crops.json.bak2",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "watermelon_radish",
+      "field": "yield_lbs_per_100ft",
+      "before": 750,
+      "after": 60,
+      "evidence": "restored from src/data/crops.json.bak2",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "purple_daikon",
+      "field": "yield_lbs_per_100ft",
+      "before": 1000,
+      "after": 80,
+      "evidence": "restored from src/data/crops.json.bak2",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "black_radish",
+      "field": "yield_lbs_per_100ft",
+      "before": 812,
+      "after": 65,
+      "evidence": "restored from src/data/crops.json.bak2",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "carrot_cosmic_purple",
+      "field": "yield_lbs_per_100ft",
+      "before": 1000,
+      "after": 80,
+      "evidence": "restored from src/data/crops.json.bak2",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "carrot_chantenay",
+      "field": "yield_lbs_per_100ft",
+      "before": 1125,
+      "after": 90,
+      "evidence": "restored from src/data/crops.json.bak2",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "carrot_white",
+      "field": "yield_lbs_per_100ft",
+      "before": 1000,
+      "after": 80,
+      "evidence": "restored from src/data/crops.json.bak2",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "beet_golden",
+      "field": "yield_lbs_per_100ft",
+      "before": 1000,
+      "after": 80,
+      "evidence": "restored from src/data/crops.json.bak2",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "turnip_purple_top",
+      "field": "yield_lbs_per_100ft",
+      "before": 1250,
+      "after": 100,
+      "evidence": "restored from src/data/crops.json.bak2",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "oca_standard",
+      "field": "yield_lbs_per_100ft",
+      "before": 625,
+      "after": 50,
+      "evidence": "restored from src/data/crops.json.bak2",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "artichoke",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "artichoke",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legume Family"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "cardoon",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "cardoon",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Asteraceae"
+      ],
+      "after": [
+        "asteraceae"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "cardoon",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legume"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "shoots",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "kalettes",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "kalettes",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Brassica"
+      ],
+      "after": [
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "kalettes",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legume",
+        "Alliums"
+      ],
+      "after": [
+        "legume",
+        "allium"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "broccoli_raab",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "broccoli_raab",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Brassicas"
+      ],
+      "after": [
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "broccoli_raab",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes",
+        "Root Crops"
+      ],
+      "after": [
+        "legume",
+        "root crops"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "belgian_endive",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "belgian_endive",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Chicory Family"
+      ],
+      "after": [
+        "chicory family"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "belgian_endive",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes",
+        "Heavy Feeders"
+      ],
+      "after": [
+        "legume",
+        "heavy feeders"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "yacon",
+      "field": "yield_lbs_per_100ft",
+      "before": 5625,
+      "after": 450,
+      "evidence": "restored from src/data/crops.json.bak2",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "yacon",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "yacon",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Root Crops"
+      ],
+      "after": [
+        "root crops"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "yacon",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "mashua",
+      "field": "yield_lbs_per_100ft",
+      "before": 5000,
+      "after": 400,
+      "evidence": "restored from src/data/crops.json.bak2",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "mashua",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "mashua",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Root Crops"
+      ],
+      "after": [
+        "root crops"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "mashua",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legume"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "ulluco",
+      "field": "yield_lbs_per_100ft",
+      "before": 2500,
+      "after": 200,
+      "evidence": "restored from src/data/crops.json.bak2",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "ulluco",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "ulluco",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Solanaceae"
+      ],
+      "after": [
+        "nightshade"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "ulluco",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "agrostemma",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "ammobium",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "ammobium",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Cover Crop"
+      ],
+      "after": [
+        "cover crop"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "ammi",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "ammi",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "asclepias",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "asclepias",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "None"
+      ],
+      "after": [
+        "none"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "asclepias",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "atriplex",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "atriplex",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Amaranthaceae"
+      ],
+      "after": [
+        "chenopod"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "atriplex",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legume"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "bells_of_ireland",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "bells_of_ireland",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Solanaceae"
+      ],
+      "after": [
+        "nightshade"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "bells_of_ireland",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "bupleurum",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "bupleurum",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "carthamus",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "carthamus",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Asteraceae"
+      ],
+      "after": [
+        "asteraceae"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "carthamus",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legume",
+        "Cereal"
+      ],
+      "after": [
+        "legume",
+        "cereal"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "centaurea",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "cerinthe",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "cerinthe",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legume Family"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "clarkia",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "craspedia",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "craspedia",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legume",
+        "Cover Crop"
+      ],
+      "after": [
+        "legume",
+        "cover crop"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "cynoglossum",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "cynoglossum",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "daucus",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "daucus",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Apiaceae"
+      ],
+      "after": [
+        "umbellifer"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "daucus",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legume"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "didiscus",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "didiscus",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Carrot Family"
+      ],
+      "after": [
+        "carrot family"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "didiscus",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "digitalis",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "digitalis",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legume Family"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "dianthus",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "dianthus",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "eryngium",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "eryngium",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "eucalyptus",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "gomphrena",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "gomphrena",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "gypsophila",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "gypsophila",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legume"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "helipterum",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "helipterum",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Asteraceae"
+      ],
+      "after": [
+        "asteraceae"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "helipterum",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legume"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "lupine",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "lupine",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "lupine",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Heavy Feeders"
+      ],
+      "after": [
+        "heavy feeders"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "matricaria",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "matricaria",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Asteraceae"
+      ],
+      "after": [
+        "asteraceae"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "matricaria",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes",
+        "Root Vegetables"
+      ],
+      "after": [
+        "legume",
+        "root vegetables"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "monarda",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "nicotiana",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "nicotiana",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Solanaceae"
+      ],
+      "after": [
+        "nightshade"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "nicotiana",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes",
+        "Cover Crops"
+      ],
+      "after": [
+        "legume",
+        "cover crops"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "orlaya",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "orlaya",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Apiaceae"
+      ],
+      "after": [
+        "umbellifer"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "orlaya",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Leafy Greens"
+      ],
+      "after": [
+        "leafy greens"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "phacelia",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Heavy Feeders"
+      ],
+      "after": [
+        "heavy feeders"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "poppy",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "poppy",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "portulaca",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "saponaria",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "stock",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "stock",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Brassica"
+      ],
+      "after": [
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "stock",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legume"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "tithonia",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "tithonia",
+      "field": "rotation_prefers_after",
+      "before": [
+        "General crops"
+      ],
+      "after": [
+        "general crops"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "verbena",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "xeranthemum",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "xeranthemum",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legume Family"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "cress_ornamental",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "cress_ornamental",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Brassicas"
+      ],
+      "after": [
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "cress_ornamental",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "tulip",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "tulip",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Liliaceae",
+        "Alliaceae"
+      ],
+      "after": [
+        "liliaceae",
+        "alliaceae"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "tulip",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "crocus",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "morning_glory",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "morning_glory",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "None"
+      ],
+      "after": [
+        "none"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "morning_glory",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "phlox",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "phlox",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "columbine",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "columbine",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "None"
+      ],
+      "after": [
+        "none"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "columbine",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Any"
+      ],
+      "after": [
+        "any"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "cornflower",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "cornflower",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "None"
+      ],
+      "after": [
+        "none"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "cornflower",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "bee_balm",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "hollyhock",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "ageratum",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "ageratum",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Asteraceae"
+      ],
+      "after": [
+        "asteraceae"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "ageratum",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "alyssum",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "alyssum",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Brassicas"
+      ],
+      "after": [
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "alyssum",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "angelica",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "angelica",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Carrot Family"
+      ],
+      "after": [
+        "carrot family"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "angelica",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legume Family"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "anise_hyssop",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "anise_hyssop",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "ginseng",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "ginseng",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Perennial Forage/Cover Crops"
+      ],
+      "after": [
+        "perennial forage/cover crops"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "goldenseal",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "goldenseal",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "None"
+      ],
+      "after": [
+        "none"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "goldenseal",
+      "field": "rotation_prefers_after",
+      "before": [
+        "None"
+      ],
+      "after": [
+        "none"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "hyssop",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "mountain_mint",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "rue",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "rue",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Cover Crops"
+      ],
+      "after": [
+        "cover crops"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "saffron_crocus",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "saffron_crocus",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Onion Family"
+      ],
+      "after": [
+        "onion family"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "saffron_crocus",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legume"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "salad_burnet",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "salad_burnet",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Brassica Family"
+      ],
+      "after": [
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "salad_burnet",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legume Family"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "saltwort",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "saltwort",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Amaranthaceae"
+      ],
+      "after": [
+        "chenopod"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "saltwort",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legume"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "savory",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "savory",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Mint"
+      ],
+      "after": [
+        "mint"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "savory",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legume Family"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "shiso",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "shiso",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Lamiaceae"
+      ],
+      "after": [
+        "lamiaceae"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "shiso",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "valerian",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "valerian",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "catnip",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "catnip",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "mexican_mint_marigold",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "mexican_mint_marigold",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legume Family"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "astragalus",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "astragalus",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Fabaceae"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "astragalus",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Solanaceae"
+      ],
+      "after": [
+        "nightshade"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "marshmallow_root",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "marshmallow_root",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "motherwort",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "motherwort",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "skullcap",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "skullcap",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Cover Crop"
+      ],
+      "after": [
+        "cover crop"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "comfrey",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "comfrey",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Cover Crops"
+      ],
+      "after": [
+        "cover crops"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "wormwood",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "wormwood",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Cover Crop"
+      ],
+      "after": [
+        "cover crop"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "elecampane",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "elecampane",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "None"
+      ],
+      "after": [
+        "none"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "elecampane",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legume"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "milk_thistle",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "milk_thistle",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Asteraceae"
+      ],
+      "after": [
+        "asteraceae"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "milk_thistle",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "passionflower",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "passionflower",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "None"
+      ],
+      "after": [
+        "none"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "passionflower",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "tulsi",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "tulsi",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legume"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "blackberry",
+      "field": "feed_class",
+      "before": "fruit",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "blackberry",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Solanaceae"
+      ],
+      "after": [
+        "nightshade"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "blackberry",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "blueberry",
+      "field": "feed_class",
+      "before": "fruit",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "gooseberry",
+      "field": "feed_class",
+      "before": "fruit",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "jostaberry",
+      "field": "feed_class",
+      "before": "fruit",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "jostaberry",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Solanaceae",
+        "Grossulariaceae"
+      ],
+      "after": [
+        "nightshade",
+        "grossulariaceae"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "jostaberry",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legume",
+        "Cover Crop"
+      ],
+      "after": [
+        "legume",
+        "cover crop"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "sea_buckthorn",
+      "field": "feed_class",
+      "before": "fruit",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "currant",
+      "field": "feed_class",
+      "before": "fruit",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "fig",
+      "field": "feed_class",
+      "before": "fruit",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "persimmon",
+      "field": "feed_class",
+      "before": "fruit",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "pawpaw",
+      "field": "feed_class",
+      "before": "fruit",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "mulberry",
+      "field": "feed_class",
+      "before": "fruit",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "quince",
+      "field": "feed_class",
+      "before": "fruit",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "medlar",
+      "field": "feed_class",
+      "before": "fruit",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "hardy_kiwi",
+      "field": "feed_class",
+      "before": "fruit",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "lingonberry",
+      "field": "feed_class",
+      "before": "fruit",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "huckleberry",
+      "field": "feed_class",
+      "before": "fruit",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "huckleberry",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Solanaceae"
+      ],
+      "after": [
+        "nightshade"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "huckleberry",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Cover Crop"
+      ],
+      "after": [
+        "cover crop"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "serviceberry",
+      "field": "feed_class",
+      "before": "fruit",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "serviceberry",
+      "field": "in_row_spacing_in",
+      "before": 0,
+      "after": 72,
+      "evidence": "Amelanchier shrub standard 6 ft (72 in) spacing",
+      "confidence": "estimated"
+    },
+    {
+      "id": "nanking_cherry",
+      "field": "feed_class",
+      "before": "fruit",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "beach_plum",
+      "field": "feed_class",
+      "before": "fruit",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "autumn_olive",
+      "field": "feed_class",
+      "before": "fruit",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "juneberry",
+      "field": "feed_class",
+      "before": "fruit",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "cornelian_cherry",
+      "field": "feed_class",
+      "before": "fruit",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "sorghum",
+      "field": "feed_class",
+      "before": "grain",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "sorghum",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cereal Crops"
+      ],
+      "after": [
+        "cereal crops"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "sorghum",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "milo",
+      "field": "feed_class",
+      "before": "grain",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "milo",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Other Grains",
+        "Corn"
+      ],
+      "after": [
+        "other grains",
+        "corn"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "milo",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "triticale",
+      "field": "feed_class",
+      "before": "grain",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "triticale",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Small Grains",
+        "Grasses"
+      ],
+      "after": [
+        "small grains",
+        "grasses"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "triticale",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "winter_rye",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Other Cereals",
+        "Corn"
+      ],
+      "after": [
+        "other cereals",
+        "corn"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "winter_rye",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes",
+        "Brassicas"
+      ],
+      "after": [
+        "legume",
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "winter_wheat",
+      "field": "feed_class",
+      "before": "grain",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "winter_wheat",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Corn",
+        "Oats",
+        "Rye",
+        "Other Grains"
+      ],
+      "after": [
+        "corn",
+        "oats",
+        "rye",
+        "other grains"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "winter_wheat",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes",
+        "Brassicas"
+      ],
+      "after": [
+        "legume",
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "spring_barley",
+      "field": "feed_class",
+      "before": "grain",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "spring_barley",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cereals"
+      ],
+      "after": [
+        "cereals"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "spring_barley",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes",
+        "Root Crops"
+      ],
+      "after": [
+        "legume",
+        "root crops"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "flax",
+      "field": "feed_class",
+      "before": "grain",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "flax",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Flax"
+      ],
+      "after": [
+        "flax"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "flax",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Small Grains"
+      ],
+      "after": [
+        "small grains"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "canola",
+      "field": "feed_class",
+      "before": "grain",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "canola",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Brassica"
+      ],
+      "after": [
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "canola",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes",
+        "Cereal Grains"
+      ],
+      "after": [
+        "legume",
+        "cereal grains"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "mustard_seed",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Brassica"
+      ],
+      "after": [
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "mustard_seed",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "tillage_radish",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "brassicas"
+      ],
+      "after": [
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "tillage_radish",
+      "field": "rotation_prefers_after",
+      "before": [
+        "legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "crimson_clover",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Brassica",
+        "Solanaceae"
+      ],
+      "after": [
+        "brassica",
+        "nightshade"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "hairy_vetch",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Peas",
+        "Beans",
+        "Clover"
+      ],
+      "after": [
+        "peas",
+        "beans",
+        "clover"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "hairy_vetch",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Corn",
+        "Potatoes",
+        "Brassicas"
+      ],
+      "after": [
+        "corn",
+        "potatoes",
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "austrian_winter_pea",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Peas",
+        "Beans",
+        "Lentils"
+      ],
+      "after": [
+        "peas",
+        "beans",
+        "lentils"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "austrian_winter_pea",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Grains",
+        "Corn",
+        "Brassicas"
+      ],
+      "after": [
+        "grains",
+        "corn",
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "sunn_hemp",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Legume"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "sunn_hemp",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Heavy Feeders"
+      ],
+      "after": [
+        "heavy feeders"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "cowpea_cover",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "cowpea_cover",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Heavy Feeders",
+        "Grains"
+      ],
+      "after": [
+        "heavy feeders",
+        "grains"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "annual_ryegrass",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Grasses",
+        "Cereals"
+      ],
+      "after": [
+        "grasses",
+        "cereals"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "annual_ryegrass",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "phacelia_cover",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Heavy feeders",
+        "Most annual vegetables"
+      ],
+      "after": [
+        "heavy feeders",
+        "most annual vegetables"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "berseem_clover",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "berseem_clover",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Brassicas",
+        "Solanaceae"
+      ],
+      "after": [
+        "brassica",
+        "nightshade"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "field_peas",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "field_peas",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Grains"
+      ],
+      "after": [
+        "grains"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "soybean",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "soybean",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Legumes",
+        "Solanaceae"
+      ],
+      "after": [
+        "legume",
+        "nightshade"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "soybean",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Grains",
+        "Brassicas"
+      ],
+      "after": [
+        "grains",
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "lupin",
+      "field": "feed_class",
+      "before": "grain",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "lupin",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "lupin",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Grains",
+        "Leafy Greens"
+      ],
+      "after": [
+        "grains",
+        "leafy greens"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "safflower",
+      "field": "feed_class",
+      "before": "grain",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "safflower",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Sunflower"
+      ],
+      "after": [
+        "sunflower"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "safflower",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Small Grains"
+      ],
+      "after": [
+        "small grains"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "ethiopian_kale",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "ethiopian_kale",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Brassica"
+      ],
+      "after": [
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "ethiopian_kale",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "siberian_kale",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "siberian_kale",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Brassica"
+      ],
+      "after": [
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "siberian_kale",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "portuguese_kale",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "portuguese_kale",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Brassicas"
+      ],
+      "after": [
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "portuguese_kale",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes",
+        "Cucurbits"
+      ],
+      "after": [
+        "legume",
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "tyfon",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Brassica"
+      ],
+      "after": [
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "tyfon",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes",
+        "Grains"
+      ],
+      "after": [
+        "legume",
+        "grains"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "forage_rape",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Brassicas"
+      ],
+      "after": [
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "forage_rape",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "rutabaga_american_purple_top",
+      "field": "yield_lbs_per_100ft",
+      "before": 938,
+      "after": 75,
+      "evidence": "round(938 / 12.5) = 75 (consistent with sibling rutabaga_laurentian: 80)",
+      "confidence": "estimated"
+    },
+    {
+      "id": "rutabaga_american_purple_top",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "rutabaga_american_purple_top",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Brassicas"
+      ],
+      "after": [
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "rutabaga_american_purple_top",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "celtuce",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "celtuce",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Asteraceae"
+      ],
+      "after": [
+        "asteraceae"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "celtuce",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes",
+        "Cover Crops"
+      ],
+      "after": [
+        "legume",
+        "cover crops"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "shungiku",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "shungiku",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Asteraceae",
+        "Leafy Greens"
+      ],
+      "after": [
+        "asteraceae",
+        "leafy greens"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "shungiku",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legume"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "japanese_eggplant",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "japanese_eggplant",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Nightshade"
+      ],
+      "after": [
+        "nightshade"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "japanese_eggplant",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes",
+        "Cover Crops"
+      ],
+      "after": [
+        "legume",
+        "cover crops"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "holy_basil",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "holy_basil",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "cinnamon_basil",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "cinnamon_basil",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "lime_basil",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "lime_basil",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Lamiaceae Family"
+      ],
+      "after": [
+        "lamiaceae family"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "lime_basil",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "african_blue_basil",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "african_blue_basil",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "None"
+      ],
+      "after": [
+        "none"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "african_blue_basil",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "pineapple_sage",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "pineapple_sage",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legume Family"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "clary_sage",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "clary_sage",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "black_sage",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "roman_chamomile",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "roman_chamomile",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "agastache",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "agastache",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Mint"
+      ],
+      "after": [
+        "mint"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "agastache",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legume Family"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "bergamot",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "bergamot",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "None"
+      ],
+      "after": [
+        "none"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "bergamot",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "blue_vervain",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "blue_vervain",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes",
+        "Cover Crops"
+      ],
+      "after": [
+        "legume",
+        "cover crops"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "licorice_root",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "licorice_root",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Cover Crops"
+      ],
+      "after": [
+        "cover crops"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "spilanthes",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "spilanthes",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "None"
+      ],
+      "after": [
+        "none"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "spilanthes",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legume Family"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "wood_sorrel",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "wood_betony",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "wood_betony",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "sweet_cicely",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "ground_elder",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "nettle",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "nettle",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "plantain_herb",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "plantain_herb",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "None"
+      ],
+      "after": [
+        "none"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "plantain_herb",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Any"
+      ],
+      "after": [
+        "any"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "yarrow",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "yarrow",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "None"
+      ],
+      "after": [
+        "none"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "yarrow",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Cover Crops"
+      ],
+      "after": [
+        "cover crops"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "feverfew",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "feverfew",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "st_john_s_wort",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "st_john_s_wort",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "None"
+      ],
+      "after": [
+        "none"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "st_john_s_wort",
+      "field": "rotation_prefers_after",
+      "before": [
+        "None"
+      ],
+      "after": [
+        "none"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "rhodiola",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "rhodiola",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "None"
+      ],
+      "after": [
+        "none"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "rhodiola",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Cover Crops"
+      ],
+      "after": [
+        "cover crops"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "maca",
+      "field": "yield_lbs_per_100ft",
+      "before": 1500,
+      "after": 120,
+      "evidence": "restored from src/data/crops.json.bak2",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "maca",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "maca",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Brassica"
+      ],
+      "after": [
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "maca",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legume"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "arracacha",
+      "field": "yield_lbs_per_100ft",
+      "before": 3000,
+      "after": 240,
+      "evidence": "restored from src/data/crops.json.bak2",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "arracacha",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "arracacha",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Other Root Vegetables"
+      ],
+      "after": [
+        "other root vegetables"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "arracacha",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "tiger_nut",
+      "field": "yield_lbs_per_100ft",
+      "before": 188,
+      "after": 15,
+      "evidence": "restored from src/data/crops.json.bak2",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "tiger_nut",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "lotus_root",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "water_chestnut",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "water_chestnut",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "None"
+      ],
+      "after": [
+        "none"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "water_chestnut",
+      "field": "rotation_prefers_after",
+      "before": [
+        "None"
+      ],
+      "after": [
+        "none"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "wasabi",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "wakame",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "agretti",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "agretti",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Amaranthaceae"
+      ],
+      "after": [
+        "chenopod"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "agretti",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "samphire",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "samphire",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Apiaceae"
+      ],
+      "after": [
+        "umbellifer"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "samphire",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "sea_purslane",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "sea_purslane",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "glasswort",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "glasswort",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Amaranthaceae"
+      ],
+      "after": [
+        "chenopod"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "glasswort",
+      "field": "rotation_prefers_after",
+      "before": [
+        "None Specified"
+      ],
+      "after": [
+        "none specified"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "skirret",
+      "field": "yield_lbs_per_100ft",
+      "before": 312,
+      "after": 25,
+      "evidence": "restored from src/data/crops.json.bak2",
+      "confidence": "verified_bak2"
+    },
+    {
+      "id": "skirret",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "skirret",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Apiaceae"
+      ],
+      "after": [
+        "umbellifer"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "skirret",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legume",
+        "Brassica"
+      ],
+      "after": [
+        "legume",
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "good_king_henry",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "good_king_henry",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Chenopodiaceae"
+      ],
+      "after": [
+        "chenopodiaceae"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "good_king_henry",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legume"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "nine_star_broccoli",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "nine_star_broccoli",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Brassica"
+      ],
+      "after": [
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "nine_star_broccoli",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "perennial_kale",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "perennial_kale",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Brassica"
+      ],
+      "after": [
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "perennial_kale",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "walking_onion",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "walking_onion",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Allium"
+      ],
+      "after": [
+        "allium"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "walking_onion",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legume"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "welsh_onion",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "welsh_onion",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Allium"
+      ],
+      "after": [
+        "allium"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "welsh_onion",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legume",
+        "Leafy Green"
+      ],
+      "after": [
+        "legume",
+        "leafy green"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "japanese_bunching_onion",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "japanese_bunching_onion",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Alliums"
+      ],
+      "after": [
+        "allium"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "japanese_bunching_onion",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "potato_onion",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "rocambole_garlic",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "rocambole_garlic",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Alliums"
+      ],
+      "after": [
+        "allium"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "rocambole_garlic",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "elephant_garlic",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "elephant_garlic",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Alliums"
+      ],
+      "after": [
+        "allium"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "elephant_garlic",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes",
+        "Cover Crops"
+      ],
+      "after": [
+        "legume",
+        "cover crops"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "garlic_chives",
+      "field": "feed_class",
+      "before": "herb",
+      "after": "light",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "garlic_chives",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Alliums"
+      ],
+      "after": [
+        "allium"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "garlic_chives",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "shallot",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "shallot",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Allium"
+      ],
+      "after": [
+        "allium"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "shallot",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legume",
+        "Brassica"
+      ],
+      "after": [
+        "legume",
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "pickling_onion",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "pickling_onion",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Allium"
+      ],
+      "after": [
+        "allium"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "pickling_onion",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legume",
+        "Brassica"
+      ],
+      "after": [
+        "legume",
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "torpedo_onion",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "torpedo_onion",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Allium"
+      ],
+      "after": [
+        "allium"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "torpedo_onion",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "sweet_onion",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "sweet_onion",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Alliums"
+      ],
+      "after": [
+        "allium"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "sweet_onion",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes",
+        "Cucurbitaceae"
+      ],
+      "after": [
+        "legume",
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "beet_cylindra",
+      "field": "yield_lbs_per_100ft",
+      "before": 938,
+      "after": 75,
+      "evidence": "matched harvest_expectation '75 lbs per 100ft' (was ~12.5x)",
+      "confidence": "verified_harvest_expectation"
+    },
+    {
+      "id": "beet_bulls_blood",
+      "field": "yield_lbs_per_100ft",
+      "before": 938,
+      "after": 75,
+      "evidence": "matched harvest_expectation '75 lbs per 100ft' (was ~12.5x)",
+      "confidence": "verified_harvest_expectation"
+    },
+    {
+      "id": "beet_early_wonder",
+      "field": "yield_lbs_per_100ft",
+      "before": 938,
+      "after": 75,
+      "evidence": "matched harvest_expectation '75 lbs per 100ft' (was ~12.5x)",
+      "confidence": "verified_harvest_expectation"
+    },
+    {
+      "id": "beet_red_ace",
+      "field": "yield_lbs_per_100ft",
+      "before": 938,
+      "after": 75,
+      "evidence": "matched harvest_expectation '75 lbs per 100ft' (was ~12.5x)",
+      "confidence": "verified_harvest_expectation"
+    },
+    {
+      "id": "beet_avalanche",
+      "field": "yield_lbs_per_100ft",
+      "before": 938,
+      "after": 75,
+      "evidence": "matched harvest_expectation '75 lbs per 100ft' (was ~12.5x)",
+      "confidence": "verified_harvest_expectation"
+    },
+    {
+      "id": "beet_boro",
+      "field": "yield_lbs_per_100ft",
+      "before": 938,
+      "after": 75,
+      "evidence": "matched harvest_expectation '75 lbs per 100ft' (was ~12.5x)",
+      "confidence": "verified_harvest_expectation"
+    },
+    {
+      "id": "beet_kestrel",
+      "field": "yield_lbs_per_100ft",
+      "before": 938,
+      "after": 75,
+      "evidence": "matched harvest_expectation '75 lbs per 100ft' (was ~12.5x)",
+      "confidence": "verified_harvest_expectation"
+    },
+    {
+      "id": "beet_merlin",
+      "field": "yield_lbs_per_100ft",
+      "before": 938,
+      "after": 75,
+      "evidence": "matched harvest_expectation '75 lbs per 100ft' (was ~12.5x)",
+      "confidence": "verified_harvest_expectation"
+    },
+    {
+      "id": "beet_robin",
+      "field": "yield_lbs_per_100ft",
+      "before": 938,
+      "after": 75,
+      "evidence": "matched harvest_expectation '75 lbs per 100ft' (was ~12.5x)",
+      "confidence": "verified_harvest_expectation"
+    },
+    {
+      "id": "beet_subeto",
+      "field": "yield_lbs_per_100ft",
+      "before": 938,
+      "after": 75,
+      "evidence": "matched harvest_expectation '75 lbs per 100ft' (was ~12.5x)",
+      "confidence": "verified_harvest_expectation"
+    },
+    {
+      "id": "beet_boldor",
+      "field": "yield_lbs_per_100ft",
+      "before": 938,
+      "after": 75,
+      "evidence": "matched harvest_expectation '75 lbs per 100ft' (was ~12.5x)",
+      "confidence": "verified_harvest_expectation"
+    },
+    {
+      "id": "beet_crosby_egyptian",
+      "field": "yield_lbs_per_100ft",
+      "before": 938,
+      "after": 75,
+      "evidence": "matched harvest_expectation '75 lbs per 100ft' (was ~12.5x)",
+      "confidence": "verified_harvest_expectation"
+    },
+    {
+      "id": "bok_choy_ching_chiang",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "bok_choy_ching_chiang",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Brassica"
+      ],
+      "after": [
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "bok_choy_ching_chiang",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "bok_choy_win_win_choi",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "bok_choy_win_win_choi",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Brassica"
+      ],
+      "after": [
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "bok_choy_win_win_choi",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "chinese_cabbage_tokyo_bekana",
+      "field": "feed_class",
+      "before": "vegetable",
+      "after": "heavy",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "chinese_cabbage_tokyo_bekana",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Brassica"
+      ],
+      "after": [
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "chinese_cabbage_tokyo_bekana",
+      "field": "rotation_prefers_after",
+      "before": [
+        "Legumes"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "potato_kennebec",
+      "field": "yield_lbs_per_100ft",
+      "before": 1875,
+      "after": 150,
+      "evidence": "matched harvest_expectation '150 lbs per 100ft' (was ~12.5x)",
+      "confidence": "verified_harvest_expectation"
+    },
+    {
+      "id": "potato_katahdin",
+      "field": "yield_lbs_per_100ft",
+      "before": 1875,
+      "after": 150,
+      "evidence": "matched harvest_expectation '150 lbs per 100ft' (was ~12.5x)",
+      "confidence": "verified_harvest_expectation"
+    },
+    {
+      "id": "potato_goldrush",
+      "field": "yield_lbs_per_100ft",
+      "before": 1875,
+      "after": 150,
+      "evidence": "matched harvest_expectation '150 lbs per 100ft' (was ~12.5x)",
+      "confidence": "verified_harvest_expectation"
+    },
+    {
+      "id": "potato_red_pontiac",
+      "field": "yield_lbs_per_100ft",
+      "before": 1875,
+      "after": 150,
+      "evidence": "matched harvest_expectation '150 lbs per 100ft' (was ~12.5x)",
+      "confidence": "verified_harvest_expectation"
+    },
+    {
+      "id": "potato_colorado_rose",
+      "field": "yield_lbs_per_100ft",
+      "before": 1875,
+      "after": 150,
+      "evidence": "matched harvest_expectation '150 lbs per 100ft' (was ~12.5x)",
+      "confidence": "verified_harvest_expectation"
+    },
+    {
+      "id": "potato_magic_molly",
+      "field": "yield_lbs_per_100ft",
+      "before": 1875,
+      "after": 150,
+      "evidence": "matched harvest_expectation '150 lbs per 100ft' (was ~12.5x)",
+      "confidence": "verified_harvest_expectation"
+    },
+    {
+      "id": "potato_french_fingerling",
+      "field": "yield_lbs_per_100ft",
+      "before": 1875,
+      "after": 150,
+      "evidence": "matched harvest_expectation '150 lbs per 100ft' (was ~12.5x)",
+      "confidence": "verified_harvest_expectation"
+    },
+    {
+      "id": "potato_rose_finn_apple",
+      "field": "yield_lbs_per_100ft",
+      "before": 1875,
+      "after": 150,
+      "evidence": "matched harvest_expectation '150 lbs per 100ft' (was ~12.5x)",
+      "confidence": "verified_harvest_expectation"
+    },
+    {
+      "id": "potato_adirondack_blue",
+      "field": "yield_lbs_per_100ft",
+      "before": 1875,
+      "after": 150,
+      "evidence": "matched harvest_expectation '150 lbs per 100ft' (was ~12.5x)",
+      "confidence": "verified_harvest_expectation"
+    },
+    {
+      "id": "potato_adirondack_red",
+      "field": "yield_lbs_per_100ft",
+      "before": 1875,
+      "after": 150,
+      "evidence": "matched harvest_expectation '150 lbs per 100ft' (was ~12.5x)",
+      "confidence": "verified_harvest_expectation"
+    },
+    {
+      "id": "potato_bintje",
+      "field": "yield_lbs_per_100ft",
+      "before": 1875,
+      "after": 150,
+      "evidence": "matched harvest_expectation '150 lbs per 100ft' (was ~12.5x)",
+      "confidence": "verified_harvest_expectation"
+    },
+    {
+      "id": "potato_nicola",
+      "field": "yield_lbs_per_100ft",
+      "before": 1875,
+      "after": 150,
+      "evidence": "matched harvest_expectation '150 lbs per 100ft' (was ~12.5x)",
+      "confidence": "verified_harvest_expectation"
+    },
+    {
+      "id": "eggplant_black_beauty",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Nightshade Family"
+      ],
+      "after": [
+        "nightshade"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "eggplant_rosa_bianca",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Nightshade Family"
+      ],
+      "after": [
+        "nightshade"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "eggplant_ping_tung_long",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Nightshade Family"
+      ],
+      "after": [
+        "nightshade"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "eggplant_fairy_tale",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Nightshade Family"
+      ],
+      "after": [
+        "nightshade"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "eggplant_little_fingers",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Nightshade Family"
+      ],
+      "after": [
+        "nightshade"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "eggplant_listada_de_gandia",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Nightshade Family"
+      ],
+      "after": [
+        "nightshade"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "eggplant_prosperosa",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Nightshade Family"
+      ],
+      "after": [
+        "nightshade"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "summer_squash_zephyr",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "summer_squash_early_prolific_straightneck",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "summer_squash_pattypan_sunburst",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "summer_squash_pattypan_benning_s_green_tint",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "summer_squash_zucchini_gold_rush",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "summer_squash_zucchini_cocozelle",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "zucchini_raven",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "lebanese_squash_magina",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "hubbard_squash_blue_hubbard",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "turban_squash_turk_s_turban",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "buttercup_squash_burgess",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "red_kuri_squash_hokkaido",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "sweet_dumpling_squash_standard",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "carnival_squash_standard",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "banana_squash_pink_jumbo_banana",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "honeynut_squash_standard",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "acorn_squash_table_king",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "winter_squash_marina_di_chioggia",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "winter_squash_galeux_d_eysines",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "winter_squash_queensland_blue",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "winter_squash_tetsukabuto",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "winter_squash_crown_prince",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "winter_squash_black_futsu",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "pumpkin_howden",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "pumpkin_lumina",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "pumpkin_jarrahdale",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "pumpkin_musquee_de_provence",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "pumpkin_atlantic_giant",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "pumpkin_baby_pam",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "pumpkin_connecticut_field",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "pumpkin_baby_boo",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "watermelon_crimson_sweet",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "watermelon_charleston_gray",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "watermelon_black_diamond",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "watermelon_ali_baba",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "watermelon_jubilee",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "cantaloupe_athena",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "cantaloupe_hearts_of_gold",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "honeydew_green_flesh",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "casaba_golden_beauty",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "santa_claus_melon_piel_de_sapo",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "sprite_melon_standard",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "kajari_melon_standard",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "charentais_melon_savor",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "korean_melon_chamoe",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "crane_melon_standard",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Cucurbit Family"
+      ],
+      "after": [
+        "cucurbit"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "bush_bean_blue_lake_274",
+      "field": "feed_class",
+      "before": "Legume",
+      "after": "legume",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "bush_bean_blue_lake_274",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Legume Family"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "bush_bean_provider",
+      "field": "feed_class",
+      "before": "Legume",
+      "after": "legume",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "bush_bean_provider",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Legume Family"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "bush_bean_contender",
+      "field": "feed_class",
+      "before": "Legume",
+      "after": "legume",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "bush_bean_contender",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Legume Family"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "bush_bean_jade",
+      "field": "feed_class",
+      "before": "Legume",
+      "after": "legume",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "bush_bean_jade",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Legume Family"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "wax_bean_cherokee_wax",
+      "field": "feed_class",
+      "before": "Legume",
+      "after": "legume",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "wax_bean_cherokee_wax",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Legume Family"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "bush_bean_dragon_tongue",
+      "field": "feed_class",
+      "before": "Legume",
+      "after": "legume",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "bush_bean_dragon_tongue",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Legume Family"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "bush_bean_strike",
+      "field": "feed_class",
+      "before": "Legume",
+      "after": "legume",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "bush_bean_strike",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Legume Family"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "french_bean_maxibel",
+      "field": "feed_class",
+      "before": "Legume",
+      "after": "legume",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "french_bean_maxibel",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Legume Family"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "french_bean_rocdor",
+      "field": "feed_class",
+      "before": "Legume",
+      "after": "legume",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "french_bean_rocdor",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Legume Family"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "pole_bean_blue_lake_pole",
+      "field": "feed_class",
+      "before": "Legume",
+      "after": "legume",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "pole_bean_blue_lake_pole",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Legume Family"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "pole_bean_kentucky_blue",
+      "field": "feed_class",
+      "before": "Legume",
+      "after": "legume",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "pole_bean_kentucky_blue",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Legume Family"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "pole_bean_romano",
+      "field": "feed_class",
+      "before": "Legume",
+      "after": "legume",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "pole_bean_romano",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Legume Family"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "pole_bean_fortex",
+      "field": "feed_class",
+      "before": "Legume",
+      "after": "legume",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "pole_bean_fortex",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Legume Family"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "pole_bean_trionfo_violetto",
+      "field": "feed_class",
+      "before": "Legume",
+      "after": "legume",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "pole_bean_trionfo_violetto",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Legume Family"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "pole_bean_seychelles",
+      "field": "feed_class",
+      "before": "Legume",
+      "after": "legume",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "pole_bean_seychelles",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Legume Family"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "yardlong_bean_red_noodle",
+      "field": "feed_class",
+      "before": "Legume",
+      "after": "legume",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "yardlong_bean_red_noodle",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Legume Family"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "lima_bean_king_of_the_garden",
+      "field": "feed_class",
+      "before": "Legume",
+      "after": "legume",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "lima_bean_king_of_the_garden",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Legume Family"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "pole_bean_lazy_housewife",
+      "field": "feed_class",
+      "before": "Legume",
+      "after": "legume",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "pole_bean_lazy_housewife",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Legume Family"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "pole_bean_cherokee_trail_of_tears",
+      "field": "feed_class",
+      "before": "Legume",
+      "after": "legume",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "pole_bean_cherokee_trail_of_tears",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Legume Family"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "snow_pea_oregon_sugar_pod_ii",
+      "field": "feed_class",
+      "before": "Legume",
+      "after": "legume",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "snow_pea_oregon_sugar_pod_ii",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Legume Family"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "snap_pea_sugar_snap",
+      "field": "feed_class",
+      "before": "Legume",
+      "after": "legume",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "snap_pea_sugar_snap",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Legume Family"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "snap_pea_super_sugar_snap",
+      "field": "feed_class",
+      "before": "Legume",
+      "after": "legume",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "snap_pea_super_sugar_snap",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Legume Family"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "shelling_pea_lincoln",
+      "field": "feed_class",
+      "before": "Legume",
+      "after": "legume",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "shelling_pea_lincoln",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Legume Family"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "shelling_pea_thomas_laxton",
+      "field": "feed_class",
+      "before": "Legume",
+      "after": "legume",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "shelling_pea_thomas_laxton",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Legume Family"
+      ],
+      "after": [
+        "legume"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "parsley_moss_curled",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Carrot Family"
+      ],
+      "after": [
+        "carrot family"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "parsley_gigante_d_italia",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Carrot Family"
+      ],
+      "after": [
+        "carrot family"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "parsley_krausa",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Carrot Family"
+      ],
+      "after": [
+        "carrot family"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "root_parsley_hamburg",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Carrot Family"
+      ],
+      "after": [
+        "carrot family"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "kale_lacinato",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Brassica Family"
+      ],
+      "after": [
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "kale_winterbor",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Brassica Family"
+      ],
+      "after": [
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "kale_redbor",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Brassica Family"
+      ],
+      "after": [
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "kale_scarlet",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Brassica Family"
+      ],
+      "after": [
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "kale_white_russian",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Brassica Family"
+      ],
+      "after": [
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "kale_dazzling_blue",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Brassica Family"
+      ],
+      "after": [
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "kale_premier",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Brassica Family"
+      ],
+      "after": [
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "cabbage_golden_acre",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Brassica Family"
+      ],
+      "after": [
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "cabbage_copenhagen_market",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Brassica Family"
+      ],
+      "after": [
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "cabbage_red_express",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Brassica Family"
+      ],
+      "after": [
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "cabbage_late_flat_dutch",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Brassica Family"
+      ],
+      "after": [
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "cabbage_brunswick",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Brassica Family"
+      ],
+      "after": [
+        "brassica"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "dill_mammoth_long_island",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Carrot Family"
+      ],
+      "after": [
+        "carrot family"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "dill_dukat",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Carrot Family"
+      ],
+      "after": [
+        "carrot family"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "dill_hercules",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Carrot Family"
+      ],
+      "after": [
+        "carrot family"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "florence_fennel_orion",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Carrot Family"
+      ],
+      "after": [
+        "carrot family"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "florence_fennel_zefa_fino",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Carrot Family"
+      ],
+      "after": [
+        "carrot family"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "florence_fennel_perfection",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Carrot Family"
+      ],
+      "after": [
+        "carrot family"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "sweet_fennel_standard",
+      "field": "rotation_cannot_follow",
+      "before": [
+        "Carrot Family"
+      ],
+      "after": [
+        "carrot family"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "ranunculus_tecolote",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "snapdragon_potomac",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "scabiosa_tall_mixed",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "sweet_pea_royal_mix",
+      "field": "feed_class",
+      "before": "flower",
+      "after": "medium",
+      "evidence": "normalized to SQLite v2 CHECK enum (heavy/medium/light/legume/cover_crop)",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "radish_cherry_belle",
+      "field": "rotation_prefers_after",
+      "before": [
+        "allium",
+        "solanaceae"
+      ],
+      "after": [
+        "allium",
+        "nightshade"
+      ],
+      "evidence": "normalized rotation family tokens to lowercase canonical names",
+      "confidence": "verified_schema"
+    },
+    {
+      "id": "potato_fingerling_la_ratte",
+      "field": "yield_lbs_per_100ft",
+      "before": 1500,
+      "after": 120,
+      "evidence": "matched harvest_expectation '120 lbs per 100ft' (was ~12.5x)",
+      "confidence": "verified_harvest_expectation"
+    },
+    {
+      "id": "potato_fingerling_rose_finn",
+      "field": "yield_lbs_per_100ft",
+      "before": 1500,
+      "after": 120,
+      "evidence": "matched harvest_expectation '120 lbs per 100ft' (was ~12.5x)",
+      "confidence": "verified_harvest_expectation"
+    },
+    {
+      "id": "potato_fingerling_purple_peruvian",
+      "field": "yield_lbs_per_100ft",
+      "before": 1500,
+      "after": 120,
+      "evidence": "matched harvest_expectation '120 lbs per 100ft' (was ~12.5x)",
+      "confidence": "verified_harvest_expectation"
+    }
+  ]
+}

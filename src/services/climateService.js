@@ -150,8 +150,14 @@ export async function fetchFarmProfileByCoords(lat, lon) {
  * starting from a given planning date.
  */
 export function getRemainingFrostFreeDays(profile, fromDate = new Date()) {
+    if (!profile?.first_frost_date) {
+        return 365; // Frost-free climate (Zones 10a–11b)
+    }
     const firstFrost = new Date(`${profile.first_frost_date}T00:00:00`);
     const from = new Date(fromDate);
+    if (Number.isNaN(firstFrost.getTime()) || Number.isNaN(from.getTime())) {
+        return 180;
+    }
     const remainingMs = firstFrost - from;
     return Math.max(0, Math.floor(remainingMs / (1000 * 60 * 60 * 24)));
 }
@@ -280,9 +286,17 @@ export function getIdealStartDate(crop, lastFrostDateStr) {
  * Add days to a date string, return ISO date string.
  */
 export function addDays(dateStr, days) {
-    const d = new Date(`${dateStr}T00:00:00`);
-    d.setDate(d.getDate() + days);
-    return d.toISOString().split('T')[0];
+    const base = dateStr ? new Date(`${dateStr}T00:00:00`) : new Date();
+    if (Number.isNaN(base.getTime())) {
+        const fallback = new Date();
+        fallback.setDate(fallback.getDate() + (Number(days) || 0));
+        return fallback.toISOString().split('T')[0];
+    }
+    base.setDate(base.getDate() + (Number(days) || 0));
+    const y = base.getFullYear();
+    const m = String(base.getMonth() + 1).padStart(2, '0');
+    const d = String(base.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
 }
 
 /**

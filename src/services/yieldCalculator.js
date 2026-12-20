@@ -86,10 +86,19 @@ export async function calculateBedYield(bedInfo, successions, farmProfile, prici
             yieldBunches = yieldLbs / cropLbsPerBunch;
         }
 
-        // Pricing — prefer live pricing override, then crop DB price, then static organic default
+        // Pricing — prefer live pricing override, then crop DB price (> 0), then static organic default
+        // Using strict > 0 guards prevents stored 0 values (e.g. comfrey/tyfon) from bypassing ??
         const override = pricingOverrides[crop.id] ?? {};
-        let priceLb = override.price_per_lb ?? crop.wholesale_price_per_lb ?? 2.0;
-        let priceBunch = override.price_per_bunch ?? crop.wholesale_price_per_bunch ?? null;
+        const overrideLb = Number(override.price_per_lb);
+        const cropLb = Number(crop.wholesale_price_per_lb);
+        let priceLb = (Number.isFinite(overrideLb) && overrideLb > 0)
+            ? overrideLb
+            : (Number.isFinite(cropLb) && cropLb > 0 ? cropLb : 2.0);
+        const overrideBunch = Number(override.price_per_bunch);
+        const cropBunch = Number(crop.wholesale_price_per_bunch);
+        let priceBunch = (Number.isFinite(overrideBunch) && overrideBunch > 0)
+            ? overrideBunch
+            : (Number.isFinite(cropBunch) && cropBunch > 0 ? cropBunch : null);
 
         // Apply organic premium
         const organicMultiplier = 1 + (crop.organic_premium_pct ?? 0) / 100;
@@ -110,8 +119,9 @@ export async function calculateBedYield(bedInfo, successions, farmProfile, prici
         const revenueHigh = calculateRevenue(yieldLbsHigh, yieldBunchesHigh, organicPriceLb, organicPriceBunch);
         const revenueMid = Math.round((revenueLow + revenueHigh) / 2);
 
-        const csaLbsPerShare = crop.csa_lbs_per_share ?? 1.0;
-        const csaHouseholdsServed = Math.round(yieldLbs / csaLbsPerShare);
+        const rawCsa = Number(crop.csa_lbs_per_share);
+        const csaLbsPerShare = Number.isFinite(rawCsa) && rawCsa > 0 ? rawCsa : 0;
+        const csaHouseholdsServed = csaLbsPerShare > 0 ? Math.round(yieldLbs / csaLbsPerShare) : 0;
 
         estimates.push({
             global_id: globalId,

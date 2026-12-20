@@ -25,7 +25,7 @@ import cropData from '../data/crops.json';
 import CROP_IMAGES from '../data/cropImages';
 import GlobalNavBar from '../components/GlobalNavBar';
 import { loadBlocks, loadBlockBeds } from '../services/persistence';
-import { buildMockPriceData, saveScanResult, loadSavedScanResult, fetchVendorPrices, getSortedVendors, vendorCarriesCrop } from '../services/seedProcurementService';
+import { getSortedVendors, vendorCarriesCrop } from '../services/seedProcurementService';
 import { VENDOR_CONFIG, solveOptimalCart } from '../services/seedCostOptimizer';
 
 const CROPS_MAP = Object.fromEntries(cropData.crops.map(c => [c.id, c]));
@@ -37,12 +37,16 @@ const ESTIMATED_SEEDS_PER_OZ = {
     'Root': 12000,
     'Brassica': 8000,
     'Allium': 7000,
-    'Fruiting': 8000,
-    'Legume': 120, 
-    'Herbs': 80000, 
-    'Flowers': 10000,
-    'Cover': 1000,
-    'Tuber': 100
+    'Nightshade': 8000,
+    'Cucurbit': 1000,
+    'Legume': 120,
+    'Herb': 80000,
+    'Flower': 10000,
+    'Cover Crop': 1000,
+    'Tuber': 100,
+    'Fruit': 5000,
+    'Grain': 1000,
+    'Specialty': 10000,
 };
 
 

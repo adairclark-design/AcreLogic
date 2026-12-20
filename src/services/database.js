@@ -4,7 +4,111 @@
  * On web: in-memory fallback (session only — for preview/demo use).
  */
 import { Platform } from 'react-native';
-import cropData from '../data/crops.json';
+import {
+    CATALOG_VERSION,
+    getAllCrops,
+    getCrop,
+    parseStringArray,
+} from './cropCatalog';
+
+export const SQLITE_SCHEMA_VERSION = '2';
+
+export const SCHEMA_META_DDL = `
+CREATE TABLE IF NOT EXISTS schema_meta (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);`;
+
+export const CROPS_TABLE_V2_DDL = `
+CREATE TABLE IF NOT EXISTS crops_v2 (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  variety TEXT,
+  category TEXT NOT NULL,
+  emoji TEXT,
+  dtm INTEGER NOT NULL,
+  harvest_window_days INTEGER,
+  seed_type TEXT CHECK(seed_type IN ('DS','TP')) NOT NULL,
+  seed_start_weeks INTEGER,
+  season TEXT CHECK(season IN ('cool','warm','year_round')) NOT NULL,
+  min_frost_free_days INTEGER NOT NULL,
+  max_temp_f INTEGER,
+  rows_per_30in_bed INTEGER,
+  in_row_spacing_in REAL,
+  row_spacing_in REAL,
+  seed_oz_per_100ft REAL,
+  loss_buffer_pct REAL DEFAULT 20,
+  yield_lbs_per_100ft REAL,
+  yield_unit TEXT,
+  yield_bunches_per_100ft INTEGER,
+  wholesale_price_per_lb REAL,
+  wholesale_price_per_bunch REAL,
+  organic_premium_pct REAL DEFAULT 0,
+  jang_model TEXT,
+  jang_wheel TEXT,
+  jang_finger TEXT,
+  jang_brush TEXT,
+  jang_notes TEXT,
+  feed_class TEXT CHECK(feed_class IN ('heavy','medium','light','legume','cover_crop')) NOT NULL,
+  rotation_cannot_follow TEXT,
+  rotation_prefers_after TEXT,
+  interplant_compatible TEXT,
+  notes TEXT,
+  harvest_count INTEGER,
+  germination_rate_pct REAL,
+  seeds_per_packet INTEGER,
+  seed_price_usd REAL,
+  csa_lbs_per_share REAL,
+  late_transplant_tolerant INTEGER,
+  overwinter_cover INTEGER,
+  production_type TEXT,
+  yield_basis TEXT,
+  yield_confidence TEXT
+);`;
+
+export const CROPS_V2_COLUMNS = [
+    'id', 'name', 'variety', 'category', 'emoji', 'dtm', 'harvest_window_days', 'seed_type',
+    'seed_start_weeks', 'season', 'min_frost_free_days', 'max_temp_f', 'rows_per_30in_bed',
+    'in_row_spacing_in', 'row_spacing_in', 'seed_oz_per_100ft', 'loss_buffer_pct',
+    'yield_lbs_per_100ft', 'yield_unit', 'yield_bunches_per_100ft',
+    'wholesale_price_per_lb', 'wholesale_price_per_bunch', 'organic_premium_pct',
+    'jang_model', 'jang_wheel', 'jang_finger', 'jang_brush', 'jang_notes',
+    'feed_class', 'rotation_cannot_follow', 'rotation_prefers_after',
+    'interplant_compatible', 'notes',
+    'harvest_count', 'germination_rate_pct', 'seeds_per_packet', 'seed_price_usd',
+    'csa_lbs_per_share', 'late_transplant_tolerant', 'overwinter_cover',
+    'production_type', 'yield_basis', 'yield_confidence',
+];
+
+export function cropToSqlRow(crop) {
+    return [
+        crop.id, crop.name, crop.variety ?? null, crop.category, crop.emoji ?? null,
+        crop.dtm ?? 0, crop.harvest_window_days ?? null, crop.seed_type ?? 'DS',
+        crop.seed_start_weeks_before_transplant ?? null, crop.season ?? 'warm',
+        crop.min_frost_free_days ?? 0, crop.max_temp_f ?? null, crop.rows_per_30in_bed ?? null,
+        crop.in_row_spacing_in ?? null, crop.row_spacing_in ?? null, crop.seed_oz_per_100ft ?? null,
+        crop.loss_buffer_pct ?? 20, crop.yield_lbs_per_100ft ?? null, crop.yield_unit ?? null,
+        crop.yield_bunches_per_100ft ?? null, crop.wholesale_price_per_lb ?? null,
+        crop.wholesale_price_per_bunch ?? null, crop.organic_premium_pct ?? 0,
+        null, null, null, null,
+        crop.jang_seeders ? JSON.stringify(crop.jang_seeders) : null,
+        crop.feed_class,
+        JSON.stringify(crop.rotation_cannot_follow ?? []),
+        JSON.stringify(crop.rotation_prefers_after ?? []),
+        JSON.stringify(crop.interplant_compatible ?? []),
+        crop.notes ?? null,
+        crop.harvest_count ?? null,
+        crop.germination_rate_pct ?? null,
+        crop.seeds_per_packet ?? null,
+        crop.seed_price_usd ?? null,
+        crop.csa_lbs_per_share ?? null,
+        crop.late_transplant_tolerant ? 1 : 0,
+        crop.overwinter_cover ? 1 : 0,
+        crop.production_type ?? null,
+        crop.yield_basis ?? null,
+        crop.yield_confidence ?? null,
+    ];
+}
 
 // ─── Web In-Memory Store ──────────────────────────────────────────────────────
 const _webStore = {
@@ -17,24 +121,29 @@ const _webStore = {
 // ─── Web Fallback Implementations ─────────────────────────────────────────────
 const webDB = {
     async getCropsForWindow(frostFreeDays, seasons = ['cool', 'warm'], excludeCategories = ['Cover Crop']) {
-        return cropData.crops.filter(c =>
+        return getAllCrops().filter(c =>
             c.min_frost_free_days <= frostFreeDays &&
             seasons.includes(c.season) &&
             !excludeCategories.includes(c.category)
         ).sort((a, b) => a.dtm - b.dtm);
     },
     async getCropById(id) {
-        return cropData.crops.find(c => c.id === id) ?? null;
+        return getCrop(id);
     },
     async getSuccessionCandidates(previousCropId, remainingDays, seasonClass) {
-        const prev = cropData.crops.find(c => c.id === previousCropId);
+        const prev = getCrop(previousCropId);
         if (!prev) return [];
-        return cropData.crops.filter(c =>
-            c.min_frost_free_days <= remainingDays &&
-            c.season === seasonClass &&
-            c.category !== 'Cover Crop' &&
-            !(c.rotation_cannot_follow ?? []).includes(prev.category?.toLowerCase())
-        );
+        const prevCat = prev.category?.toLowerCase();
+        return getAllCrops().filter(c => {
+            const cannot = parseStringArray(c.rotation_cannot_follow);
+            return (
+                c.min_frost_free_days <= remainingDays &&
+                c.season === seasonClass &&
+                c.category !== 'Cover Crop' &&
+                !cannot.includes(prevCat) &&
+                !cannot.includes(prev.id)
+            );
+        });
     },
     async createFarmPlan(data) {
         const id = `plan_${Date.now()}`;
@@ -84,42 +193,9 @@ async function getDB() {
 // ─── Schema ────────────────────────────────────────────────────────────────────
 async function initSchema(db) {
     await db.execAsync(`
-    -- ── Crops (seeded from crops.json on first run) ───────────────────────────
-    CREATE TABLE IF NOT EXISTS crops (
-      id TEXT PRIMARY KEY,
-      name TEXT NOT NULL,
-      variety TEXT,
-      category TEXT NOT NULL,
-      emoji TEXT,
-      dtm INTEGER NOT NULL,
-      harvest_window_days INTEGER,
-      seed_type TEXT CHECK(seed_type IN ('DS','TP')) NOT NULL,
-      seed_start_weeks INTEGER,
-      season TEXT CHECK(season IN ('cool','warm','year_round')) NOT NULL,
-      min_frost_free_days INTEGER NOT NULL,
-      max_temp_f INTEGER,
-      rows_per_30in_bed INTEGER,
-      in_row_spacing_in REAL,
-      row_spacing_in REAL,
-      seed_oz_per_100ft REAL,
-      loss_buffer_pct REAL DEFAULT 20,
-      yield_lbs_per_100ft REAL,
-      yield_unit TEXT,
-      yield_bunches_per_100ft INTEGER,
-      wholesale_price_per_lb REAL,
-      wholesale_price_per_bunch REAL,
-      organic_premium_pct REAL DEFAULT 0,
-      jang_model TEXT,
-      jang_wheel TEXT,
-      jang_finger TEXT,
-      jang_brush TEXT,
-      jang_notes TEXT,
-      feed_class TEXT CHECK(feed_class IN ('heavy','light','legume','cover_crop')) NOT NULL,
-      rotation_cannot_follow TEXT, -- JSON array string
-      rotation_prefers_after TEXT, -- JSON array string
-      interplant_compatible TEXT,  -- JSON array string
-      notes TEXT
-    );
+    ${SCHEMA_META_DDL}
+    -- ── Crops (v2 schema — migrated transactionally if legacy exists) ─────────
+    ${CROPS_TABLE_V2_DDL.replace('crops_v2', 'crops')}
 
     -- ── Farm Plans ────────────────────────────────────────────────────────────
     CREATE TABLE IF NOT EXISTS farm_plans (
@@ -214,59 +290,101 @@ async function initSchema(db) {
     );
   `);
 
-    await seedCropsIfEmpty(db);
+    await migrateAndSeedCrops(db);
 }
 
-// ─── Seed crop data from crops.json ───────────────────────────────────────────
-async function seedCropsIfEmpty(db) {
-    const result = await db.getFirstAsync('SELECT COUNT(*) as count FROM crops');
-    if (result.count > 0) return; // Already seeded
+// ─── Transactional v2 migration + full catalog seed ───────────────────────────
+async function migrateAndSeedCrops(db) {
+    const allCrops = getAllCrops();
 
-    const crops = cropData.crops;
-    for (const crop of crops) {
-        await db.runAsync(
-            `INSERT OR REPLACE INTO crops (
-        id, name, variety, category, emoji, dtm, harvest_window_days, seed_type,
-        seed_start_weeks, season, min_frost_free_days, max_temp_f, rows_per_30in_bed,
-        in_row_spacing_in, row_spacing_in, seed_oz_per_100ft, loss_buffer_pct,
-        yield_lbs_per_100ft, yield_unit, yield_bunches_per_100ft,
-        wholesale_price_per_lb, wholesale_price_per_bunch, organic_premium_pct,
-        jang_model, jang_wheel, jang_finger, jang_brush, jang_notes,
-        feed_class, rotation_cannot_follow, rotation_prefers_after,
-        interplant_compatible, notes
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [
-                crop.id, crop.name, crop.variety, crop.category, crop.emoji,
-                crop.dtm, crop.harvest_window_days, crop.seed_type,
-                crop.seed_start_weeks_before_transplant, crop.season,
-                crop.min_frost_free_days, crop.max_temp_f, crop.rows_per_30in_bed,
-                crop.in_row_spacing_in, crop.row_spacing_in, crop.seed_oz_per_100ft,
-                crop.loss_buffer_pct, crop.yield_lbs_per_100ft, crop.yield_unit,
-                crop.yield_bunches_per_100ft, crop.wholesale_price_per_lb,
-                crop.wholesale_price_per_bunch, crop.organic_premium_pct,
-                null, null,
-                null, null,
-                crop.jang_seeders ? JSON.stringify(crop.jang_seeders) : null,
-                crop.feed_class,
-                JSON.stringify(crop.rotation_cannot_follow ?? []),
-                JSON.stringify(crop.rotation_prefers_after ?? []),
-                JSON.stringify(crop.interplant_compatible ?? []),
-                crop.notes,
-            ]
-        );
+    // 1. Inspect existing crops table schema (detect legacy 4-value CHECK or missing columns)
+    const tableInfo = await db.getAllAsync('PRAGMA table_info(crops)');
+    const colNames = new Set((tableInfo || []).map(c => c.name));
+    const masterRow = await db.getFirstAsync(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name='crops'"
+    );
+    const hasLegacyCheck = Boolean(
+        masterRow?.sql && !masterRow.sql.includes("'medium'")
+    );
+    const missingColumns = CROPS_V2_COLUMNS.some(col => !colNames.has(col));
+
+    // 2. Rebuild `crops` table transactionally if legacy schema detected
+    if (hasLegacyCheck || missingColumns) {
+        await db.execAsync('PRAGMA foreign_keys = OFF;');
+        try {
+            await db.execAsync('BEGIN TRANSACTION;');
+            await db.execAsync('DROP TABLE IF EXISTS crops_v2;');
+            await db.execAsync(CROPS_TABLE_V2_DDL);
+            await db.execAsync('DROP TABLE crops;');
+            await db.execAsync('ALTER TABLE crops_v2 RENAME TO crops;');
+            await db.execAsync('COMMIT;');
+        } catch (err) {
+            try { await db.execAsync('ROLLBACK;'); } catch {}
+            throw err;
+        } finally {
+            await db.execAsync('PRAGMA foreign_keys = ON;');
+        }
     }
-    console.log(`[DB] Seeded ${crops.length} crops from crops.json`);
+
+    // 3. Detect incomplete seed (e.g., partial 128-row v1 commit) or catalog bump
+    const countRow = await db.getFirstAsync('SELECT COUNT(*) as count FROM crops');
+    const metaCatRow = await db.getFirstAsync(
+        "SELECT value FROM schema_meta WHERE key = 'catalog_version'"
+    );
+    const needsSeed =
+        !countRow ||
+        countRow.count !== allCrops.length ||
+        metaCatRow?.value !== CATALOG_VERSION ||
+        hasLegacyCheck ||
+        missingColumns;
+
+    if (!needsSeed) return;
+
+    const colSql = CROPS_V2_COLUMNS.join(', ');
+    const placeholders = CROPS_V2_COLUMNS.map(() => '?').join(', ');
+    const insertSql = `INSERT OR REPLACE INTO crops (${colSql}) VALUES (${placeholders})`;
+
+    await db.execAsync('BEGIN TRANSACTION;');
+    try {
+        for (const crop of allCrops) {
+            await db.runAsync(insertSql, cropToSqlRow(crop));
+        }
+        const verifyRow = await db.getFirstAsync('SELECT COUNT(*) as count FROM crops');
+        if (!verifyRow || verifyRow.count < allCrops.length) {
+            throw new Error(`Seed verification failed: expected >=${allCrops.length}, got ${verifyRow?.count}`);
+        }
+        await db.runAsync(
+            "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('schema_version', ?)",
+            [SQLITE_SCHEMA_VERSION]
+        );
+        await db.runAsync(
+            "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('catalog_version', ?)",
+            [CATALOG_VERSION]
+        );
+        await db.execAsync('COMMIT;');
+        console.log(`[DB] Migrated & seeded ${allCrops.length} crops (catalog ${CATALOG_VERSION})`);
+    } catch (err) {
+        try { await db.execAsync('ROLLBACK;'); } catch {}
+        throw err;
+    }
 }
 
 // ─── Crop Queries — Platform Routed ──────────────────────────────────────────
 export async function getCropsForWindow(frostFreeDays, seasons = ['cool', 'warm'], excludeCategories = ['Cover Crop']) {
     if (Platform.OS === 'web') return webDB.getCropsForWindow(frostFreeDays, seasons, excludeCategories);
     const db = await getDB();
-    const seasonPlaceholders = seasons.map(() => '?').join(',');
-    const excludePlaceholders = excludeCategories.map(() => '?').join(',');
+    const safeSeasons = Array.isArray(seasons) && seasons.length > 0 ? seasons : ['cool', 'warm'];
+    const seasonPlaceholders = safeSeasons.map(() => '?').join(',');
+    const params = [frostFreeDays, ...safeSeasons];
+    let excludeClause = '';
+    if (Array.isArray(excludeCategories) && excludeCategories.length > 0) {
+        const excludePlaceholders = excludeCategories.map(() => '?').join(',');
+        excludeClause = `AND category NOT IN (${excludePlaceholders})`;
+        params.push(...excludeCategories);
+    }
     return db.getAllAsync(
-        `SELECT * FROM crops WHERE min_frost_free_days <= ? AND season IN (${seasonPlaceholders}) AND category NOT IN (${excludePlaceholders}) ORDER BY dtm ASC`,
-        [frostFreeDays, ...seasons, ...excludeCategories]
+        `SELECT * FROM crops WHERE min_frost_free_days <= ? AND season IN (${seasonPlaceholders}) ${excludeClause} ORDER BY dtm ASC`,
+        params
     );
 }
 

@@ -23,6 +23,7 @@ import {
     getRemainingFrostFreeDays,
     getIdealStartDate,
 } from './climateService';
+import { getCrop, parseStringArray } from './cropCatalog';
 import { getPeakCoverageInWindow } from './farmUtils';
 
 
@@ -194,7 +195,8 @@ export async function getSuccessionCandidatesRanked(bedState, farmProfile, optio
     if (shelterType === 'rowCover') shelterSpringOffsetDays = -7;
     else if (shelterType === 'greenhouse') shelterSpringOffsetDays = -21;
 
-    let nextStartDate = addDays(farmProfile.last_frost_date, shelterSpringOffsetDays); // Start from effective last frost if bed is empty
+    const baseStartDate = farmProfile?.last_frost_date ?? new Date().toISOString().slice(0, 10);
+    let nextStartDate = addDays(baseStartDate, shelterSpringOffsetDays);
 
     if (lastSuccession) {
         const currentPeak = getPeakCoverageInWindow(successions, lastSuccession.start_date, lastSuccession.end_date ?? '9999-12-31');
@@ -489,7 +491,14 @@ async function scoreCrop(crop, previousCrop, successions, farmProfile, nextStart
  * @param {object} farmProfile
  * @returns {Array} Array of succession assignments (slot 2, 3, 4…)
  */
-export async function autoGenerateSuccessions(primaryAssignment, farmProfile, farmCropCount = {}, maxRepeat = 9) {
+export async function autoGenerateSuccessions(
+    primaryAssignment,
+    farmProfile,
+    farmCropCount = {},
+    maxRepeat = 9,
+    strategy = DEFAULT_STRATEGY.id,
+    shelterType = 'none'
+) {
     const successions = [primaryAssignment];
     const maxSlots = 4; // Maximum successions per bed
 
@@ -499,12 +508,12 @@ export async function autoGenerateSuccessions(primaryAssignment, farmProfile, fa
         localCount[primaryAssignment.crop_id] = (localCount[primaryAssignment.crop_id] ?? 0) + 1;
     }
 
-    // Build used categories from what's already on the farm
+    // Build used categories from real crop metadata (not raw crop IDs)
     const farmUsedCategories = new Set(
         Object.keys(localCount)
             .filter(id => localCount[id] > 0)
-            // We don't have category info from counts alone, so use successions already in this bed
-            .concat([])
+            .map(id => getCrop(id)?.category)
+            .filter(Boolean)
     );
 
     for (let slot = 2; slot <= maxSlots; slot++) {
@@ -520,6 +529,9 @@ export async function autoGenerateSuccessions(primaryAssignment, farmProfile, fa
                 maxResults: 24, // fetch more so hard-filter still leaves good options
                 includeCovers: remainingDays <= 45,
                 farmCropCount: localCount, // pass farm-wide counts so slot picks avoid repeats
+                farmUsedCategories,
+                strategy,
+                shelterType,
             }
         );
 
@@ -681,7 +693,7 @@ export async function validateRotation(cropId, bedSuccessions) {
     const previousCrop = await getCropById(lastSucc.crop_id);
     if (!previousCrop) return { valid: true };
 
-    const cannotFollow = JSON.parse(crop.rotation_cannot_follow || '[]');
+    const cannotFollow = parseStringArray(crop.rotation_cannot_follow);
     const prevCategory = previousCrop.category?.toLowerCase();
 
     if (cannotFollow.includes(prevCategory) || cannotFollow.includes(previousCrop.id)) {
