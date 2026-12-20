@@ -20,6 +20,8 @@ import BlockSetupWizard from '../screens/BlockSetupWizard';
 import BlockDetailScreen from '../screens/BlockDetailScreen';
 import ModeSelectScreen from '../screens/ModeSelectScreen';
 import RoleSelectScreen from '../screens/RoleSelectScreen';
+import MarketModeSelectScreen from '../screens/MarketModeSelectScreen';
+import RevenuePlannerScreen from '../screens/RevenuePlannerScreen';
 import FarmPlanListScreen from '../screens/FarmPlanListScreen';
 import FamilyPlannerScreen from '../screens/FamilyPlannerScreen';
 import GardenSpacePlannerScreen from '../screens/GardenSpacePlannerScreen';
@@ -110,6 +112,8 @@ export default function AppNavigator() {
             >
                 <Stack.Screen name="Hero" component={HeroScreen} />
                 <Stack.Screen name="RoleSelector" component={RoleSelectScreen} />
+                <Stack.Screen name="MarketModeSelector" component={MarketModeSelectScreen} />
+                <Stack.Screen name="RevenuePlanner" component={RevenuePlannerScreen} />
                 <Stack.Screen name="FarmPlanList" component={FarmPlanListScreen} />
                 <Stack.Screen name="ModeSelector" component={ModeSelectScreen} />
                 <Stack.Screen name="FamilyPlanner" component={FamilyPlannerScreen} />

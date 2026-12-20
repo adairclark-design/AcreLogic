@@ -759,6 +759,84 @@ async function buildGardenPlanHTML(planResult, spaceResult, familySize) {
         + '</div></body></html>';
 }
 
+// ─── 3. Reverse-Engineer Revenue Planting & Spacing Plan HTML ─────────────────
+// Strictly honors creator's guardrail: plant counts, plant/row spacing, and
+// planting dates ONLY — zero bed diagrams, zero bed counts, zero forced mapping.
+function escHtml(val) {
+    return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+export function buildRevenuePlanHTML(planResult, meta = {}) {
+    var safePlan = planResult || {};
+    var rows = Array.isArray(safePlan.primaryPlan) ? safePlan.primaryPlan : [];
+    var targetDollars = Math.round((Number(safePlan.targetRevenueCents) || 0) / 100);
+    var projectedDollars = Math.round((Number(safePlan.projectedRevenueCents) || 0) / 100);
+    var strategyLabel = safePlan.strategy === 'space_efficient' ? 'Space-Efficient' : 'Balanced';
+    var channelLabel = safePlan.channel === 'wholesale' ? 'Wholesale' : 'Farmers Market';
+    var farmName = meta.farmName ? ' — ' + escHtml(meta.farmName) : '';
+    var windowNote = safePlan.isRelativeSchedule
+        ? 'Relative planting weeks (set frost dates or custom window for exact calendar dates)'
+        : 'Calendar planting dates (local season window)';
+    var disclaimer = escHtml(safePlan.disclaimer || 'Projected revenue is a gross sales estimate only — not a guarantee of actual farm sales.');
+
+    var tableRows = rows.map(function(item) {
+        var waves = Array.isArray(item.plantingDates) ? item.plantingDates : [];
+        var waveLines = waves.map(function(w) {
+            var dateText = w.plantDate ? escHtml(w.plantDate) : escHtml(w.label || ('Wave ' + w.waveNumber));
+            var indoorNote = w.indoorStartDate ? ' <span style="color:#6B6B6B;">(start indoors ' + escHtml(w.indoorStartDate) + ')</span>' : '';
+            return '<div style="margin-bottom:3px;"><strong>Wave ' + escHtml(w.waveNumber) + ':</strong> ' + dateText + indoorNote + ' &mdash; ' + Number(w.plantsInWave || 0).toLocaleString() + ' plants</div>';
+        }).join('');
+        var cropTitle = escHtml(item.cropName) + (item.variety ? ' <span style="color:#5D6B57;font-weight:400;">(' + escHtml(item.variety) + ')</span>' : '');
+        return '<tr>'
+            + '<td style="font-weight:700;color:#1B3410;">' + cropTitle + '</td>'
+            + '<td style="text-align:right;font-weight:800;font-size:13px;">' + Number(item.totalPlants || 0).toLocaleString() + '</td>'
+            + '<td style="text-align:center;">' + escHtml(item.inRowSpacingIn) + '&Prime;</td>'
+            + '<td style="text-align:center;">' + escHtml(item.rowSpacingIn) + '&Prime;</td>'
+            + '<td style="font-size:11px;line-height:1.4;">' + waveLines + '</td>'
+            + '</tr>';
+    }).join('');
+
+    return '<!DOCTYPE html><html><head><meta charset="utf-8" />'
+        + '<title>Season Planting &amp; Spacing Plan</title>'
+        + '<style>'
+        + 'body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#1E2A1A;margin:0;padding:28px;background:#fff;}'
+        + '.header{border-bottom:3px solid #2D4F1E;padding-bottom:14px;margin-bottom:18px;}'
+        + 'h1{margin:0 0 6px;font-size:24px;color:#2D4F1E;}'
+        + '.meta{font-size:12px;color:#4E5D47;line-height:1.5;}'
+        + '.notice{background:#FFF8E1;border:1px solid #F0D483;border-radius:6px;padding:9px 12px;font-size:11px;color:#6E5200;margin:14px 0;}'
+        + 'table{width:100%;border-collapse:collapse;margin-top:12px;font-size:12px;}'
+        + 'th{background:#2D4F1E;color:#F5F5DC;text-align:left;padding:9px 10px;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;}'
+        + 'td{padding:9px 10px;border-bottom:1px solid #E2DDD2;vertical-align:top;}'
+        + 'tr:nth-child(even) td{background:#FAF8F3;}'
+        + '.footer{margin-top:22px;font-size:10px;color:#7A7A70;text-align:center;border-top:1px solid #E2DDD2;padding-top:10px;}'
+        + '</style></head><body>'
+        + '<div class="header">'
+        + '<h1>Season Planting &amp; Spacing Plan' + farmName + '</h1>'
+        + '<div class="meta">'
+        + '<strong>Target Gross Goal:</strong> $' + targetDollars.toLocaleString()
+        + ' &middot; <strong>Projected Estimate:</strong> $' + projectedDollars.toLocaleString()
+        + ' &middot; <strong>Strategy:</strong> ' + escHtml(strategyLabel)
+        + ' &middot; <strong>Channel:</strong> ' + escHtml(channelLabel)
+        + (safePlan.conservativeMode ? ' &middot; <strong>Conservative (-20% yield)</strong>' : '')
+        + '<br />' + escHtml(windowNote)
+        + '</div></div>'
+        + '<div class="notice"><strong>Estimate Only &mdash; Not Guaranteed Sales:</strong> ' + disclaimer + '</div>'
+        + '<table><thead><tr>'
+        + '<th>Crop</th>'
+        + '<th style="text-align:right;">Total Plants</th>'
+        + '<th style="text-align:center;">In-Row Spacing</th>'
+        + '<th style="text-align:center;">Row Spacing</th>'
+        + '<th>Planting Dates / Waves</th>'
+        + '</tr></thead><tbody>' + tableRows + '</tbody></table>'
+        + '<div class="footer">Generated by AcreLogic &middot; Plant counts, spacing, and planting schedule only &mdash; layout is up to you.</div>'
+        + '</body></html>';
+}
+
 // ─── Public exports ───────────────────────────────────────────────────────────
 export async function exportFamilyPlan(planResult, familySize) {
     var html = await buildFamilyPlanHTML(planResult, familySize);
@@ -768,4 +846,9 @@ export async function exportFamilyPlan(planResult, familySize) {
 export async function exportGardenPlan(planResult, spaceResult, familySize) {
     var html = await buildGardenPlanHTML(planResult, spaceResult, familySize);
     await printHTML(html, 'acrelogic-garden-plan');
+}
+
+export async function exportRevenuePlan(planResult, meta) {
+    var html = buildRevenuePlanHTML(planResult, meta);
+    await printHTML(html, 'acrelogic-revenue-planting-plan');
 }

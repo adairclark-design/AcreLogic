@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Linking } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Linking, ScrollView, useWindowDimensions } from 'react-native';
 import { CommonActions } from '@react-navigation/native';
 import { Colors, Spacing } from '../theme';
 import HomeLogoButton from './HomeLogoButton';
@@ -11,6 +11,7 @@ const NAV_TABS = [
     { label: 'Calendar', route: 'CropCalendar' },
     { label: 'Journal', route: 'FieldJournal' },
     { label: 'Yield', route: 'YieldSummary' },
+    { label: 'Revenue Goal', route: 'RevenuePlanner' },
 ];
 
 // Screens that are sub-features of a primary tab route.
@@ -25,9 +26,33 @@ const ACTIVE_ROUTE_ALIASES = {
 };
 
 export default function GlobalNavBar({ navigation, farmProfile, planId, activeRoute, rightAction }) {
+    const { width } = useWindowDimensions();
+    const isCompact = width < 960;
     const resolvedActive = ACTIVE_ROUTE_ALIASES[activeRoute] ?? activeRoute;
+    const tabLinks = NAV_TABS.map((tab) => {
+        const isActive = tab.route === resolvedActive;
+        return (
+            <TouchableOpacity
+                key={tab.label}
+                style={[styles.navLinkWrap, isActive && styles.navLinkActive]}
+                onPress={() => {
+                    navigation.dispatch(
+                        CommonActions.navigate({
+                            name: tab.route,
+                            params: { farmProfile: farmProfile ?? null, planId: planId ?? null },
+                        })
+                    );
+                }}
+                activeOpacity={isActive ? 0.85 : 0.7}
+            >
+                <Text style={[styles.navLinkText, isActive && styles.navLinkTextActive]} numberOfLines={1}>
+                    {tab.label}
+                </Text>
+            </TouchableOpacity>
+        );
+    });
     return (
-        <View style={styles.topNavContainer}>
+        <View style={[styles.topNavContainer, isCompact && { paddingHorizontal: 12, gap: 10 }]}>
             {/* Left — back chevron correctly returns to previous screen (FarmPlanList or Dashboard) */}
             <TouchableOpacity style={styles.backBtn} onPress={() => {
                 if (navigation.canGoBack()) {
@@ -42,39 +67,22 @@ export default function GlobalNavBar({ navigation, farmProfile, planId, activeRo
             {/* Center logo */}
             <HomeLogoButton navigation={navigation} />
 
-            {/* Page title */}
-            <Text style={styles.navTitle}>Farm Management</Text>
+            {/* Page title (hidden on compact screens so tabs get space) */}
+            {!isCompact && <Text style={styles.navTitle}>Farm Management</Text>}
 
-            {/* Nav links */}
-            <View style={styles.topNavLinks}>
-                {NAV_TABS.map((tab) => {
-                    // isActive governs the styling (highlights the tab even if on a nested alias page)
-                    const isActive = tab.route === resolvedActive;
-                    // isStrictlyActive governs the routing (only true if we are exactly on the root tab page)
-                    const isStrictlyActive = tab.route === activeRoute;
-
-                    return (
-                        <TouchableOpacity
-                            key={tab.label}
-                            style={[styles.navLinkWrap, isActive && styles.navLinkActive]}
-                            onPress={() => {
-                                // Always navigate to the root tab route.
-                                // We use CommonActions.navigate to forcefully jump to the tab, 
-                                // avoiding React Navigation 'same-route' silences.
-                                navigation.dispatch(
-                                    CommonActions.navigate({
-                                        name: tab.route,
-                                        params: { farmProfile, planId }
-                                    })
-                                );
-                            }}
-                            activeOpacity={isActive ? 0.85 : 0.7}
-                        >
-                            <Text style={[styles.navLinkText, isActive && styles.navLinkTextActive]}>{tab.label}</Text>
-                        </TouchableOpacity>
-                    );
-                })}
-            </View>
+            {/* Responsive nav links */}
+            {isCompact ? (
+                <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    style={{ flex: 1 }}
+                    contentContainerStyle={{ flexDirection: 'row', gap: 14, alignItems: 'center', paddingHorizontal: 4 }}
+                >
+                    {tabLinks}
+                </ScrollView>
+            ) : (
+                <View style={styles.topNavLinks}>{tabLinks}</View>
+            )}
 
             {/* Beta Feedback Button */}
             <TouchableOpacity

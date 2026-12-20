@@ -17,6 +17,7 @@ const KEYS = {
     JOURNAL_ENTRIES:    'acrelogic_journal_entries',
     ACTUAL_HARVESTS:    'acrelogic_actual_harvests',
     REVENUE_GOAL:       'acrelogic_revenue_goal',
+    REVENUE_PLAN_DRAFT: 'acrelogic_revenue_plan',
     ROTATION_HISTORY:   'acrelogic_rotation_history',
     FARM_PROFILE: 'acrelogic_farm_profile',
     BED_SUCCESSIONS: 'acrelogic_bed_successions',
@@ -398,8 +399,59 @@ export function saveRevenueGoal(amount) {
 }
 
 export function loadRevenueGoal() {
+    if (!isWeb) return 0;
     try { return parseFloat(localStorage.getItem(KEYS.REVENUE_GOAL) ?? '0') || 0; }
     catch { return 0; }
+}
+
+/**
+ * Save versioned Reverse-Engineer Revenue Goal planner draft.
+ * Preserves scalar `acrelogic_revenue_goal` compatibility when targetRevenueDollars > 0.
+ */
+export function saveRevenuePlanDraft(draft) {
+    if (!isWeb || !draft || typeof draft !== 'object') return false;
+    try {
+        const wrapped = wrapVersionedPayload(draft, { catalogVersion: '2026.12.2' });
+        const ok = _setItem(KEYS.REVENUE_PLAN_DRAFT, JSON.stringify(wrapped));
+        const target = Number(draft.targetRevenueDollars);
+        if (ok && Number.isFinite(target) && target > 0) {
+            saveRevenueGoal(target);
+        }
+        return ok;
+    } catch (e) {
+        console.warn('[Persistence] Failed to save revenue plan draft:', e);
+        return false;
+    }
+}
+
+/**
+ * Load versioned Reverse-Engineer Revenue Goal planner draft.
+ * Falls back to legacy scalar `acrelogic_revenue_goal` when no draft exists yet.
+ */
+export function loadRevenuePlanDraft() {
+    if (!isWeb) return null;
+    try {
+        const raw = _getItem(KEYS.REVENUE_PLAN_DRAFT);
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            const unwrapped = unwrapVersionedPayload(parsed, null);
+            if (unwrapped && typeof unwrapped === 'object') return unwrapped;
+        }
+        const scalar = loadRevenueGoal();
+        if (scalar > 0) return { targetRevenueDollars: scalar };
+        return null;
+    } catch (e) {
+        console.warn('[Persistence] Failed to load revenue plan draft:', e);
+        return null;
+    }
+}
+
+/**
+ * Clear ONLY the Reverse-Engineer Revenue Goal draft (never wipes farm plans, blocks, or scalar goal).
+ */
+export function clearRevenuePlanDraft() {
+    if (!isWeb) return false;
+    return _removeItem(KEYS.REVENUE_PLAN_DRAFT);
 }
 
 // ─── Bed Rotation History ─────────────────────────────────────────────────────

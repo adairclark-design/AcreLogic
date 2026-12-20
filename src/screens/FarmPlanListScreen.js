@@ -190,15 +190,12 @@ export default function FarmPlanListScreen({ navigation }) {
                 {/* Two action cards */}
                 <View style={styles.cardRow}>
                     <ActionCard
-                        icon="📋"
-                        title="Existing Plans"
-                        subtitle={plans.length > 0 ? `${plans.length} plan${plans.length !== 1 ? 's' : ''} saved` : 'None yet'}
+                        icon="🎯"
+                        title="Revenue Goal"
+                        subtitle="Pick ~7 crops & reverse-engineer plant counts"
                         accent="#D4A017"
                         delay={60}
-                        onPress={() => {
-                            // Scroll to plan list — just a visual cue, the list is below
-                            // On mobile, the list is the bottom half of the screen
-                        }}
+                        onPress={() => navigation.navigate('RevenuePlanner')}
                     />
                     <ActionCard
                         icon="🌱"

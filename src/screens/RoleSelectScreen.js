@@ -140,7 +140,7 @@ export default function RoleSelectScreen({ navigation }) {
                         badgeColor={Colors.burntOrange}
                         accent={Colors.burntOrange ?? '#BF360C'}
                         delay={80}
-                        onPress={() => navigation.navigate('FarmPlanList')}
+                        onPress={() => navigation.navigate('MarketModeSelector')}
                     />
                     <RoleCard
                         icon="🌱"

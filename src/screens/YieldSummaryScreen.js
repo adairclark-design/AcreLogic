@@ -188,6 +188,13 @@ export default function YieldSummaryScreen({ navigation, route }) {
                         <TouchableOpacity style={styles.headerActionBtn} onPress={() => navigation.navigate('FieldJournal', { farmProfile, planId })}>
                             <Text style={styles.headerActionText}>📓</Text>
                         </TouchableOpacity>
+                        <TouchableOpacity
+                            style={styles.headerActionBtn}
+                            onPress={() => navigation.navigate('RevenuePlanner', { farmProfile, planId })}
+                            accessibilityLabel="Reverse-Engineer Revenue Goal"
+                        >
+                            <Text style={styles.headerActionText}>🎯</Text>
+                        </TouchableOpacity>
                     </View>
                 }
             />
