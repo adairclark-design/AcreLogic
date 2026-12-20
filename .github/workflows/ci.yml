@@ -1,0 +1,35 @@
+name: AcreLogic CI
+
+on:
+  push:
+    branches:
+      - main
+      - 'feat/**'
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Run regression & unit tests
+        run: npm test
+
+      - name: Build PWA
+        run: npm run build:pwa
+
+      - name: Verify crops output has no nested directory
+        run: test -d dist/crops && test ! -d dist/crops/crops
