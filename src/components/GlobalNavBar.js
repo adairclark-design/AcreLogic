@@ -43,7 +43,8 @@ export default function GlobalNavBar({ navigation, farmProfile, planId, activeRo
     const insets = useSafeAreaInsets();
     const [menuOpen, setMenuOpen] = useState(false);
 
-    const isCompact = width < Layout.compactBreakpoint;
+    const isCompact = width < 1180;
+    const isNarrowDesktop = width < 1320;
     const resolvedActive = ACTIVE_ROUTE_ALIASES[activeRoute] ?? activeRoute;
     const isOverviewActive = activeRoute === 'Dashboard';
     const topPad = Platform.OS === 'web' ? Math.max(12, insets.top) : Math.max(44, insets.top);
@@ -144,7 +145,7 @@ export default function GlobalNavBar({ navigation, farmProfile, planId, activeRo
                     {tabLinks}
                 </ScrollView>
             ) : (
-                <View style={styles.topNavLinks}>{tabLinks}</View>
+                <View style={[styles.topNavLinks, isNarrowDesktop && styles.topNavLinksNarrow]}>{tabLinks}</View>
             )}
 
             {/* Desktop utilities */}
@@ -294,6 +295,10 @@ const styles = StyleSheet.create({
         gap: 22,
         justifyContent: 'center',
         alignItems: 'center',
+        minWidth: 0,
+    },
+    topNavLinksNarrow: {
+        gap: 14,
     },
     compactScroll: {
         flex: 1,

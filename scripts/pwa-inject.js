@@ -50,7 +50,13 @@ const PWA_HEAD = `
     <style>
       html, body { background-color: #F6F3EB; }
       :focus-visible { outline: 2px solid #2D4F1E; outline-offset: 2px; border-radius: 4px; }
-      input:focus-visible, textarea:focus-visible { outline: none; box-shadow: inset 0 0 0 1.5px rgba(45,79,30,0.45); border-radius: 6px; }
+      input:focus, input:focus-visible, textarea:focus, textarea:focus-visible {
+        outline: none !important;
+        box-shadow: none !important;
+      }
+      div:focus-within:has(> input:focus-visible), div:focus-within:has(> textarea:focus-visible) {
+        box-shadow: 0 0 0 2px rgba(45,79,30,0.28);
+      }
       @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after {
           animation-duration: 0.01ms !important;

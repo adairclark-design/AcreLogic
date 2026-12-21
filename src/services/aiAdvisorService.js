@@ -69,9 +69,11 @@ export async function askAdvisor(messages, farmContext = {}) {
  * Personalized based on what crops/beds the user has.
  */
 export function getStarterQuestions(farmContext = {}) {
-    const { selectedCrops = [], farmProfile = {} } = farmContext;
+    const safeContext = farmContext && typeof farmContext === 'object' ? farmContext : {};
+    const selectedCrops = Array.isArray(safeContext.selectedCrops) ? safeContext.selectedCrops : [];
+    const farmProfile = safeContext.farmProfile && typeof safeContext.farmProfile === 'object' ? safeContext.farmProfile : {};
     const hasCrops = selectedCrops.length > 0;
-    const location = farmProfile.address ?? null;
+    const location = farmProfile?.address ?? null;
 
     const base = [
         'What should I plant first this season?',

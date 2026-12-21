@@ -861,7 +861,7 @@ export default function FamilyPlannerScreen({ navigation, route }) {
     return (
         <View style={styles.container}>
             {/* ── Header ── */}
-            <View style={[styles.header, { paddingTop: Math.max(insets.top, 14) + Spacing.sm }]}>
+            <View style={[styles.header, { paddingTop: Math.max(insets.top, 14) + Spacing.sm, flexWrap: 'wrap' }]}>
                 <TouchableOpacity
                     style={styles.backBtn}
                     onPress={goBack}
@@ -872,28 +872,54 @@ export default function FamilyPlannerScreen({ navigation, route }) {
                     <BotanicalIcon name="chevron-left" size={22} color={Colors.cream} />
                 </TouchableOpacity>
                 <HomeLogoButton navigation={navigation} />
-                <View style={styles.headerRight}>
-                    <View style={{ flex: 1 }}>
-                        <Text style={styles.stepLabel}>
-                            {step === 0 ? 'FEED MY FAMILY' : step === 1 ? 'STEP 1 OF 2' : 'STEP 2 OF 2'}
-                        </Text>
-                        <Text style={styles.heading}>
-                            {step === 0 ? 'Your Location' : step === 1 ? 'Feed My Family' : 'Your Planting Plan'}
-                        </Text>
-                    </View>
-                    {selectedIds.size > 0 && step === 1 && (
-                        <View style={styles.countBadge}>
-                            <Text style={styles.countBadgeText}>{selectedIds.size}</Text>
+                {width < 520 ? (
+                    <>
+                        <View style={{ flex: 1 }} />
+                        {selectedIds.size > 0 && step === 1 && (
+                            <View style={styles.countBadge}>
+                                <Text style={styles.countBadgeText}>{selectedIds.size}</Text>
+                            </View>
+                        )}
+                        <TouchableOpacity
+                            style={styles.feedbackBtn}
+                            onPress={() => Linking.openURL('https://tally.so/r/68WBDA')}
+                            activeOpacity={0.75}
+                        >
+                            <Text style={styles.feedbackBtnText}>Feedback</Text>
+                        </TouchableOpacity>
+                        <View style={{ width: '100%', paddingTop: Spacing.xs }}>
+                            <Text style={styles.stepLabel}>
+                                {step === 0 ? 'FEED MY FAMILY' : step === 1 ? 'STEP 1 OF 2' : 'STEP 2 OF 2'}
+                            </Text>
+                            <Text style={styles.heading}>
+                                {step === 0 ? 'Your Location' : step === 1 ? 'Feed My Family' : 'Your Planting Plan'}
+                            </Text>
                         </View>
-                    )}
-                    <TouchableOpacity
-                        style={styles.feedbackBtn}
-                        onPress={() => Linking.openURL('https://tally.so/r/68WBDA')}
-                        activeOpacity={0.75}
-                    >
-                        <Text style={styles.feedbackBtnText}>Beta Feedback</Text>
-                    </TouchableOpacity>
-                </View>
+                    </>
+                ) : (
+                    <View style={styles.headerRight}>
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                            <Text style={styles.stepLabel}>
+                                {step === 0 ? 'FEED MY FAMILY' : step === 1 ? 'STEP 1 OF 2' : 'STEP 2 OF 2'}
+                            </Text>
+                            <Text style={styles.heading}>
+                                {step === 0 ? 'Your Location' : step === 1 ? 'Feed My Family' : 'Your Planting Plan'}
+                            </Text>
+                        </View>
+                        {selectedIds.size > 0 && step === 1 && (
+                            <View style={styles.countBadge}>
+                                <Text style={styles.countBadgeText}>{selectedIds.size}</Text>
+                            </View>
+                        )}
+                        <TouchableOpacity
+                            style={styles.feedbackBtn}
+                            onPress={() => Linking.openURL('https://tally.so/r/68WBDA')}
+                            activeOpacity={0.75}
+                        >
+                            <Text style={styles.feedbackBtnText}>Beta Feedback</Text>
+                        </TouchableOpacity>
+                    </View>
+                )}
             </View>
 
             {/* ── Progress rail ── */}

@@ -85,8 +85,9 @@ export default function AIAdvisorWidget({ farmProfile = {}, selectedCrops = [], 
     const fabAnim = useRef(new Animated.Value(1)).current;
     const scrollRef = useRef(null);
 
+    const safeProfile = farmProfile && typeof farmProfile === 'object' ? farmProfile : {};
     const farmContext = {
-        farmProfile,
+        farmProfile: safeProfile,
         selectedCrops: Array.isArray(selectedCrops) ? selectedCrops : [],
         bedSuccessions,
         bedCount: 8,

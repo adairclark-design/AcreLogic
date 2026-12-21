@@ -95,8 +95,20 @@ await test('BedMapScreen uses useWindowDimensions instead of module-init Dimensi
 
 await test('scripts/pwa-inject.js refines input:focus-visible inside rounded wrappers', () => {
     const src = read('scripts/pwa-inject.js');
-    assert.ok(src.includes('input:focus-visible, textarea:focus-visible'), 'Must include input:focus-visible refinement');
-    assert.ok(src.includes('box-shadow: inset'), 'Must use clean inset focus ring on inputs');
+    assert.ok(src.includes('input:focus, input:focus-visible, textarea:focus, textarea:focus-visible'), 'Must include input:focus-visible refinement');
+    assert.ok(src.includes('outline: none !important;'), 'Must suppress sharp inner input outline');
+    assert.ok(src.includes('focus-within:has(> input:focus-visible)'), 'Must preserve accessible outer focus ring');
+});
+
+await test('Wave D QA fixes: null farmProfile safe in aiAdvisorService & GlobalNavBar compact at <1180px', () => {
+    const ai = read('src/services/aiAdvisorService.js');
+    assert.ok(ai.includes('farmProfile?.address ?? null'), 'getStarterQuestions must tolerate null farmProfile');
+    const widget = read('src/components/AIAdvisorWidget.js');
+    assert.ok(widget.includes('const safeProfile = farmProfile && typeof farmProfile === \'object\' ? farmProfile : {};'));
+    const nav = read('src/components/GlobalNavBar.js');
+    assert.ok(nav.includes('const isCompact = width < 1180;'), 'GlobalNavBar must use compact mode below 1180px to avoid 960px collisions');
+    const fp = read('src/screens/FamilyPlannerScreen.js');
+    assert.ok(fp.includes('width < 520'), 'FamilyPlannerScreen header must wrap cleanly on narrow mobile viewports');
 });
 
 await test('No missing theme/UI/RN imports across all src/components and src/screens', () => {
