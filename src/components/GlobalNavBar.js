@@ -10,7 +10,7 @@ import {
     Platform,
     useWindowDimensions,
 } from 'react-native';
-import { CommonActions } from '@react-navigation/native';
+import { CommonActions, useIsFocused, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors, Elevation, FontFamily, Layout, Radius, Spacing } from '../theme';
 import HomeLogoButton from './HomeLogoButton';
@@ -68,6 +68,13 @@ const ACTIVE_ROUTE_ALIASES = {
 export default function GlobalNavBar({ navigation, farmProfile, planId, activeRoute, rightAction }) {
     const { width } = useWindowDimensions();
     const insets = useSafeAreaInsets();
+    const isFocused = useIsFocused();
+    let currentRouteName = activeRoute;
+    try {
+        // eslint-disable-next-line react-hooks/rules-of-hooks
+        const r = useRoute();
+        if (r?.name) currentRouteName = r.name;
+    } catch {}
     const [menuOpen, setMenuOpen] = useState(false);
 
     const isPhone = width < 768;
@@ -130,7 +137,9 @@ export default function GlobalNavBar({ navigation, farmProfile, planId, activeRo
         }
     };
 
-    const showBottomNav = isPhone && !HIDE_BOTTOM_NAV_ROUTES.has(activeRoute);
+    const showBottomNav = isFocused && isPhone
+        && !HIDE_BOTTOM_NAV_ROUTES.has(activeRoute)
+        && !HIDE_BOTTOM_NAV_ROUTES.has(currentRouteName);
     const isBottomItemActive = (itemKey) => {
         if (itemKey === 'Dashboard') return isOverviewActive;
         if (itemKey === 'FarmDesigner') return resolvedActive === 'FarmDesigner' && !isSatelliteActive;

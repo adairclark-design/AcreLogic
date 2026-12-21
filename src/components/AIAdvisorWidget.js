@@ -245,7 +245,7 @@ export default function AIAdvisorWidget({ farmProfile = {}, selectedCrops = [], 
                 isPhone && styles.containerPhone,
                 isPhone && !isOpen && styles.containerPhoneClosed,
                 Platform.OS === 'web' && isPhone && {
-                    paddingBottom: 'max(16px, env(safe-area-inset-bottom, 0px))',
+                    paddingBottom: 'max(74px, calc(env(safe-area-inset-bottom, 0px) + 74px))',
                 },
             ]}
             pointerEvents="box-none"

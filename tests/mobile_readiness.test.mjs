@@ -59,6 +59,7 @@ await test('GlobalNavBar exposes all 7 NAV_TABS, 44x44 icon targets, and <768px 
     assert.ok(/iconBtn:\s*\{[^}]*width:\s*44[^}]*height:\s*44/s.test(nav), 'iconBtn must be 44x44');
     assert.ok(nav.includes('BOTTOM_NAV_ITEMS'), 'GlobalNavBar must define BOTTOM_NAV_ITEMS');
     assert.ok(nav.includes('bottomNavBar'), 'GlobalNavBar must render bottomNavBar on phones');
+    assert.ok(nav.includes('useIsFocused'), 'GlobalNavBar must gate bottom tab bar portal on useIsFocused()');
 });
 
 await test('AppNavigator configures linking={LINKING_CONFIG}', () => {
