@@ -3,7 +3,7 @@ import { Platform, ActivityIndicator, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import { loadNavigationState, saveNavigationState } from '../services/navigationSync';
-import { DURATION, EASING, useReducedMotion } from '../theme';
+import { Colors, DURATION, EASING, useReducedMotion } from '../theme';
 
 import HeroScreen from '../screens/HeroScreen';
 import LocationScreen from '../screens/LocationScreen';
@@ -117,8 +117,8 @@ export default function AppNavigator() {
 
     if (!isReady) {
         return (
-            <View style={{ flex: 1, backgroundColor: '#14260C', justifyContent: 'center', alignItems: 'center' }}>
-                <ActivityIndicator size="large" color="#E8F5E9" />
+            <View style={{ flex: 1, backgroundColor: Colors.canvas, justifyContent: 'center', alignItems: 'center' }}>
+                <ActivityIndicator size="large" color={Colors.primaryGreen} accessibilityLabel="Loading AcreLogic" />
             </View>
         );
     }

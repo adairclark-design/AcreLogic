@@ -185,7 +185,7 @@ export async function exportYieldCSV(yieldSummary) {
  *
  * Uses SheetJS (xlsx package). Works on web (download) and native (share sheet).
  */
-export async function exportExcel(farmProfile, calendarEntries, yieldSummary, bedSuccessions) {
+export async function exportExcel(farmProfile, calendarEntries, yieldSummary, bedSuccessions, activeBeds) {
   const xlsxMod = await import('xlsx');
   const XLSX = xlsxMod.default || xlsxMod;
   const wb = XLSX.utils.book_new();
@@ -279,15 +279,20 @@ export async function exportExcel(farmProfile, calendarEntries, yieldSummary, be
     'Planting Method', 'Revenue Est.',
   ];
   const bedRows = [];
-  for (let bed = 1; bed <= 8; bed++) {
-    const succs = bedSuccessions[bed] ?? [];
+  const plannedBeds = activeBeds ?? Object.entries(bedSuccessions ?? {}).map(([num, successions]) => ({
+    bed_number: Number(num), successions,
+  }));
+  for (const record of plannedBeds) {
+    const bed = record.bed_number;
+    const bedName = record.global_id ?? record.bed_label ?? ('Bed ' + bed);
+    const succs = record.successions ?? [];
     if (succs.length === 0) {
-      bedRows.push([`Bed ${bed}`, '', '(empty)', '', '', '', '', '', '', '']);
+      bedRows.push([bedName, '', '(empty)', '', '', '', '', '', '', '']);
     } else {
       succs.forEach((s, idx) => {
-        const est = allEstimates.find(e => e.bed_number === bed && e.succession_slot === idx + 1);
+        const est = allEstimates.find(e => (record.global_id ? e.global_id === record.global_id : e.bed_number === bed) && e.succession_slot === idx + 1);
         bedRows.push([
-          idx === 0 ? `Bed ${bed}` : '',
+          idx === 0 ? bedName : '',
           idx + 1,
           s.crop_name ?? s.name ?? '',
           s.variety ?? '',
@@ -434,7 +439,7 @@ function buildPDFHTML(farmProfile, calendarEntries, yieldSummary, bedSuccessions
 <!-- Full seeding calendar -->
 <div style="padding:48px;page-break-before:always;">
   <h2 style="color:${GREEN};font-size:24px;margin-bottom:4px;">Complete Seeding Calendar</h2>
-  <p style="color:${GREY};margin-bottom:24px;font-size:14px;">All actions across 8 beds, sorted by date</p>
+  <p style="color:${GREY};margin-bottom:24px;font-size:14px;">All planned actions, sorted by date</p>
   <table>
     <tr><th>Date</th><th>Bed</th><th>Action</th><th>Crop</th><th>Variety</th><th>Seed/Plants</th><th>JANG Config</th><th>Notes</th></tr>
     ${calendarRows}

@@ -1,47 +1,33 @@
-/**
- * DashboardScreen.js
- * ══════════════════
- * "Current Season" dashboard — shows the farmer exactly what to do
- * this week based on their planted beds, today's date, and real
- * growing-stage milestones.
- *
- * Three sections:
- *   1. 📅 This Week    — seeding/transplant/harvest calendar events
- *   2. 🌿 Growing Now  — crops in-ground with progress bar + stage tip
- *   3. 📆 Coming Up    — next 14 days calendar events
- *
- * Entry points:
- *   • HeroScreen  → "View Dashboard" (when saved plan exists)
- *   • BedWorkspaceScreen → 📊 nav button
- */
 import React, {
     useState, useCallback, useRef,
 } from 'react';
 import {
     View, Text, StyleSheet, ScrollView, TouchableOpacity,
-    Image as RNImage, Animated, Platform, useWindowDimensions,
+    Animated, useWindowDimensions,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import {
-    Colors, FontFamily, TypeScale, Spacing, Radius, Elevation,
+    PlanColors as Colors, PlanType as TypeScale,
     DURATION, NATIVE_DRIVER, animateTiming, useReducedMotion,
 } from '../theme';
-import { BotanicalIcon, ActionButton } from '../components/ui';
+import { BotanicalIcon, ActionButton, CropPhoto } from '../components/ui';
 import { loadSavedPlan, loadBlocksForPlan, loadBlockBeds, saveJournalEntry } from '../services/persistence';
 import { generateFullCalendar } from '../services/calendarGenerator';
 import { getActiveCrops } from '../services/growthStageService';
-import CROP_IMAGES from '../data/cropImages';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Link, e } from '../components/ui/Entry';
 import GlobalNavBar from '../components/GlobalNavBar';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 const ACTION_META = {
-    direct_seed:  { iconName: 'droplet',     color: Colors.successBg, textColor: Colors.successText, label: 'Seed' },
-    seed_start:   { iconName: 'sun',         color: Colors.selectedBg, textColor: Colors.primaryGreen, label: 'Seed Indoors' },
-    transplant:   { iconName: 'move',        color: Colors.warningBg, textColor: Colors.warningText, label: 'Transplant' },
-    harvest:      { iconName: 'scissors',    color: Colors.accentSoft, textColor: Colors.accentText, label: 'Harvest' },
-    cover_crop:   { iconName: 'layers',      color: Colors.inset, textColor: Colors.textPrimary, label: 'Cover Crop' },
-    scout:        { iconName: 'search',      color: '#E6F0F7', textColor: '#1B4965', label: 'Scout' },
-    DEFAULT:      { iconName: 'clipboard',   color: Colors.inset, textColor: Colors.textSecondary, label: 'Task' },
+    buy_starts:   { iconName: 'shopping-bag', textColor: Colors.buy, label: 'Buy starts' },
+    direct_seed:  { iconName: 'droplet',     textColor: Colors.successText, label: 'Seed' },
+    seed_start:   { iconName: 'sun',         textColor: Colors.primaryGreen, label: 'Seed Indoors' },
+    transplant:   { iconName: 'move',        textColor: Colors.warningText, label: 'Transplant' },
+    harvest:      { iconName: 'scissors',    textColor: Colors.accentText, label: 'Harvest' },
+    cover_crop:   { iconName: 'layers',      textColor: Colors.textPrimary, label: 'Cover Crop' },
+    scout:        { iconName: 'search',      textColor: Colors.infoText, label: 'Scout' },
+    DEFAULT:      { iconName: 'clipboard',   textColor: Colors.textSecondary, label: 'Task' },
 };
 
 function today() {
@@ -85,53 +71,26 @@ const bar = StyleSheet.create({
     fill: { height: 6, borderRadius: 3 },
 });
 
-// ─── Section Header ───────────────────────────────────────────────────────────
-function SectionHeader({ iconName, title, count }) {
-    return (
-        <View style={s.sectionHeader}>
-            <BotanicalIcon name={iconName} size={17} color={Colors.primaryGreen} />
-            <Text style={s.sectionTitle}>{title}</Text>
-            {count != null && (
-                <View style={s.countBadge}>
-                    <Text style={s.countText}>{count}</Text>
-                </View>
-            )}
-        </View>
-    );
+
+// The growth service also supplies older clients with a leading pictogram.
+function stageText(value) {
+    return value?.replace(/^[\uD83C-\uD83E][\uDC00-\uDFFF]\s+/, '');
 }
 
-// ─── Growing Now Card ─────────────────────────────────────────────────────────
 function GrowingNowCard({ item }) {
     const { bedNum, succession, stage } = item;
-    const img = CROP_IMAGES[succession.crop_id];
-    return (
-        <View style={[s.growCard, stage.urgent && s.growCardUrgent]}>
-            {img
-                ? <RNImage source={img} style={s.growImg} resizeMode="cover" />
-                : (
-                    <View style={s.growImgPlaceholder}>
-                        {succession.emoji
-                            ? <Text style={s.growImgEmoji}>{succession.emoji}</Text>
-                            : <BotanicalIcon name="sun" size={24} color={Colors.primaryGreen} />
-                        }
-                    </View>
-                )
-            }
-            <View style={s.growBody}>
-                <View style={s.growTopRow}>
-                    <Text style={s.growName} numberOfLines={1}>{succession.crop_name ?? succession.crop_id}</Text>
-                    <View style={[s.stageBadge, stage.urgent && s.stageBadgeUrgent]}>
-                        <Text style={[s.stageBadgeText, stage.urgent && s.stageBadgeTextUrgent]}>
-                            {stage.badge}
-                        </Text>
-                    </View>
-                </View>
-                <Text style={s.growBed}>Bed {bedNum} · Day {stage.daysInGround} of {succession.dtm}d</Text>
-                <StageBar pct={stage.pct} urgent={stage.urgent} />
-                <Text style={s.growTip} numberOfLines={3}>{stage.tip}</Text>
+    return <View style={[e.copy, styles.growing]}>
+        <View style={e.row}>
+            <CropPhoto cropId={succession.crop_id} />
+            <View style={e.flex}>
+                <Text style={e.label}>{succession.crop_name ?? succession.crop_id}</Text>
+                <Text style={e.caption}>Bed {bedNum} · Day {stage.daysInGround}{succession.dtm ? ' of ' + succession.dtm : ''}</Text>
             </View>
+            <Text style={[styles.stage, stage.urgent && styles.urgent]}>{stageText(stage.badge)}</Text>
         </View>
-    );
+        <StageBar pct={stage.pct} urgent={stage.urgent} />
+        <Text style={e.body}>{stageText(stage.tip)}</Text>
+    </View>;
 }
 
 // ─── Task completion persistence ─────────────────────────────────────────────
@@ -159,73 +118,41 @@ function getTaskKey(planId, entry) {
     return `${planId ?? 'default'}::${entry.entry_date ?? ''}::${type}::${name}::${entry.bed_number ?? ''}`;
 }
 
-// ─── Week Task Pill ───────────────────────────────────────────────────────────
-function WeekTaskPill({ entry, done, onToggle }) {
+
+function TaskRow({ entry, done, onToggle, compact }) {
     const meta = ACTION_META[entry.action] ?? ACTION_META[entry.plan_entry_type] ?? ACTION_META.DEFAULT;
-    const label = entry.scout_title ? entry.scout_title : entry.crop_name;
-    return (
-        <TouchableOpacity
-            style={[
-                s.weekPill,
-                { backgroundColor: done ? Colors.inset : meta.color, borderColor: done ? Colors.borderDecorative : Colors.borderDecorative },
-                done && s.weekPillDone,
-            ]}
-            onPress={onToggle}
-            activeOpacity={0.78}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: Boolean(done) }}
-            accessibilityLabel={`${done ? 'Mark incomplete' : 'Mark complete'}: ${meta.label} ${label}`}
-        >
-            <View style={[s.weekCheckCircle, done && s.weekCheckCircleDone]}>
-                {done ? (
-                    <BotanicalIcon name="check" size={12} color={Colors.cream} />
-                ) : (
-                    <BotanicalIcon name={meta.iconName} size={13} color={meta.textColor} />
-                )}
-            </View>
-            <View style={s.weekPillBody}>
-                <Text style={[s.weekPillLabel, { color: done ? Colors.textSecondary : meta.textColor }]}>
-                    {done ? `${meta.label} · Done` : meta.label}
-                </Text>
-                <Text style={[s.weekPillCrop, done && s.weekPillCropDone]} numberOfLines={1}>{label}</Text>
-                <Text style={s.weekPillDate}>{formatDayLabel(entry.entry_date)} · Bed {entry.bed_number}</Text>
-            </View>
-        </TouchableOpacity>
-    );
-}
-
-// ─── Coming Up Row ────────────────────────────────────────────────────────────
-function ComingUpRow({ entry }) {
-    const meta = ACTION_META[entry.action] ?? ACTION_META[entry.plan_entry_type] ?? ACTION_META.DEFAULT;
-    return (
-        <View style={s.upRow}>
-            <View style={[s.upIconBadge, { backgroundColor: meta.color }]}>
-                <BotanicalIcon name={meta.iconName} size={14} color={meta.textColor} />
-            </View>
-            <View style={s.upBody}>
-                <Text style={s.upCrop} numberOfLines={1}>{entry.scout_title ? entry.scout_title : entry.crop_name}</Text>
-                <Text style={s.upSub}>{meta.label} · Bed {entry.bed_number}</Text>
-            </View>
-            <Text style={s.upDate}>{formatShortDate(entry.entry_date)}</Text>
+    const label = entry.scout_title || entry.crop_name || 'Task';
+    const date = onToggle ? formatDayLabel(entry.entry_date) : formatShortDate(entry.entry_date);
+    const bed = entry.bed_number != null ? 'Bed ' + entry.bed_number : 'General';
+    const content = <>
+        {onToggle && <BotanicalIcon name={done ? 'check-square' : 'square'} size={20}
+            color={done ? Colors.primaryGreen : Colors.textSecondary} />}
+        {!compact && <View style={styles.action}>
+            <BotanicalIcon name={meta.iconName} color={meta.textColor} size={16} />
+            <Text style={[TypeScale.action, { color: meta.textColor }]}>{meta.label}</Text>
+        </View>}
+        <View style={e.flex}>
+            <Text style={[e.label, done && styles.done]}>{label}</Text>
+            {compact && <Text style={e.caption}>{meta.label} · {bed}</Text>}
         </View>
-    );
+        {!compact && <Text style={styles.bed}>{bed}</Text>}
+        <Text style={[e.body, !compact && styles.date]}>{date}</Text>
+    </>;
+    return onToggle ? <TouchableOpacity accessibilityRole="checkbox" aria-checked={done} accessibilityState={{ checked: done }}
+        accessibilityLabel={[meta.label, label, bed, date].join(', ')} onPress={onToggle} style={styles.task}>
+        {content}
+    </TouchableOpacity> : <View style={styles.task}>{content}</View>;
 }
 
-// ─── Empty state ──────────────────────────────────────────────────────────────
-function EmptySection({ iconName, message }) {
-    return (
-        <View style={s.emptySection}>
-            <BotanicalIcon name={iconName} size={24} color={Colors.textSecondary} />
-            <Text style={s.emptyMsg}>{message}</Text>
-        </View>
-    );
-}
-
-// ─── Main Screen ──────────────────────────────────────────────────────────────
 export default function DashboardScreen({ navigation, route }) {
     const reducedMotion = useReducedMotion();
     const { width } = useWindowDimensions();
-    const isNarrow = width < 480;
+    const insets = useSafeAreaInsets();
+    const available = width - insets.left - insets.right;
+    const split = available >= 1060;
+    const compact = available < 720;
+    const [expanded, setExpanded] = useState(false);
+    const [showAllCrops, setShowAllCrops] = useState(false);
     const [farmProfile, setFarmProfile] = useState(route?.params?.farmProfile ?? null);
     const [bedSuccessions, setBedSuccessions] = useState(route?.params?.bedSuccessions ?? null);
     const [calendarEntries, setCalendarEntries] = useState([]);
@@ -250,6 +177,7 @@ export default function DashboardScreen({ navigation, route }) {
                 const bedTag = entry.bed_number != null ? `Bed ${entry.bed_number}` : 'General';
                 try {
                     saveJournalEntry({
+                        planId: activePlanId,
                         bedTag,
                         text: `Completed: ${meta.label} — ${taskTitle} (${bedTag})`,
                         date: next[key],
@@ -343,7 +271,7 @@ export default function DashboardScreen({ navigation, route }) {
         if (!e.entry_date) return false;
         const d = new Date(e.entry_date);
         return d >= now && d <= weekEnd;
-    }).slice(0, 8);
+    });
 
     const comingUpEntries = calendarEntries.filter(e => {
         if (!e.entry_date) return false;
@@ -356,479 +284,97 @@ export default function DashboardScreen({ navigation, route }) {
     const todayLabel = now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
     const hasAnyCrops = Object.keys(bedSuccessions ?? {}).length > 0;
 
-    return (
-        <View style={s.container}>
-            <GlobalNavBar navigation={navigation} farmProfile={farmProfile} planId={activePlanId} activeRoute="Dashboard" />
-            {/* Clean light editorial page header */}
-            <View style={[s.pageHeader, isNarrow && s.pageHeaderNarrow]}>
-                <View style={s.pageHeaderTop}>
-                    <View style={s.pageMetaRow}>
-                        <Text style={s.headerSub}>{todayLabel.toUpperCase()}</Text>
-                        {zipLabel ? (
-                            <View style={s.zipChip}>
-                                <BotanicalIcon name="map-pin" size={11} color={Colors.primaryGreen} />
-                                <Text style={s.zipChipText}>ZIP {zipLabel}</Text>
-                            </View>
-                        ) : null}
+    const completed = thisWeekEntries.filter(entry => doneTasks[getTaskKey(activePlanId, entry)]).length;
+    const visibleEntries = expanded ? thisWeekEntries : thisWeekEntries.slice(0, 8);
+    const calendar = () => navigation.navigate('CropCalendar', { planId: activePlanId, farmProfile, bedSuccessions, fromWorkspace: !!route?.params?.bedSuccessions });
+    return <View style={styles.page}>
+        <GlobalNavBar navigation={navigation} farmProfile={farmProfile} planId={activePlanId} activeRoute="Dashboard" />
+        <ScrollView contentContainerStyle={{ paddingLeft: insets.left + (compact ? 16 : 32),
+            paddingRight: insets.right + (compact ? 16 : 32), paddingTop: compact ? 16 : 24,
+            paddingBottom: insets.bottom + (width < 768 ? 88 : 32) }}>
+            <Animated.View style={[styles.bounds, { opacity: fadeAnim }]}>
+                <View style={e.row}>
+                    <View style={e.flex}>
+                        <Text accessibilityRole="header" style={compact ? e.title : styles.title}>{farmName}</Text>
+                        <Text style={e.caption}>{[todayLabel, zipLabel && 'ZIP ' + zipLabel].filter(Boolean).join(' · ')}</Text>
                     </View>
-                    <Text style={[s.headerTitle, isNarrow && s.headerTitleNarrow]} numberOfLines={2}>{farmName}</Text>
+                    <Link label="Edit farm profile" icon="edit-2" iconOnly onPress={() => navigation.navigate('EditFarmProfile', { farmProfile, planId: activePlanId })} />
+                    <Link label="My Farm" icon="layout" iconOnly={width < 480}
+                        onPress={() => navigation.navigate('FarmDesigner', { farmProfile, planId: activePlanId })} />
                 </View>
-                <View style={s.headerActions}>
-                    <TouchableOpacity
-                        style={s.settingsBtn}
-                        onPress={() => navigation.navigate('EditFarmProfile', { farmProfile })}
-                        accessibilityLabel="Edit Farm Profile"
-                        accessibilityRole="button"
-                    >
-                        <BotanicalIcon name="settings" size={16} color={Colors.primaryGreen} />
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                        style={s.workspaceBtn}
-                        onPress={() => navigation.navigate('FarmDesigner', { farmProfile, planId: activePlanId })}
-                        accessibilityRole="button"
-                        accessibilityLabel="Open My Farm"
-                    >
-                        <Text style={s.workspaceBtnText}>My Farm</Text>
-                        <BotanicalIcon name="arrow-right" size={14} color={Colors.cream} />
-                    </TouchableOpacity>
-                </View>
-            </View>
-
-            <Animated.ScrollView
-                style={[
-                    { opacity: fadeAnim, flex: 1 },
-                    Platform.OS === 'web' && { overflowY: 'scroll', WebkitOverflowScrolling: 'touch' },
-                ]}
-                contentContainerStyle={s.scroll}
-                showsVerticalScrollIndicator={false}
-            >
-                {loading ? (
-                    <View style={s.loadingWrap}>
-                        <Text style={s.loadingText}>Loading your season…</Text>
-                    </View>
-                ) : !hasAnyCrops ? (
-                    <View style={s.fullEmpty}>
-                        <View style={s.fullEmptyIconWrap}>
-                            <BotanicalIcon name="compass" size={32} color={Colors.primaryGreen} />
+                {loading ? <Text style={e.body}>Loading your season…</Text>
+                    : !hasAnyCrops ? <View style={e.sheet}>
+                        <Text style={e.title}>No crops planned yet</Text>
+                        <Text style={e.body}>Schedule crops in your beds to see weekly tasks, growth stages and upcoming harvests.</Text>
+                        <View style={styles.start}>
+                            <ActionButton variant="plan" label="Start Planning" iconRight="arrow-right" onPress={() => navigation.navigate('ModeSelector')} />
                         </View>
-                        <Text style={s.fullEmptyTitle}>No crops planned yet</Text>
-                        <Text style={s.fullEmptyBody}>
-                            Head to Beds to start scheduling your successions.
-                            Once you've added crops, your dashboard will show this week's
-                            tasks, what's growing, and what's coming up.
-                        </Text>
-                        <ActionButton
-                            label="Start Planning"
-                            iconRight="arrow-right"
-                            onPress={() => navigation.navigate('ModeSelector')}
-                            style={s.fullEmptyBtn}
-                        />
-                    </View>
-                ) : (
-                    <>
-                        {/* ── Section 1: This Week ─────────────────────────── */}
-                        <SectionHeader iconName="calendar" title="This Week" count={thisWeekEntries.length} />
-                        {thisWeekEntries.length > 0 ? (
-                            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.weekScroll}>
-                                {thisWeekEntries.map((e, i) => {
-                                    const taskKey = getTaskKey(activePlanId, e);
-                                    return (
-                                        <WeekTaskPill
-                                            key={taskKey || i}
-                                            entry={e}
-                                            done={Boolean(doneTasks[taskKey])}
-                                            onToggle={() => handleToggleTask(e)}
-                                        />
-                                    );
-                                })}
-                            </ScrollView>
-                        ) : (
-                            <EmptySection iconName="sun" message="No seeding or transplanting tasks this week. Keep up the great work!" />
-                        )}
-
-                        {/* ── Section 2: Growing Now ───────────────────────── */}
-                        <SectionHeader iconName="activity" title="Growing Now" count={activeCrops.length} />
-                        {activeCrops.length > 0 ? (
-                            <View style={s.growList}>
-                                {activeCrops.slice(0, 12).map((item, i) => (
-                                    <GrowingNowCard key={i} item={item} />
-                                ))}
+                    </View> : <View style={[e.sections, split && styles.split]}>
+                        <View style={[e.sections, split && e.flex]}>
+                            <View style={e.sheet}>
+                                <View style={e.row}>
+                                    <Text style={[e.title, e.flex]}>This Week</Text>
+                                    <Text style={styles.counter} accessibilityLiveRegion="polite">{completed} / {thisWeekEntries.length} done</Text>
+                                </View>
+                                <View>
+                                    {!thisWeekEntries.length && <Text style={e.body}>No tasks scheduled this week.</Text>}
+                                    {visibleEntries.map((entry, i) => {
+                                        const key = getTaskKey(activePlanId, entry);
+                                        return <TaskRow key={key + i} entry={entry} compact={compact} done={Boolean(doneTasks[key])}
+                                            onToggle={() => handleToggleTask(entry)} />;
+                                    })}
+                                </View>
+                                <View style={styles.links}>
+                                    {thisWeekEntries.length > 8 && <Link label={expanded ? 'Show fewer' : 'Show all tasks'}
+                                        onPress={() => setExpanded(v => !v)} />}
+                                    <Link icon="calendar" label="Full calendar" onPress={calendar} />
+                                </View>
                             </View>
-                        ) : (
-                            <EmptySection iconName="droplet" message="No crops currently in-ground. Check your succession start dates!" />
-                        )}
-
-                        {/* ── Section 3: Coming Up ─────────────────────────── */}
-                        {comingUpEntries.length > 0 && (
-                            <>
-                                <SectionHeader iconName="clock" title="Coming Up (Next 2 Weeks)" count={comingUpEntries.length} />
-                                <View style={s.upList}>
-                                    {comingUpEntries.map((e, i) => <ComingUpRow key={i} entry={e} />)}
+                            {!!comingUpEntries.length && <View style={e.sheet}>
+                                <Text style={e.title}>Next week ({comingUpEntries.length})</Text>
+                                <View>{comingUpEntries.map((entry, i) => <TaskRow key={i} entry={entry} compact={compact} />)}</View>
+                            </View>}
+                        </View>
+                        <View style={[e.sections, split && styles.aside]}>
+                            <View style={e.sheet}>
+                                <Text style={e.title}>Growing Now ({activeCrops.length})</Text>
+                                {activeCrops.length ? activeCrops.slice(0, showAllCrops ? undefined : 12).map((item, i) => <GrowingNowCard key={i} item={item} />)
+                                    : <Text style={e.body}>No crops are in the ground yet.</Text>}
+                                {activeCrops.length > 12 && <Link label={showAllCrops ? 'Show fewer' : 'Show all crops'}
+                                    onPress={() => setShowAllCrops(v => !v)} />}
+                            </View>
+                            <TouchableOpacity style={[e.sheet, e.row]} accessibilityRole="button"
+                                onPress={() => navigation.navigate('GardenHealth', { farmProfile, planId: activePlanId, bedSuccessions: route?.params?.bedSuccessions })}>
+                                <BotanicalIcon name="shield" color={Colors.primaryGreen} />
+                                <View style={e.flex}>
+                                    <Text style={e.label}>Garden Health Hub</Text>
+                                    <Text style={e.caption}>Pest and disease risks for active crops</Text>
                                 </View>
-                            </>
-                        )}
-
-                        {/* ── Section 4: Garden Health Hub ── */}
-                        <View style={s.healthCardWrap}>
-                            <TouchableOpacity
-                                style={s.healthCard}
-                                onPress={() => navigation.navigate('GardenHealth', { farmProfile, bedSuccessions })}
-                                activeOpacity={0.82}
-                                accessibilityRole="button"
-                                accessibilityLabel="Open Garden Health Hub"
-                            >
-                                <View style={s.healthCardLeft}>
-                                    <View style={s.healthIconWrap}>
-                                        <BotanicalIcon name="shield" size={20} color={Colors.primaryGreen} />
-                                    </View>
-                                    <View style={{ flex: 1 }}>
-                                        <Text style={s.healthCardTitle}>Garden Health Hub</Text>
-                                        <Text style={s.healthCardSub}>Pest & disease risks for active crops</Text>
-                                    </View>
-                                </View>
-                                <BotanicalIcon name="arrow-right" size={18} color={Colors.primaryGreen} />
+                                <BotanicalIcon name="arrow-right" color={Colors.primaryGreen} />
                             </TouchableOpacity>
                         </View>
-
-                        <View style={{ height: 40 }} />
-                    </>
-                )}
-            </Animated.ScrollView>
-        </View>
-    );
+                    </View>}
+            </Animated.View>
+        </ScrollView>
+    </View>;
 }
 
-// ─── Styles ────────────────────────────────────────────────────────────────────
-const s = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: Colors.canvas,
-        ...(Platform.OS === 'web' ? { maxHeight: '100dvh', overflow: 'hidden' } : {}),
-    },
-
-    // Light editorial page header
-    pageHeader: {
-        backgroundColor: Colors.canvas,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: Spacing.sm,
-        paddingTop: Spacing.md,
-        paddingBottom: Spacing.md,
-        paddingHorizontal: Spacing.lg,
-        borderBottomWidth: 1,
-        borderBottomColor: Colors.borderDecorative,
-    },
-    pageHeaderNarrow: {
-        paddingHorizontal: Spacing.md,
-        paddingTop: Spacing.sm + 4,
-        paddingBottom: Spacing.sm + 4,
-    },
-    pageHeaderTop: {
-        flex: 1,
-        minWidth: 200,
-        gap: 3,
-    },
-    pageMetaRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: 8,
-    },
-    headerSub: {
-        ...TypeScale.eyebrow,
-        fontSize: 11,
-        color: Colors.textSecondary,
-        fontVariant: ['tabular-nums'],
-    },
-    zipChip: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 4,
-        backgroundColor: Colors.selectedBg,
-        borderWidth: 1,
-        borderColor: Colors.selectedBorder,
-        borderRadius: Radius.full,
-        paddingHorizontal: 8,
-        paddingVertical: 2,
-    },
-    zipChipText: {
-        fontFamily: FontFamily.sansSemiBold,
-        fontSize: 11,
-        color: Colors.primaryGreen,
-        fontVariant: ['tabular-nums'],
-    },
-    headerTitle: {
-        fontFamily: FontFamily.display,
-        fontSize: 28,
-        lineHeight: 34,
-        color: Colors.primaryGreen,
-    },
-    headerTitleNarrow: {
-        fontSize: 23,
-        lineHeight: 28,
-    },
-    headerActions: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: Spacing.xs + 2,
-    },
-    settingsBtn: {
-        width: 40, height: 40,
-        alignItems: 'center', justifyContent: 'center',
-        backgroundColor: Colors.surface,
-        borderRadius: 20,
-        borderWidth: 1, borderColor: Colors.borderDecorative,
-    },
-    workspaceBtn: {
-        flexDirection: 'row', alignItems: 'center', gap: 5,
-        backgroundColor: Colors.primaryGreen,
-        borderRadius: Radius.full,
-        minHeight: 40,
-        paddingVertical: 8, paddingHorizontal: 14,
-    },
-    workspaceBtnText: {
-        fontFamily: FontFamily.sansSemiBold,
-        fontSize: 12.5,
-        color: Colors.cream,
-    },
-
-    scroll: { paddingTop: Spacing.md, paddingBottom: Spacing.xl },
-
-    // Section header
-    sectionHeader: {
-        flexDirection: 'row', alignItems: 'center',
-        marginHorizontal: Spacing.md, marginTop: Spacing.lg, marginBottom: Spacing.sm, gap: 8,
-    },
-    sectionTitle: {
-        fontFamily: FontFamily.sansBold,
-        fontSize: 16,
-        color: Colors.textPrimary,
-        flex: 1,
-    },
-    countBadge: {
-        backgroundColor: Colors.primaryGreen, borderRadius: Radius.full,
-        paddingHorizontal: 9, paddingVertical: 2,
-    },
-    countText: {
-        fontFamily: FontFamily.sansBold,
-        fontSize: 11,
-        color: Colors.cream,
-        fontVariant: ['tabular-nums'],
-    },
-
-    // Week pills (horizontal scroll)
-    weekScroll: { paddingHorizontal: Spacing.md, gap: 10, paddingBottom: 4 },
-    weekPill: {
-        flexDirection: 'row', alignItems: 'flex-start', gap: 9,
-        borderRadius: Radius.md, padding: 12, minWidth: 164, maxWidth: 216, minHeight: 56,
-        borderWidth: 1,
-        ...Elevation.subtle,
-    },
-    weekPillDone: {
-        opacity: 0.72,
-    },
-    weekCheckCircle: {
-        width: 24, height: 24, borderRadius: 12,
-        alignItems: 'center', justifyContent: 'center',
-        backgroundColor: 'rgba(255,255,255,0.65)',
-        borderWidth: 1, borderColor: 'rgba(28,36,24,0.18)',
-        marginTop: 1,
-    },
-    weekCheckCircleDone: {
-        backgroundColor: Colors.primaryGreen,
-        borderColor: Colors.primaryGreen,
-    },
-    weekPillIconWrap: { marginTop: 2 },
-    weekPillBody: { flex: 1, gap: 2 },
-    weekPillLabel: {
-        fontFamily: FontFamily.sansBold,
-        fontSize: 10.5,
-        letterSpacing: 0.6,
-        textTransform: 'uppercase',
-    },
-    weekPillCrop: {
-        fontFamily: FontFamily.sansBold,
-        fontSize: 13.5,
-        color: Colors.textPrimary,
-    },
-    weekPillCropDone: {
-        textDecorationLine: 'line-through',
-        color: Colors.textSecondary,
-    },
-    weekPillDate: {
-        fontFamily: FontFamily.sansMedium,
-        fontSize: 11.5,
-        color: Colors.textSecondary,
-        fontVariant: ['tabular-nums'],
-    },
-
-    // Growing now
-    growList: { marginHorizontal: Spacing.md, gap: 10 },
-    growCard: {
-        flexDirection: 'row', gap: 12, backgroundColor: Colors.surface,
-        borderRadius: Radius.md, padding: 12,
-        borderWidth: 1, borderColor: Colors.borderDecorative,
-        ...Elevation.card,
-    },
-    growCardUrgent: {
-        borderColor: Colors.dangerText, backgroundColor: Colors.dangerBg,
-    },
-    growImg: { width: 60, height: 60, borderRadius: Radius.sm },
-    growImgPlaceholder: {
-        width: 60, height: 60, borderRadius: Radius.sm,
-        backgroundColor: Colors.inset,
-        alignItems: 'center', justifyContent: 'center',
-    },
-    growImgEmoji: { fontSize: 26 },
-    growBody: { flex: 1, gap: 2 },
-    growTopRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 },
-    growName: {
-        fontFamily: FontFamily.sansBold,
-        fontSize: 15,
-        color: Colors.primaryGreen,
-        flex: 1,
-    },
-    stageBadge: {
-        backgroundColor: Colors.selectedBg, borderRadius: Radius.full,
-        paddingHorizontal: 8, paddingVertical: 2,
-    },
-    stageBadgeUrgent: { backgroundColor: Colors.dangerBg, borderWidth: 1, borderColor: Colors.dangerText },
-    stageBadgeText: {
-        fontFamily: FontFamily.sansBold,
-        fontSize: 10,
-        color: Colors.primaryGreen,
-    },
-    stageBadgeTextUrgent: { color: Colors.dangerText },
-    growBed: {
-        fontFamily: FontFamily.sansMedium,
-        fontSize: 11,
-        color: Colors.textSecondary,
-        fontVariant: ['tabular-nums'],
-    },
-    growTip: {
-        fontFamily: FontFamily.sansRegular,
-        fontSize: 12.5,
-        color: Colors.textPrimary,
-        lineHeight: 18,
-        marginTop: 6,
-    },
-
-    // Coming up
-    upList: {
-        marginHorizontal: Spacing.md, backgroundColor: Colors.surface,
-        borderRadius: Radius.md, overflow: 'hidden',
-        borderWidth: 1, borderColor: Colors.borderDecorative,
-        ...Elevation.subtle,
-    },
-    upRow: {
-        flexDirection: 'row', alignItems: 'center', gap: 12,
-        paddingVertical: 11, paddingHorizontal: 14,
-        borderBottomWidth: 1, borderBottomColor: Colors.borderDecorative,
-    },
-    upIconBadge: {
-        width: 30, height: 30, borderRadius: 15,
-        alignItems: 'center', justifyContent: 'center',
-    },
-    upBody: { flex: 1 },
-    upCrop: {
-        fontFamily: FontFamily.sansSemiBold,
-        fontSize: 14,
-        color: Colors.textPrimary,
-    },
-    upSub: {
-        fontFamily: FontFamily.sansMedium,
-        fontSize: 11,
-        color: Colors.textSecondary,
-        marginTop: 1,
-    },
-    upDate: {
-        fontFamily: FontFamily.sansBold,
-        fontSize: 12,
-        color: Colors.primaryGreen,
-        fontVariant: ['tabular-nums'],
-    },
-
-    // Garden Health Hub CTA card
-    healthCardWrap: { marginHorizontal: Spacing.md, marginTop: Spacing.lg },
-    healthCard: {
-        backgroundColor: Colors.surface,
-        padding: 16,
-        borderRadius: Radius.md,
-        borderWidth: 1,
-        borderColor: Colors.borderDecorative,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        ...Elevation.card,
-    },
-    healthCardLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
-    healthIconWrap: {
-        width: 40, height: 40, borderRadius: 20,
-        backgroundColor: Colors.selectedBg,
-        alignItems: 'center', justifyContent: 'center',
-    },
-    healthCardTitle: {
-        fontFamily: FontFamily.sansBold,
-        fontSize: 14,
-        color: Colors.primaryGreen,
-    },
-    healthCardSub: {
-        fontFamily: FontFamily.sansRegular,
-        fontSize: 12,
-        color: Colors.textSecondary,
-        marginTop: 2,
-    },
-
-    // Empty state
-    emptySection: {
-        marginHorizontal: Spacing.md, alignItems: 'center', paddingVertical: 22,
-        backgroundColor: Colors.inset, borderRadius: Radius.md,
-        borderWidth: 1, borderColor: Colors.borderDecorative, gap: 8,
-    },
-    emptyMsg: {
-        fontFamily: FontFamily.sansRegular,
-        fontSize: 13,
-        color: Colors.textSecondary,
-        textAlign: 'center',
-        paddingHorizontal: 20,
-        lineHeight: 19,
-    },
-
-    // Loading
-    loadingWrap: { marginTop: 80, alignItems: 'center' },
-    loadingText: {
-        fontFamily: FontFamily.sansMedium,
-        fontSize: 14,
-        color: Colors.textSecondary,
-    },
-
-    // Full empty state (no crops at all)
-    fullEmpty: {
-        flex: 1, alignItems: 'center', justifyContent: 'center',
-        paddingHorizontal: Spacing.xl, paddingTop: 64, gap: Spacing.md,
-    },
-    fullEmptyIconWrap: {
-        width: 64, height: 64, borderRadius: 32,
-        backgroundColor: Colors.selectedBg,
-        alignItems: 'center', justifyContent: 'center',
-        borderWidth: 1, borderColor: Colors.borderDecorative,
-    },
-    fullEmptyTitle: {
-        fontFamily: FontFamily.display,
-        fontSize: 26,
-        lineHeight: 32,
-        color: Colors.primaryGreen,
-        textAlign: 'center',
-    },
-    fullEmptyBody: {
-        fontFamily: FontFamily.sansRegular,
-        fontSize: 15,
-        color: Colors.textSecondary,
-        textAlign: 'center',
-        lineHeight: 22,
-        maxWidth: 420,
-    },
-    fullEmptyBtn: { marginTop: Spacing.sm },
+const styles = StyleSheet.create({
+    page: { flex: 1, backgroundColor: Colors.canvas },
+    bounds: { alignSelf: 'center', width: '100%', maxWidth: 1280, gap: 24 },
+    title: { ...TypeScale.metric, color: Colors.deepForest },
+    start: { alignSelf: 'flex-start' },
+    split: { flexDirection: 'row' },
+    aside: { width: '34.375%' },
+    counter: { ...TypeScale.value, color: Colors.primaryGreen },
+    task: { minHeight: 48, paddingVertical: 8, gap: 12, flexDirection: 'row', alignItems: 'center',
+        borderTopWidth: 1, borderColor: Colors.borderDecorative },
+    action: { width: 132, flexDirection: 'row', alignItems: 'center', gap: 8 },
+    done: { color: Colors.textSecondary, textDecorationLine: 'line-through' },
+    date: { width: 92, textAlign: 'right' },
+    bed: { ...TypeScale.body, width: 72, color: Colors.textSecondary },
+    links: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap' },
+    growing: { borderTopWidth: 1, borderColor: Colors.borderDecorative, paddingTop: 12 },
+    stage: { ...TypeScale.action, color: Colors.primaryGreen, maxWidth: '40%' },
+    urgent: { color: Colors.dangerText },
 });

@@ -16,6 +16,7 @@
  *   4. Yield & ROI Forecast — season totals + per-crop breakdown
  */
 import { Platform, Image } from 'react-native';
+import { Asset } from 'expo-asset';
 import CROP_IMAGES from '../data/cropImages';
 
 // ─── HTML escaping helper ────────────────────────────────────────────────────
@@ -753,7 +754,7 @@ async function loadImageAsDataURL(cropId) {
         if (raw) {
             var bundledUri = typeof raw === 'string'
                 ? raw
-                : (raw.uri ?? (Image && typeof Image.resolveAssetSource === 'function' ? Image.resolveAssetSource(raw)?.uri : null) ?? null);
+                : raw.uri ?? Image.resolveAssetSource?.(raw)?.uri ?? Asset.fromModule(raw).uri;
             if (bundledUri) {
                 var bundledDataUrl = await imageToDataURL(bundledUri);
                 if (bundledDataUrl) return bundledDataUrl;

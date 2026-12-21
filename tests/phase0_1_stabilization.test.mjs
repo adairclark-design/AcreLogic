@@ -169,7 +169,12 @@ await test('Phase 1D: BedWorkspace, FamilyPlanner, ModeSelect, FarmPlanList, Vis
     assert.ok(/\bAlert\b/.test(vbl.slice(0, 1200)), 'VisualBedLayoutScreen must import Alert');
     assert.equal(vbl.includes('else onClearAll();'), false, 'Clear Map must never clear on cancel');
     assert.ok(vbl.includes('e.changedTouches?.[0] ?? e.touches?.[0] ?? e'));
-    assert.ok(vbl.includes('if (hasHydratedLayoutRef.current) saveBedLayout({ beds });'));
+    // The original empty array must never replace a saved garden on mount.
+    // A later user-initiated clear creates a different empty array and must save.
+    assert.match(vbl, /const initialBedsRef = useRef\(beds\)/);
+    assert.match(vbl, /if \(route\?\.params\?\.bedPlanJson \|\| beds === initialBedsRef\.current\) return;\s*saveBedLayout\(\{ beds, spaceJson: route\?\.params\?\.spaceJson, orientation: route\?\.params\?\.orientation \}\);/);
+    assert.equal(vbl.match(/\bsaveBedLayout\(/g)?.length, 1, 'All layout writes must pass the hydration and plan guards');
+    assert.match(vbl, /if \(!route\?\.params\?\.clearOnLoad && saved\?\.beds\?\.length\)/);
 
     const vg = read('src/screens/VegetableGridScreen.js');
     assert.ok(vg.includes('dtm: c.dtm,'));

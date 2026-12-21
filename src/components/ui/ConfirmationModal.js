@@ -39,6 +39,18 @@ export default function ConfirmationModal({
     onCancel,
 }) {
     const insets = useSafeAreaInsets();
+    const cancelRef = useRef(null);
+    const opener = useRef(null);
+    useEffect(() => {
+        if (!visible || Platform.OS !== 'web' || typeof document === 'undefined') return;
+        opener.current = document.activeElement;
+        const frame = requestAnimationFrame(() => cancelRef.current?.focus?.());
+        return () => {
+            cancelAnimationFrame(frame);
+            const previous = opener.current;
+            requestAnimationFrame(() => previous?.isConnected && previous.focus?.());
+        };
+    }, [visible]);
     const reducedMotion = useReducedMotion();
     const opacity = useRef(new Animated.Value(0)).current;
     const scale = useRef(new Animated.Value(0.96)).current;
@@ -119,6 +131,7 @@ export default function ConfirmationModal({
                                 />
                             ) : null}
                             <ActionButton
+                                buttonRef={cancelRef}
                                 label={cancelLabel}
                                 variant="ghost"
                                 onPress={onCancel}
@@ -141,7 +154,7 @@ const styles = StyleSheet.create({
     },
     backdrop: {
         ...StyleSheet.absoluteFillObject,
-        backgroundColor: 'rgba(26,46,15,0.52)',
+        backgroundColor: Colors.scrim,
     },
     card: {
         width: '100%',

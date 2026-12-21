@@ -8,7 +8,7 @@ import {
     View,
 } from 'react-native';
 import {
-    Colors,
+    Colors, PlanColors, PlanType,
     DURATION,
     Elevation,
     Radius,
@@ -20,6 +20,12 @@ import {
 import BotanicalIcon from './BotanicalIcon';
 
 const VARIANTS = {
+    plan: {
+        container: { backgroundColor: PlanColors.primaryGreen, borderColor: PlanColors.primaryGreen, borderRadius: Radius.control, ...Elevation.flat },
+        text: { ...PlanType.action, color: PlanColors.textInverse },
+        iconColor: PlanColors.textInverse,
+        spinnerColor: PlanColors.textInverse,
+    },
     primary: {
         container: { backgroundColor: Colors.primaryGreen, borderColor: Colors.primaryGreen, ...Elevation.subtle },
         text: { color: Colors.cream },
@@ -64,6 +70,7 @@ export default function ActionButton({
     style,
     textStyle,
     accessibilityLabel,
+    buttonRef,
 }) {
     const reducedMotion = useReducedMotion();
     const scale = useRef(new Animated.Value(1)).current;
@@ -81,7 +88,7 @@ export default function ActionButton({
 
     return (
         <Animated.View style={[fullWidth && styles.fullWidth, { transform: [{ scale }] }]}>
-            <TouchableOpacity
+            <TouchableOpacity ref={buttonRef}
                 onPress={isDisabled ? undefined : onPress}
                 onPressIn={handlePressIn}
                 onPressOut={handlePressOut}
@@ -120,7 +127,6 @@ export default function ActionButton({
                                 isDisabled && styles.disabledText,
                                 textStyle,
                             ]}
-                            numberOfLines={1}
                         >
                             {label}
                         </Text>
@@ -149,12 +155,14 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
     },
     content: {
+        maxWidth: "100%",
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
         gap: Spacing.sm,
     },
     label: {
+        flexShrink: 1,
         textAlign: 'center',
     },
     fullWidth: {

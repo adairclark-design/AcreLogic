@@ -1,6 +1,6 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Platform } from 'react-native';
-import { Colors, Spacing, Radius } from '../theme';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
+import { Colors, PlanType } from '../theme';
 
 /**
  * Global ErrorBoundary to catch rendering crashes and prevent
@@ -37,108 +37,33 @@ export default class ErrorBoundary extends React.Component {
 
     render() {
         if (this.state.hasError) {
-            // Render fallback UI
             return (
-                <ScrollView
-                    style={styles.scroll}
-                    contentContainerStyle={styles.container}
-                    showsVerticalScrollIndicator={false}
-                >
+                <ScrollView style={styles.page} contentContainerStyle={styles.center}>
                     <View style={styles.card}>
-                        <Text style={styles.title}>Something went wrong</Text>
-                        <Text style={styles.subtitle}>
-                            A rendering error occurred in this section of the app.
-                        </Text>
-                        
-                        <ScrollView style={styles.errorBox} contentContainerStyle={styles.errorBoxContent}>
-                            <Text style={styles.errorText}>
-                                {this.state.error && this.state.error.toString()}
-                            </Text>
-                            {this.state.errorInfo && (
-                                <Text style={styles.stackText}>
-                                    {this.state.errorInfo.componentStack}
-                                </Text>
-                            )}
-                        </ScrollView>
-
-                        <TouchableOpacity style={styles.button} onPress={this.handleReset}>
-                            <Text style={styles.buttonText}>Try Again</Text>
+                        <Text accessibilityRole="alert" style={styles.title}>This view couldn’t load</Text>
+                        <Text style={styles.body}>Return to the start to reopen your plan. This clears the last screen you visited and keeps your saved plans.</Text>
+                        {typeof __DEV__ !== 'undefined' && __DEV__ && (
+                            <Text selectable style={styles.details}>{String(this.state.error)}{this.state.errorInfo?.componentStack}</Text>
+                        )}
+                        <TouchableOpacity accessibilityRole="button" style={styles.button} onPress={this.handleReset}>
+                            <Text style={styles.label}>Return to start</Text>
                         </TouchableOpacity>
                     </View>
                 </ScrollView>
             );
         }
-
-        return this.props.children; 
+        return this.props.children;
     }
 }
 
 const styles = StyleSheet.create({
-    scroll: {
-        flex: 1,
-        backgroundColor: Colors.backgroundGrey,
-    },
-    container: {
-        flexGrow: 1,
-        backgroundColor: Colors.backgroundGrey,
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: Spacing.xl,
-    },
-    card: {
-        backgroundColor: Colors.white,
-        padding: Spacing.xl,
-        borderRadius: Radius.lg,
-        width: '100%',
-        maxWidth: 600,
-        maxHeight: Platform.OS === 'web' ? '90dvh' : '90%',
-        elevation: 4,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.1,
-        shadowRadius: 8,
-    },
-    title: {
-        fontSize: 22,
-        fontWeight: 'bold',
-        color: Colors.darkText,
-        marginBottom: Spacing.sm,
-    },
-    subtitle: {
-        fontSize: 16,
-        color: Colors.mutedText,
-        marginBottom: Spacing.lg,
-    },
-    errorBox: {
-        backgroundColor: '#FBE9E7',
-        borderRadius: Radius.md,
-        maxHeight: 250,
-        marginBottom: Spacing.xl,
-    },
-    errorBoxContent: {
-        padding: Spacing.md,
-    },
-    errorText: {
-        fontSize: 14,
-        color: '#D84315',
-        fontWeight: 'bold',
-        marginBottom: Spacing.sm,
-    },
-    stackText: {
-        fontSize: 12,
-        color: '#D84315',
-        fontFamily: 'monospace',
-    },
-    button: {
-        backgroundColor: Colors.primaryGreen,
-        paddingVertical: 12,
-        paddingHorizontal: 24,
-        borderRadius: Radius.md,
-        alignItems: 'center',
-    },
-    buttonText: {
-        color: Colors.white,
-        fontSize: 16,
-        fontWeight: 'bold',
-    },
+    page: { flex:1, backgroundColor:Colors.canvas },
+    center: { flexGrow:1, padding:24, alignItems:'center', justifyContent:'center' },
+    card: { width:'100%', maxWidth:480, padding:24, borderRadius:12, gap:16,
+        borderColor:Colors.borderDecorative, borderWidth:1, backgroundColor:Colors.surface },
+    title: { ...PlanType.title, color:Colors.textPrimary },
+    body: { ...PlanType.body, color:Colors.textSecondary },
+    details: { ...PlanType.caption, color:Colors.dangerText },
+    button: { minHeight:48, alignItems:'center', justifyContent:'center', borderRadius:8, backgroundColor:Colors.primaryGreen },
+    label: { ...PlanType.action, color:Colors.textInverse },
 });

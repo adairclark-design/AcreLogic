@@ -58,6 +58,25 @@ async function test(name, fn) {
 
 console.log('\nWave C — Full Visual Rollout');
 
+await test('Spatial screens use semantic colors and text or vector controls', () => {
+    const routes = [
+        'FarmDesignerScreen', 'BlockSetupWizard', 'BlockDetailScreen', 'BedWorkspaceScreen',
+        'BedMapScreen', 'BedDesignerSetupScreen', 'VisualBedLayoutScreen', 'FarmCanvasScreen',
+        'FarmSatelliteScreen',
+    ];
+    const files = routes.map(name => 'src/screens/' + name + '.js');
+    for (const rel of [...files, 'src/components/ui/Spatial.js']) {
+        const code = stripComments(read(rel));
+        assert.doesNotMatch(code, /#[a-f\d]{6}(?:[a-f\d]{2})?\b/i, rel);
+        assert.doesNotMatch(code, /[\u{1F300}-\u{1FAFF}]/u, rel);
+    }
+    const css = read('scripts/pwa-inject.js');
+    const rule = css.match(/\.mapboxgl-ctrl-group button\s*\{([^}]*)\}/)?.[1] ?? '';
+    for (const axis of ['width', 'height']) {
+        assert.match(rule, new RegExp('min-' + axis + ':\\s*48px'));
+    }
+});
+
 await test('All 21 Wave C screens adopt bundled typography, semantic surfaces, and ban LayoutAnimation', () => {
     for (const rel of WAVE_C_SCREENS) {
         const src = read(rel);
@@ -67,7 +86,11 @@ await test('All 21 Wave C screens adopt bundled typography, semantic surfaces, a
             `${rel} must use FontFamily or TypeScale`
         );
         assert.ok(
-            src.includes('Colors.canvas') || src.includes('Colors.surface'),
+            src.includes('Colors.canvas') || src.includes('Colors.surface') ||
+            (src.includes('<EntryPage ') && src.includes("from '../components/ui/Entry'") &&
+                /page: \{[^}]*backgroundColor: C.canvas/.test(read('src/components/ui/Entry.js'))) ||
+            (src.includes('style={m.page}') && src.includes("from '../components/ui/Market'") &&
+                /page: \{[^}]*backgroundColor: C.canvas/.test(read('src/components/ui/Market.js'))),
             `${rel} must use Colors.canvas or Colors.surface`
         );
         assert.equal(

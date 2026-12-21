@@ -2,7 +2,7 @@
  * ActionCalendar.js
  * ══════════════════
  * Chronological action calendar. Groups planting events by month → week,
- * rendered as compact 6-column chips.
+ * rendered as dated rows grouped by week.
  *
  * ─── TODAY-REBASE LOGIC ──────────────────────────────────────────────────────
  * If a crop's first sowing/indoor-start date is in the past, we shift it to
@@ -35,25 +35,10 @@
  * Succession rounds that land within MIN_SUCCESSION_GAP_DAYS of each other
  * are dropped.
  */
-import React from 'react';
-import { View, Text, ScrollView, StyleSheet, Platform, useWindowDimensions } from 'react-native';
-import { Colors, FontFamily, Typography, Spacing, Radius } from '../theme';
-
-// ─── Event type config ────────────────────────────────────────────────────────
-const EVENT_TYPES = {
-    indoor:    { emoji: '🌱', label: 'Start indoors',  color: '#2E7D32', bg: '#E8F5E9', border: '#A5D6A7' },
-    sow:       { emoji: '💧', label: 'Direct sow',     color: '#1565C0', bg: '#E3F2FD', border: '#90CAF9' },
-    buy_starts:{ emoji: '🛍️', label: 'Buy starts',    color: '#6A1B9A', bg: '#F3E5F5', border: '#CE93D8' },
-    transplant:{ emoji: '🌤', label: 'Transplant out', color: '#E65100', bg: '#FFF3E0', border: '#FFCC80' },
-    harvest:   { emoji: '✂️', label: 'Harvest',        color: '#BF360C', bg: '#FBE9E7', border: '#FFAB91' },
-};
-
-// ─── Start method badges ──────────────────────────────────────────────────────
-const START_METHOD = {
-    direct_sow:          { label: 'Direct Seed',        short: 'DS',  color: '#1565C0', bg: '#DDEEFF' },
-    indoor_recommended:  { label: 'Indoors Recommended', short: 'Rec', color: '#6A1B9A', bg: '#F3E5F5' },
-    indoor_essential:    { label: 'Indoors Essential',  short: 'Must', color: '#BF360C', bg: '#FBE9E7' },
-};
+import React, { useState } from 'react';
+import { View, Text, StyleSheet } from 'react-native';
+import { PlanColors as C } from '../theme';
+import { CropIdentity, DisclosureRow, MetricRow, Notice, Operation, ReportBody, s } from './ui/PlanLayout';
 
 // ─── Seed/tray helpers ────────────────────────────────────────────────────────
 function recommendTray(category, familySize = 0) {
@@ -98,10 +83,10 @@ function traysNeeded(seeds, tray) {
 function thinningNote(cropName, germRate) {
     const name = (cropName ?? '').toLowerCase();
     if (name.includes('beet') || name.includes('chard')) {
-        return '⚑ Beet/chard = cluster — thin to 1–2 plants';
+        return 'Beet/chard = cluster — thin to 1–2 plants';
     }
     if (seedsPerCell(germRate) > 1) {
-        return `⚑ Sow ${seedsPerCell(germRate)}/cell, thin to 1`;
+        return `Sow ${seedsPerCell(germRate)}/cell, thin to 1`;
     }
     return null;
 }
@@ -301,7 +286,7 @@ function auditCrop(c, firstFrost) {
 }
 
 // ─── Event extraction ─────────────────────────────────────────────────────────
-function extractEvents(crops, firstFrost) {
+export function extractEvents(crops, firstFrost) {
     const events = [];
 
     for (const rawCrop of crops) {
@@ -323,8 +308,7 @@ function extractEvents(crops, firstFrost) {
         const tray        = c.seedType === 'TP' ? recommendTray(category, c.familySize) : null;
         const traysCount  = tray && plantsToGrow > 0 ? traysNeeded(plantsToGrow, tray) : null;
         const thin        = (c.seedType === 'TP') ? thinningNote(c.cropName, germRate) : null;
-        const methodKey   = c.startMethod ?? 'direct_sow';
-        const displayName = c.variety ? `${c.cropName} · ${c.variety}` : c.cropName;
+
 
         const push = (dateRaw, type, roundLabel = null, extraProps = {}) => {
             const date = parseISO(dateRaw);
@@ -338,10 +322,10 @@ function extractEvents(crops, firstFrost) {
                 monthLabel: `${MONTH_NAMES[date.getMonth()]} ${date.getFullYear()}`,
                 weekLabel:  weekLabel(ws),
                 cropName:   c.cropName,
-                displayName,
+                cropId: c.cropId,
+                variety: c.variety,
                 type,
                 roundLabel,
-                methodKey,
                 wasRebased:       c._wasRebased ?? false,
                 rescuedViaNursery: c._rescuedViaNursery ?? false,
                 seeds:       hasSeedInfo ? seeds : null,
@@ -396,17 +380,17 @@ function groupEvents(events) {
 
         if (diffDaysVal < 0) {
             sectionKey   = '00_overdue';
-            sectionLabel = '⚠️ OVERDUE / ACT NOW';
+            sectionLabel = 'Overdue · Act now';
             weekKey      = '00_w';
-            weekLbl      = 'Missed within the last 3 weeks';
+            weekLbl      = 'Past due';
         } else if (diffDaysVal <= 7) {
             sectionKey   = '01_this_week';
-            sectionLabel = '📍 THIS WEEK';
+            sectionLabel = 'This week';
             weekKey      = '01_w';
             weekLbl      = 'Next 7 days';
         } else if (diffDaysVal <= 14) {
             sectionKey   = '02_next_week';
-            sectionLabel = '🗓 NEXT WEEK';
+            sectionLabel = 'Next week';
             weekKey      = '02_w';
             weekLbl      = '8 to 14 days out';
         } else {
@@ -435,428 +419,89 @@ function groupEvents(events) {
         }));
 }
 
-// ─── Chip component ───────────────────────────────────────────────────────────
-function EventChip({ ev, chipWidthStyle }) {
-    const t  = EVENT_TYPES[ev.type] ?? EVENT_TYPES.sow;
-    const sm = START_METHOD[ev.methodKey] ?? START_METHOD.direct_sow;
-
-    return (
-        <View style={[styles.chip, chipWidthStyle, { backgroundColor: t.bg, borderColor: t.border }]}>
-            {/* Top row: emoji + action label */}
-            <View style={styles.chipTop}>
-                <Text style={styles.chipEmoji}>{t.emoji}</Text>
-                <Text style={[styles.chipType, { color: t.color }]} numberOfLines={1}>
-                    {ev.roundLabel ? `${t.label} · ${ev.roundLabel}` : t.label}
-                </Text>
-            </View>
-
-            {/* Crop name */}
-            <Text style={[styles.chipCrop, { color: t.color }]} numberOfLines={2}>
-                {ev.displayName}
-            </Text>
-
-            {ev.rescuedViaNursery && ev.type === 'buy_starts' ? (
-                <View style={styles.nurseryBadge}>
-                    <Text style={styles.nurseryText}>🌿 Nursery only — seed start window passed</Text>
-                </View>
-            ) : ev.wasRebased && (ev.type === 'sow' || ev.type === 'indoor') ? (
-                <View style={styles.rebasedBadge}>
-                    <Text style={styles.rebasedText}>⏩ Shifted to today</Text>
-                </View>
-            ) : null}
-
-            {/* Seed count */}
-            {ev.seeds != null && ev.seeds > 0 ? (
-                <Text style={styles.chipSeeds}>🌾 {ev.seeds} seeds</Text>
-            ) : null}
-
-            {/* Plant count */}
-            {ev.plants != null && ev.plants > 0 ? (
-                <Text style={styles.chipSeeds}>🪴 {ev.plants} plants</Text>
-            ) : null}
-
-            {/* Tray / seeds-per-cell / thinning */}
-            {ev.seeds != null ? (
-                <View style={styles.chipExpanded}>
-                    {ev.tray ? (
-                        <Text style={styles.chipDetail}>
-                            📦 {ev.tray.label}
-                            {ev.traysCount != null
-                                ? ` · ${ev.traysCount} ${ev.tray.type === 'pot'
-                                    ? (ev.traysCount === 1 ? 'pot' : 'pots')
-                                    : (ev.traysCount === 1 ? 'tray' : 'trays')}`
-                                : ''}
-                        </Text>
-                    ) : null}
-                    {ev.perCell != null ? (
-                        <Text style={styles.chipDetail}>🔢 {ev.perCell}/cell</Text>
-                    ) : null}
-                    {ev.thinning ? (
-                        <Text style={[styles.chipDetail, { color: '#7A4500', fontStyle: 'italic' }]}>
-                            {ev.thinning}
-                        </Text>
-                    ) : null}
-                </View>
-            ) : null}
-        </View>
-    );
+function dateLabel(date) {
+    return date && Number.isFinite(date.getTime())
+        ? MONTH_NAMES[date.getMonth()].slice(0, 3) + ' ' + date.getDate()
+        : 'Unavailable';
 }
 
-// ─── Week and Month sections ──────────────────────────────────────────────────
-function WeekSection({ week, chipWidthStyle }) {
+function ActionRow({ event, week, compact }) {
+    const { seeds, plants, tray, traysCount, perCell, thinning, type } = event;
+    const unit = tray?.type === 'pot' ? 'pot' : 'tray';
+    const quantity = seeds ? seeds + ' seeds' : plants ? plants + ' plants' : null;
+    const equipment = [
+        tray?.label,
+        traysCount ? traysCount + ' ' + unit + (traysCount === 1 ? '' : 's') : null,
+        perCell ? perCell + ' per cell' : null,
+    ].filter(Boolean).join(' · ');
+    const rescue = event.rescuedViaNursery && type === 'buy_starts';
+    const shifted = event.wasRebased && (type === 'indoor' || type === 'sow');
     return (
-        <View style={styles.weekSection}>
-            <Text style={styles.weekLabel}>{week.weekLabel}</Text>
-            <View style={styles.chipGrid}>
-                {week.events.map((ev, i) => (
-                    <EventChip key={`${ev.weekKey}-${ev.displayName}-${ev.type}-${i}`} ev={ev} chipWidthStyle={chipWidthStyle} />
-                ))}
+        <View style={[s.entry, s.rule, compact && styles.stack]}>
+            <View style={[s.row, compact ? styles.between : styles.when]}>
+                <View style={s.flex}>
+                    <Text style={s.caption}>{week}</Text>
+                    <Text style={s.value}>{dateLabel(event.date)}</Text>
+                </View>
+                <View style={!compact && styles.action}>
+                    <Operation type={type} round={event.roundLabel} />
+                </View>
+            </View>
+            <View style={!compact && styles.crop}><CropIdentity crop={event} /></View>
+            <View style={!compact && styles.details}>
+                {!!quantity && <Text style={s.value}>{quantity}</Text>}
+                {!!equipment && <Text style={s.body}>{equipment}</Text>}
+                {!!thinning && <Text style={s.caption}>{thinning}</Text>}
+                {rescue && <Text style={styles.warning}>Nursery starts only. The seed window has passed.</Text>}
+                {shifted && <Text style={styles.warning}>Shifted to today</Text>}
             </View>
         </View>
     );
 }
 
-function MonthSection({ month, chipWidthStyle }) {
+export default function ActionCalendar({ crops, gardenProfile, ...body }) {
+    const [width, setWidth] = useState(0);
+    const compact = width < 740;
+    const frost = gardenProfile?.first_frost_date;
+    const months = gardenProfile ? groupEvents(extractEvents(crops, frost)) : [];
     return (
-        <View style={styles.monthSection}>
-            <Text style={[styles.monthLabel, month.isHighlight && { color: '#E65100' }]}>
-                {month.isHighlight ? month.monthLabel : month.monthLabel.toUpperCase()}
-            </Text>
-            <View style={[styles.monthDivider, month.isHighlight && { backgroundColor: '#E65100', opacity: 0.4 }]} />
-            {month.weeks.map(w => <WeekSection key={w.weekKey} week={w} chipWidthStyle={chipWidthStyle} />)}
-        </View>
+        <ReportBody {...body} view="calendar" onLayout={e => setWidth(e.nativeEvent.layout.width)}>
+            {!gardenProfile ? (
+                <Notice>Add a location to calculate seeding and transplant dates.</Notice>
+            ) : (
+                <>
+                    <MetricRow compact={compact} items={[
+                        ['Last frost', dateLabel(parseISO(String(gardenProfile.last_frost_date || '').slice(0, 10)))],
+                        ['First frost', dateLabel(parseISO(String(frost || '').slice(0, 10)))],
+                    ]} />
+                    {!months.length && <Notice>No calendar events found for these crops and dates.</Notice>}
+                    {months.map(month => (
+                        <View key={month.monthLabel} style={[s.sheet, compact && s.compact]}>
+                            <Text accessibilityRole="header" style={[s.heading, month.isHighlight && styles.highlight]}>
+                                {month.monthLabel}
+                            </Text>
+                            {month.weeks.map(week => week.events.map((event, i) => (
+                                <ActionRow key={week.weekKey + '-' + i} event={event} week={week.weekLabel} compact={compact} />
+                            )))}
+                        </View>
+                    ))}
+                    <DisclosureRow title="How dates and quantities are calculated">
+                        <Text style={s.body}>Seed quantities include a 20% buffer for pests, poor germination and seasonal losses.</Text>
+                        <Text style={s.body}>Dates use local frost estimates for {gardenProfile.address || 'your location'}. Adjust for weather. A shifted start also moves harvest and succession dates.</Text>
+                    </DisclosureRow>
+                </>
+            )}
+        </ReportBody>
     );
 }
 
-// ─── Legend ───────────────────────────────────────────────────────────────────
-function Legend() {
-    return (
-        <View>
-            <View style={[styles.legend, { marginBottom: Spacing.md }]}>
-                {Object.entries(EVENT_TYPES).map(([k, t]) => (
-                    <View key={k} style={[styles.legendItem, { backgroundColor: t.bg, borderColor: t.border }]}>
-                        <Text style={styles.legendEmoji}>{t.emoji}</Text>
-                        <Text style={[styles.legendText, { color: t.color }]}>{t.label}</Text>
-                    </View>
-                ))}
-            </View>
-        </View>
-    );
-}
-
-// ─── Main Component ───────────────────────────────────────────────────────────
-export default function ActionCalendar({ crops, gardenProfile }) {
-    const { width } = useWindowDimensions();
-    // 2 cols on <640px, 3 cols on 640-899px, 6 cols on >=900px
-    const chipWidthStyle = width < 640
-        ? { width: Platform.OS === 'web' ? 'calc(50% - 4px)' : '48.5%' }
-        : width < 900
-            ? { width: Platform.OS === 'web' ? 'calc(33.33% - 5.34px)' : '31.8%' }
-            : { width: Platform.OS === 'web' ? 'calc(16.66% - 6.67px)' : '15.5%' };
-    if (!gardenProfile) {
-        return (
-            <View style={styles.emptyState}>
-                <Text style={styles.emptyEmoji}>📍</Text>
-                <Text style={styles.emptyTitle}>Add your location to unlock the calendar</Text>
-                <Text style={styles.emptySub}>We need frost dates to calculate seeding and transplant dates.</Text>
-            </View>
-        );
-    }
-
-    // first_frost_date comes from gardenProfile (the raw API object)
-    const firstFrost = gardenProfile.first_frost_date ?? null;
-
-    const events = extractEvents(crops, firstFrost);
-
-    if (events.length === 0) {
-        return (
-            <View style={styles.emptyState}>
-                <Text style={styles.emptyEmoji}>🗓</Text>
-                <Text style={styles.emptyTitle}>No calendar events found</Text>
-                <Text style={styles.emptySub}>Select crops with planting date data to populate the calendar.</Text>
-            </View>
-        );
-    }
-
-    const grouped = groupEvents(events);
-
-    // Compute banner states
-    const todayISO = isoDate(new Date());
-    const hasRebased  = (crops ?? []).some(c => {
-        const a = c.indoorSeedDateRaw ?? c.directSowDateRaw;
-        return a && a < todayISO;
-    });
-    const hasMuted    = (crops ?? []).some(c => c._mute);
-    const hasNursery  = (crops ?? []).some(c => c._rescuedViaNursery);
-
-    return (
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.container}>
-            {/* Frost date banner */}
-            <View style={styles.frostBanner}>
-                <Text style={styles.frostText}>
-                    🗓 Based on last frost {gardenProfile.last_frost_date ?? 'date'} · {gardenProfile.address ?? 'your location'}
-                    {firstFrost ? `  ·  First frost ${firstFrost}` : ''}
-                </Text>
-            </View>
-
-            {/* Rebase notice */}
-            {hasRebased ? (
-                <View style={styles.rebaseBanner}>
-                    <Text style={styles.rebaseBannerText}>
-                        ⏩ Some planting windows were in the past. Dates have been shifted to start today — harvest and succession rounds adjusted accordingly.
-                    </Text>
-                </View>
-            ) : null}
-
-            {/* Nursery-rescue notice */}
-            {hasNursery ? (
-                <View style={styles.nurseryBanner}>
-                    <Text style={styles.nurseryBannerText}>
-                        🛍 One or more crops can no longer be started from seed in time. Their indoor-start chips have been replaced with "Buy Starts" reminders timed to your transplant window.
-                    </Text>
-                </View>
-            ) : null}
-
-            {/* Seed quantity disclaimer */}
-            <View style={styles.disclaimer}>
-                <Text style={styles.disclaimerText}>
-                    📊 Seed quantities include a 20% buffer for pest pressure, poor germination, and seasonal losses.
-                </Text>
-            </View>
-
-            <Legend />
-
-            {grouped.map(m => <MonthSection key={m.monthLabel} month={m} chipWidthStyle={chipWidthStyle} />)}
-
-            <View style={styles.footer}>
-                <Text style={styles.footerText}>
-                    🌱 Dates are estimates based on your local frost calendar. Adjust based on real-time weather.
-                </Text>
-            </View>
-        </ScrollView>
-    );
-}
-
-// ─── Styles ───────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
-    container: {
-        paddingHorizontal: Spacing.md,
-        paddingTop: Spacing.md,
-        paddingBottom: 180,
-    },
-
-    frostBanner: {
-        backgroundColor: Colors.primaryGreen,
-        borderRadius: Radius.md,
-        paddingVertical: 7,
-        paddingHorizontal: 12,
-        marginBottom: 6,
-    },
-    frostText: {
-        color: '#fff',
-        fontSize: 13,
-        fontWeight: '600',
-        textAlign: 'center',
-    },
-
-    rebaseBanner: {
-        backgroundColor: '#FFF8E1',
-        borderRadius: Radius.sm,
-        borderLeftWidth: 3,
-        borderLeftColor: '#F9A825',
-        paddingVertical: 7,
-        paddingHorizontal: 10,
-        marginBottom: 6,
-    },
-    rebaseBannerText: {
-        fontSize: 12,
-        color: '#6D4C00',
-        lineHeight: 16,
-        fontStyle: 'italic',
-    },
-
-    nurseryBanner: {
-        backgroundColor: '#F3E5F5',
-        borderRadius: Radius.sm,
-        borderLeftWidth: 3,
-        borderLeftColor: '#6A1B9A',
-        paddingVertical: 7,
-        paddingHorizontal: 10,
-        marginBottom: 6,
-    },
-    nurseryBannerText: {
-        fontSize: 12,
-        color: '#4A0072',
-        lineHeight: 16,
-        fontStyle: 'italic',
-    },
-
-    disclaimer: {
-        backgroundColor: 'rgba(45,79,30,0.07)',
-        borderRadius: Radius.sm,
-        borderLeftWidth: 3,
-        borderLeftColor: Colors.primaryGreen,
-        paddingVertical: 6,
-        paddingHorizontal: 10,
-        marginBottom: Spacing.md,
-    },
-    disclaimerText: {
-        fontSize: 12,
-        color: Colors.primaryGreen,
-        lineHeight: 16,
-        fontStyle: 'italic',
-    },
-
-    legend: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 5,
-        marginBottom: 6,
-    },
-    legendItem: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 3,
-        paddingVertical: 3,
-        paddingHorizontal: 7,
-        borderRadius: Radius.full,
-        borderWidth: 1,
-    },
-    legendEmoji: { fontSize: 11 },
-    legendText:  { fontSize: 11, fontWeight: '500' },
-
-    monthSection: { marginBottom: Spacing.xl },
-    monthLabel: {
-        fontSize: Typography.lg,
-        fontWeight: Typography.bold,
-        color: Colors.primaryGreen,
-        letterSpacing: 1.5,
-        marginBottom: 5,
-    },
-    monthDivider: {
-        height: 2,
-        backgroundColor: Colors.primaryGreen,
-        borderRadius: 1,
-        marginBottom: Spacing.sm,
-        opacity: 0.25,
-    },
-
-    weekSection: { marginBottom: Spacing.sm },
-    weekLabel: {
-        fontSize: Typography.xs,
-        fontWeight: Typography.semiBold,
-        color: Colors.mutedText,
-        textTransform: 'uppercase',
-        letterSpacing: 0.8,
-        marginBottom: 5,
-        paddingLeft: 2,
-    },
-
-    chipGrid: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 8,
-    },
-    chip: {
-        borderRadius: 6,
-        borderWidth: 1,
-        padding: 8,
-    },
-    chipTop: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 4,
-        marginBottom: 3,
-    },
-    chipEmoji:  { fontSize: 12 },
-    chipType: {
-        fontSize: 11,
-        fontWeight: '700',
-        textTransform: 'uppercase',
-        letterSpacing: 0.2,
-        flex: 1,
-    },
-    chipCrop: {
-        fontSize: 12.5,
-        fontWeight: '700',
-        lineHeight: 16,
-        marginBottom: 4,
-    },
-
-    nurseryBadge: {
-        backgroundColor: '#EDE7F6',
-        borderRadius: 3,
-        paddingHorizontal: 4,
-        paddingVertical: 2,
-        marginBottom: 3,
-        alignSelf: 'flex-start',
-    },
-    nurseryText: {
-        fontSize: 11,
-        color: '#4A0072',
-        fontWeight: '700',
-    },
-    rebasedBadge: {
-        backgroundColor: '#FFF3CD',
-        borderRadius: 3,
-        paddingHorizontal: 3,
-        paddingVertical: 1,
-        marginBottom: 2,
-        alignSelf: 'flex-start',
-    },
-    rebasedText: {
-        fontSize: 10,
-        color: '#7A4500',
-        fontWeight: '700',
-    },
-
-    methodBadge: {
-        alignSelf: 'flex-start',
-        paddingHorizontal: 4,
-        paddingVertical: 1,
-        borderRadius: 3,
-        marginBottom: 2,
-    },
-    methodText: {
-        fontSize: 9,
-        fontWeight: '800',
-        letterSpacing: 0.2,
-    },
-    chipSeeds: {
-        fontSize: 12,
-        color: '#333',
-        lineHeight: 16,
-    },
-    chipExpanded: {
-        marginTop: 4,
-        paddingTop: 4,
-        borderTopWidth: StyleSheet.hairlineWidth,
-        borderTopColor: 'rgba(0,0,0,0.1)',
-        gap: 2,
-    },
-    chipDetail: {
-        fontSize: 11.5,
-        color: '#444',
-        lineHeight: 15,
-    },
-
-    emptyState: {
-        flex: 1, alignItems: 'center', justifyContent: 'center',
-        padding: Spacing.xl * 2,
-    },
-    emptyEmoji:  { fontSize: 48, marginBottom: 16 },
-    emptyTitle: {
-        fontFamily: FontFamily.display, fontSize: Typography.lg,
-        color: Colors.primaryGreen, textAlign: 'center', marginBottom: 10,
-    },
-    emptySub: {
-        fontFamily: FontFamily.sansRegular, fontSize: Typography.sm, color: Colors.textSecondary,
-        textAlign: 'center', lineHeight: 20,
-    },
-
-    footer:     { paddingTop: Spacing.md, paddingBottom: Spacing.sm },
-    footerText: {
-        fontFamily: FontFamily.sansMedium, fontSize: Typography.xs, color: Colors.textSecondary,
-        textAlign: 'center', fontStyle: 'italic',
-    },
+    stack: { flexDirection: 'column', alignItems: 'stretch' },
+    between: { justifyContent: 'space-between' },
+    when: { flex: 40 },
+    action: { flex: 1.2 },
+    crop: { flex: 29 },
+    details: { flex: 31 },
+    warning: { ...s.caption, color: C.warningText },
+    highlight: { color: C.primaryGreen },
 });

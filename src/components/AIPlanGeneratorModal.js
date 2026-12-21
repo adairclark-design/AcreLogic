@@ -1,3 +1,4 @@
+import BotanicalIcon from './ui/BotanicalIcon';
 /**
  * AIPlanGeneratorModal
  * ════════════════════
@@ -50,8 +51,12 @@ export default function AIPlanGeneratorModal({ visible, farmProfile, frostFreeDa
         }
     }, [visible, reducedMotion]);
 
-    // Pulse animation for the thinking indicator
+    // Pulse only while the progress panel is visible.
     useEffect(() => {
+        if (!visible || reducedMotion) {
+            pulseAnim.setValue(1);
+            return;
+        }
         if (phase === 'thinking' || phase === 'mapping' || phase === 'applying') {
             const pulse = Animated.loop(
                 Animated.sequence([
@@ -62,7 +67,7 @@ export default function AIPlanGeneratorModal({ visible, farmProfile, frostFreeDa
             pulse.start();
             return () => pulse.stop();
         }
-    }, [phase]);
+    }, [phase, visible, reducedMotion, pulseAnim]);
 
     const effectiveMemberCount = customCount ? parseInt(customCount) || memberCount : memberCount;
 
@@ -162,7 +167,7 @@ export default function AIPlanGeneratorModal({ visible, farmProfile, frostFreeDa
         }
     }, [farmProfile, frostFreeDays, effectiveMemberCount]);
 
-    const RATING_ICONS = { thinking: '🤖', mapping: '🌱', applying: '📋', done: '✅', error: '⚠️' };
+    const phaseIcons = { thinking: 'cpu', mapping: 'map', applying: 'clipboard' };
 
     return (
         <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
@@ -175,17 +180,17 @@ export default function AIPlanGeneratorModal({ visible, farmProfile, frostFreeDa
 
                 {/* Header */}
                 <View style={styles.header}>
-                    <Text style={styles.headerIcon}>🤖</Text>
+                    <BotanicalIcon name="grid" color={Colors.primaryGreen} />
                     <View style={styles.headerText}>
                         <Text style={styles.title}>AI Plan Generator</Text>
-                        <Text style={styles.subtitle}>Gemini designs your farm block CSA plan</Text>
+                        <Text style={styles.subtitle}>Plan eight beds for weekly CSA shares</Text>
                     </View>
-                    <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-                        <Text style={styles.closeBtnText}>✕</Text>
+                    <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel="Close plan generator" style={styles.closeBtn}>
+                        <BotanicalIcon name="x" color={Colors.primaryGreen} />
                     </TouchableOpacity>
                 </View>
 
-                <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>
+                <ScrollView style={styles.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
                     {phase === 'idle' && (
                         <>
                             <Text style={styles.label}>How many CSA members are you planning for?</Text>
@@ -205,9 +210,9 @@ export default function AIPlanGeneratorModal({ visible, farmProfile, frostFreeDa
 
                             {/* Custom count input */}
                             <View style={styles.customRow}>
-                                <Text style={styles.customLabel}>Or enter custom:</Text>
+                                <Text style={styles.customLabel}>Custom count</Text>
                                 <TextInput
-                                    style={styles.customInput}
+                                    style={styles.customInput} accessibilityLabel="Custom member count"
                                     value={customCount}
                                     onChangeText={setCustomCount}
                                     keyboardType="numeric"
@@ -219,21 +224,21 @@ export default function AIPlanGeneratorModal({ visible, farmProfile, frostFreeDa
 
                             <View style={styles.infoRow}>
                                 <Text style={styles.infoText}>
-                                    ✦ AI will select crops optimized for yield, variety, and {effectiveMemberCount} weekly shares
+                                    Plan for {effectiveMemberCount} weekly shares with a mix of crops.
                                 </Text>
                             </View>
 
                             <TouchableOpacity style={[styles.generateBtn, Shadows.button]} onPress={handleGenerate}>
-                                <Text style={styles.generateBtnText}>🌱 Generate My Farm Plan</Text>
+                                <Text style={styles.generateBtnText}>Generate farm plan</Text>
                             </TouchableOpacity>
                         </>
                     )}
 
                     {(phase === 'thinking' || phase === 'mapping' || phase === 'applying') && (
                         <View style={styles.progressView}>
-                            <Animated.Text style={[styles.progressIcon, { opacity: pulseAnim }]}>
-                                {RATING_ICONS[phase] ?? '🤖'}
-                            </Animated.Text>
+                            <Animated.View style={{ opacity: pulseAnim }}>
+                                <BotanicalIcon name={phaseIcons[phase]} color={Colors.primaryGreen} size={28} />
+                            </Animated.View>
                             <ActivityIndicator color={Colors.primaryGreen} size="large" style={{ marginVertical: 12 }} />
                             <Text style={styles.progressMsg}>{statusMsg}</Text>
                             <Text style={styles.progressHint}>This takes 10–20 seconds ·  Powered by Gemini</Text>
@@ -242,7 +247,7 @@ export default function AIPlanGeneratorModal({ visible, farmProfile, frostFreeDa
 
                     {phase === 'done' && planSummary && (
                         <View style={styles.resultView}>
-                            <Text style={styles.resultTitle}>✅ Plan Applied!</Text>
+                            <Text style={styles.resultTitle}>Plan applied</Text>
                             {planSummary.csa_notes ? (
                                 <View style={styles.notesCard}>
                                     <Text style={styles.notesText}>"{planSummary.csa_notes}"</Text>
@@ -262,7 +267,7 @@ export default function AIPlanGeneratorModal({ visible, farmProfile, frostFreeDa
 
                     {phase === 'error' && (
                         <View style={styles.errorView}>
-                            <Text style={styles.errorIcon}>⚠️</Text>
+                            <BotanicalIcon name="alert-circle" color={Colors.dangerText} />
                             <Text style={styles.errorTitle}>Plan generation failed</Text>
                             <Text style={styles.errorMsg}>{errorMsg}</Text>
                             <TouchableOpacity style={styles.retryBtn} onPress={() => setPhase('idle')}>
@@ -279,13 +284,13 @@ export default function AIPlanGeneratorModal({ visible, farmProfile, frostFreeDa
 }
 
 const styles = StyleSheet.create({
-    scrim: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 20 },
+    scrim: { ...StyleSheet.absoluteFillObject, backgroundColor: Colors.scrim, zIndex: 20 },
     sheet: {
-        position: 'absolute', bottom: 0, left: 0, right: 0,
+        position: 'absolute', bottom: 0, width:"100%", maxWidth:560, alignSelf:"center",
         backgroundColor: Colors.surface,
-        borderTopLeftRadius: 24, borderTopRightRadius: 24,
+        borderTopLeftRadius: 16, borderTopRightRadius: 16,
         borderTopWidth: 1, borderColor: Colors.borderDecorative,
-        zIndex: 21, paddingBottom: 36, maxHeight: '85%',
+        zIndex: 21, paddingBottom: 12, maxHeight: '85%',
         ...Elevation.modal,
     },
     handle: { width: 40, height: 4, backgroundColor: Colors.borderDecorative, borderRadius: 2, alignSelf: 'center', marginTop: 10, marginBottom: 4 },
@@ -295,28 +300,28 @@ const styles = StyleSheet.create({
     headerText: { flex: 1, gap: 2 },
     title: { fontFamily: FontFamily.display, fontSize: 20, color: Colors.primaryGreen },
     subtitle: { fontFamily: FontFamily.sansMedium, fontSize: 12, color: Colors.textSecondary },
-    closeBtn: { width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(45,79,30,0.1)', alignItems: 'center', justifyContent: 'center' },
+    closeBtn: { width: 44, height: 44, borderRadius: 8, backgroundColor: Colors.inset, alignItems: 'center', justifyContent: 'center' },
     closeBtnText: { fontSize: 12, color: Colors.primaryGreen },
 
     body: { paddingHorizontal: Spacing.lg },
 
     label: { fontSize: Typography.base ?? 15, fontWeight: '600', color: Colors.primaryGreen, marginTop: Spacing.lg, marginBottom: Spacing.sm },
 
-    presets: { flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.sm },
-    presetBtn: { flex: 1, paddingVertical: 10, borderRadius: Radius.sm, backgroundColor: 'rgba(45,79,30,0.06)', borderWidth: 1.5, borderColor: 'rgba(45,79,30,0.15)', alignItems: 'center' },
+    presets: { flexWrap:"wrap", flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.sm },
+    presetBtn: { minHeight:44, justifyContent:"center", flex: 1, paddingVertical: 10, borderRadius: Radius.sm, backgroundColor: Colors.inset, borderWidth: 1.5, borderColor: Colors.borderControl, alignItems: 'center' },
     presetBtnActive: { backgroundColor: Colors.primaryGreen, borderColor: Colors.primaryGreen },
     presetText: { fontSize: Typography.sm ?? 14, fontWeight: '700', color: Colors.primaryGreen },
-    presetTextActive: { color: Colors.cream ?? '#FFF8F0' },
+    presetTextActive: { color: Colors.textInverse },
 
     customRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, marginBottom: Spacing.sm },
     customLabel: { fontSize: Typography.sm ?? 14, color: Colors.mutedText },
-    customInput: { flex: 1, borderWidth: 1.5, borderColor: 'rgba(45,79,30,0.2)', borderRadius: Radius.sm, padding: 8, fontSize: Typography.base ?? 15, color: Colors.primaryGreen, textAlign: 'center' },
+    customInput: { minHeight:44, flex: 1, borderWidth: 1.5, borderColor: Colors.borderControl, borderRadius: Radius.sm, padding: 8, fontSize: 16, color: Colors.primaryGreen, textAlign: 'center' },
 
-    infoRow: { backgroundColor: 'rgba(45,79,30,0.06)', borderRadius: Radius.sm, padding: Spacing.sm, marginBottom: Spacing.lg },
+    infoRow: { backgroundColor: Colors.inset, borderRadius: Radius.sm, padding: Spacing.sm, marginBottom: Spacing.lg },
     infoText: { fontSize: Typography.xs ?? 11, color: Colors.primaryGreen, lineHeight: 16 },
 
     generateBtn: { backgroundColor: Colors.primaryGreen, paddingVertical: 16, borderRadius: Radius.md, alignItems: 'center' },
-    generateBtnText: { color: Colors.cream ?? '#FFF8F0', fontSize: Typography.md ?? 16, fontWeight: '700', letterSpacing: 1 },
+    generateBtnText: { color: Colors.textInverse, fontSize: Typography.md ?? 16, fontWeight: '700', letterSpacing: 1 },
 
     progressView: { alignItems: 'center', paddingVertical: 40, gap: 6 },
     progressIcon: { fontSize: 48 },
@@ -325,18 +330,18 @@ const styles = StyleSheet.create({
 
     resultView: { paddingTop: Spacing.lg, gap: Spacing.sm },
     resultTitle: { fontSize: Typography.lg ?? 18, fontWeight: '700', color: Colors.primaryGreen },
-    notesCard: { backgroundColor: 'rgba(45,79,30,0.06)', borderRadius: Radius.sm, padding: Spacing.sm },
+    notesCard: { backgroundColor: Colors.inset, borderRadius: Radius.sm, padding: Spacing.sm },
     notesText: { fontSize: Typography.sm ?? 14, color: Colors.primaryGreen, fontStyle: 'italic', lineHeight: 20 },
-    resultRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: 'rgba(45,79,30,0.07)' },
+    resultRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: Colors.borderDecorative },
     resultBedNum: { fontSize: Typography.sm ?? 14, fontWeight: '700', color: Colors.burntOrange, width: 44 },
     resultCrops: { flex: 1, fontSize: Typography.sm ?? 14, color: Colors.primaryGreen },
     doneBtn: { backgroundColor: Colors.primaryGreen, paddingVertical: 14, borderRadius: Radius.md, alignItems: 'center', marginTop: Spacing.md },
-    doneBtnText: { color: Colors.cream ?? '#FFF8F0', fontSize: Typography.base ?? 15, fontWeight: '700', letterSpacing: 1 },
+    doneBtnText: { color: Colors.textInverse, fontSize: Typography.base ?? 15, fontWeight: '700', letterSpacing: 1 },
 
     errorView: { alignItems: 'center', paddingVertical: 40, gap: 8 },
     errorIcon: { fontSize: 40 },
-    errorTitle: { fontSize: Typography.lg ?? 18, fontWeight: '700', color: '#C62828' },
+    errorTitle: { fontSize: Typography.lg ?? 18, fontWeight: '700', color: Colors.dangerText },
     errorMsg: { fontSize: Typography.sm ?? 14, color: Colors.mutedText, textAlign: 'center', paddingHorizontal: 16 },
-    retryBtn: { backgroundColor: 'rgba(45,79,30,0.1)', paddingVertical: 10, paddingHorizontal: 24, borderRadius: Radius.full, marginTop: 8 },
+    retryBtn: { minHeight:44, justifyContent:"center", backgroundColor: Colors.inset, paddingVertical: 10, paddingHorizontal: 24, borderRadius: Radius.full, marginTop: 8 },
     retryBtnText: { color: Colors.primaryGreen, fontWeight: '700' },
 });

@@ -349,19 +349,21 @@ export function savedAgoLabel() {
 // ─── Field Journal ────────────────────────────────────────────────────────────
 
 /**
- * Load journal entries from localStorage.
+ * Pass an active plan ID for the journal view. Untagged legacy notes stay
+ * readable. Internal mutations always load the whole store to avoid data loss.
  * @returns {Array} [{ id, date, bedTag, text, createdAt }]
  */
-export function loadJournalEntries() {
+export function loadJournalEntries(planId) {
     try {
         if (typeof localStorage === 'undefined') return [];
-        return JSON.parse(localStorage.getItem(KEYS.JOURNAL_ENTRIES) ?? '[]');
+        const entries = JSON.parse(localStorage.getItem(KEYS.JOURNAL_ENTRIES) ?? '[]');
+        return planId === undefined ? entries : entries.filter(row => row.planId == null || row.planId === planId);
     } catch { return []; }
 }
 
 /**
  * Save a new journal entry.
- * @param {{ bedTag: string|null, text: string, date?: string, harvestId?: string }} entry
+ * @param {{ planId?: string|null, bedTag: string|null, text: string, date?: string, harvestId?: string }} entry
  */
 export function saveJournalEntry(entry) {
     try {
@@ -369,6 +371,7 @@ export function saveJournalEntry(entry) {
         const existing = loadJournalEntries();
         const newEntry = {
             id: `je_${Date.now()}`,
+            planId: entry.planId ?? null,
             date: entry.date || new Date().toISOString(),
             bedTag: entry.bedTag ?? null,
             text: entry.text,
@@ -434,9 +437,12 @@ export function loadBedLayout() {
 
 // ─── Actual Harvest Log ──────────────────────────────────────────────────────
 
-export function loadActualHarvests() {
+export function loadActualHarvests(planId) {
     if (!isWeb) return [];
-    try { return JSON.parse(_getItem(KEYS.ACTUAL_HARVESTS) ?? '[]'); }
+    try {
+        const entries = JSON.parse(_getItem(KEYS.ACTUAL_HARVESTS) ?? '[]');
+        return planId === undefined ? entries : entries.filter(row => row.planId == null || row.planId === planId);
+    }
     catch { return []; }
 }
 
@@ -460,12 +466,13 @@ export function loadActualHarvests() {
  *   issueNote: string,           // Free-text explanation (optional)
  * }
  */
-export function saveActualHarvest({ bedNum, cropId, cropName, actualLbs, harvestUnit = 'lbs', hasIssue = false, issueCategories = [], issueNote = '', date = null }) {
+export function saveActualHarvest({ planId = null, bedNum, cropId, cropName, actualLbs, harvestUnit = 'lbs', hasIssue = false, issueCategories = [], issueNote = '', date = null }) {
     try {
         const existing = loadActualHarvests();
         const entry = {
             id: `ah_${Date.now()}`,
             date: date || new Date().toISOString(),
+            planId,
             bedNum,
             cropId: cropId ?? null,
             cropName,

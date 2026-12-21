@@ -5,7 +5,6 @@
  * farm tasks due in the next 7 days, derived from calendarEntries.
  *
  * Actions are grouped by day and color-coded by type:
- *   SEED → 🌱  TRANSPLANT → 🪴  HARVEST → ✂️  TURN → 🔄
  */
 import React, { useState, useRef, useEffect } from 'react';
 import {
@@ -16,11 +15,11 @@ import { Colors, Elevation, FontFamily, Spacing, Radius, animateTiming, useReduc
 import { BotanicalIcon } from './ui';
 
 const ACTION_META = {
-    SEED: { icon: '🌱', color: '#C8E6C9', text: '#1B5E20', label: 'Seed' },
-    TRANSPLANT: { icon: '🪴', color: '#FFF9C4', text: '#F57F17', label: 'Transplant' },
-    HARVEST: { icon: '✂️', color: '#FFCCBC', text: '#BF360C', label: 'Harvest' },
-    TURN: { icon: '🔄', color: '#B2EBF2', text: '#006064', label: 'Bed Turn' },
-    DEFAULT: { icon: '📋', color: '#E0E0E0', text: '#424242', label: 'Task' },
+    SEED: { icon: 'feather', color: Colors.successBg, text: Colors.successText, label: 'Seed' },
+    TRANSPLANT: { icon: 'sun', color: Colors.warningBg, text: Colors.warningText, label: 'Transplant' },
+    HARVEST: { icon: 'scissors', color: Colors.accentSoft, text: Colors.accentText, label: 'Harvest' },
+    TURN: { icon: 'refresh-cw', color: Colors.infoBg, text: Colors.infoText, label: 'Bed Turn' },
+    DEFAULT: { icon: 'clipboard', color: Colors.inset, text: Colors.textPrimary, label: 'Task' },
 };
 
 const DISMISS_KEY = 'acrelogic_week_card_dismissed';
@@ -131,7 +130,7 @@ export default function ActionThisWeekCard({ calendarEntries = [] }) {
                             const meta = ACTION_META[entry.action_type] ?? ACTION_META.DEFAULT;
                             return (
                                 <View key={i} style={[styles.taskPill, { backgroundColor: meta.color }]}>
-                                    <Text style={styles.taskIcon}>{meta.icon}</Text>
+                                    <BotanicalIcon name={meta.icon} color={meta.text} size={16} />
                                     <View style={styles.taskText}>
                                         <Text style={[styles.taskType, { color: meta.text }]}>{meta.label}</Text>
                                         <Text style={styles.taskCrop} numberOfLines={1}>{entry.crop_name ?? ''}</Text>

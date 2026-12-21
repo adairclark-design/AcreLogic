@@ -1,33 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-    View,
-    Text,
-    StyleSheet,
-    TouchableOpacity,
-    Animated,
-    ImageBackground,
-    TextInput,
-    ScrollView,
-    ActivityIndicator,
-    Platform,
-} from 'react-native';
+import { View, Text, StyleSheet, Animated, TextInput, ActivityIndicator, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from '../components/LinearGradient';
-import {
-    Colors,
-    DURATION,
-    Elevation,
-    FontFamily,
-    Radius,
-    Spacing,
-    TypeScale,
-    animateTiming,
-    useReducedMotion,
-} from '../theme';
+import { PlanColors as Colors, PlanType as TypeScale, animateTiming, DURATION, useReducedMotion } from '../theme';
+import { EntryPage, ClimateNotice, Link, e } from '../components/ui/Entry';
 import { fetchFarmProfile, fetchFarmProfileByCoords } from '../services/climateService';
 import { createFarmPlan as createDbFarmPlan } from '../services/database';
 import { saveFarmProfile, saveSharedLocation, savePlanId, createFarmPlan as createLocalPlan } from '../services/persistence';
-import { ActionButton, BotanicalIcon, SurfaceCard } from '../components/ui';
+import { ActionButton, BotanicalIcon } from '../components/ui';
 
 // ─── Site Profile Card ────────────────────────────────────────────────────────
 const SiteProfileCard = ({ profile, visible }) => {
@@ -61,7 +40,7 @@ const SiteProfileCard = ({ profile, visible }) => {
             ]}
         >
             <View style={styles.profileCardHeader}>
-                <BotanicalIcon name="map-pin" size={16} color={Colors.warmTan} />
+                <BotanicalIcon name="map-pin" size={16} color={Colors.primaryGreen} />
                 <Text style={styles.profileCardTitle}>Site Profile</Text>
                 <Text style={styles.profileCardSubtitle} numberOfLines={1}>{profile.address ?? ''}</Text>
             </View>
@@ -209,347 +188,54 @@ export default function LocationScreen({ navigation }) {
         }
     };
 
+    const busy = loading || geoLoading;
     return (
-        <View style={styles.rootContainer}>
-            <ScrollView
-                contentContainerStyle={[
-                    styles.scrollContent,
-                    {
-                        paddingTop: Math.max(24, insets.top + 16),
-                        paddingBottom: Math.max(40, insets.bottom + 24),
-                    },
-                ]}
-                keyboardShouldPersistTaps="handled"
-                showsVerticalScrollIndicator={false}
-                style={styles.scrollView}
-                bounces
-            >
-                <Animated.View style={[styles.content, { opacity: fadeAnim }]}>
-                    <TouchableOpacity
-                        style={styles.backBtn}
-                        onPress={() => navigation.goBack()}
-                        accessibilityRole="button"
-                        accessibilityLabel="Go back"
-                    >
-                        <BotanicalIcon name="chevron-left" size={20} color={Colors.primaryGreen} />
-                        <Text style={styles.backText}>Back</Text>
-                    </TouchableOpacity>
-
-                    <SurfaceCard variant="surface" padded={false} style={styles.card}>
-                        <View style={styles.imageFrame}>
-                            <ImageBackground
-                                source={require('../../assets/market-farm-hero.png')}
-                                style={styles.heroImage}
-                                resizeMode="cover"
-                                imageStyle={{ borderRadius: Radius.md - 3 }}
-                            >
-                                <LinearGradient
-                                    colors={['transparent', 'rgba(26,46,15,0.48)']}
-                                    style={StyleSheet.absoluteFillObject}
-                                />
-                            </ImageBackground>
-                        </View>
-
-                        <View style={styles.headingBlock}>
-                            <Text style={styles.stepLabel}>SITE SETUP</Text>
-                            <Text style={styles.heading}>Where is your farm?</Text>
-                            <Text style={styles.subheading}>
-                                We'll pull your local climate data to build an accurate growing calendar.
-                            </Text>
-                        </View>
-
-                        <View style={[styles.inputWrapper, inputFocused && styles.inputWrapperFocused]}>
-                            <BotanicalIcon name="map-pin" size={18} color={inputFocused ? Colors.primaryGreen : Colors.textSecondary} />
-                            <TextInput
-                                style={styles.input}
-                                placeholder="Enter farm address or zip code"
-                                placeholderTextColor={Colors.textSecondary}
-                                value={address}
-                                onChangeText={(t) => { setAddress(t); setFarmProfile(null); setError(null); }}
-                                onFocus={() => setInputFocused(true)}
-                                onBlur={() => setInputFocused(false)}
-                                onSubmitEditing={handleAnalyze}
-                                returnKeyType="search"
-                                autoCapitalize="words"
-                            />
-                        </View>
-
-                        <View style={styles.geoRow}>
-                            <TouchableOpacity
-                                style={[styles.geoBtn, (loading || geoLoading) && styles.geoBtnDisabled]}
-                                onPress={handleUseCurrentLocation}
-                                disabled={loading || geoLoading}
-                                activeOpacity={0.8}
-                                accessibilityRole="button"
-                                accessibilityLabel="Use my current location"
-                            >
-                                {geoLoading ? (
-                                    <ActivityIndicator color={Colors.primaryGreen} size="small" />
-                                ) : (
-                                    <BotanicalIcon name="crosshair" size={16} color={Colors.primaryGreen} />
-                                )}
-                                <Text style={styles.geoBtnText}>
-                                    {geoLoading ? 'Finding your location…' : 'Use My Current Location'}
-                                </Text>
-                            </TouchableOpacity>
-                        </View>
-
-                        {address.trim().length >= 3 && !farmProfile && !loading && !geoLoading && (
-                            <View style={styles.actionRow}>
-                                <ActionButton
-                                    label="Analyze Location"
-                                    variant="primary"
-                                    iconRight="arrow-right"
-                                    onPress={handleAnalyze}
-                                    fullWidth
-                                />
-                            </View>
-                        )}
-
-                        {loading && (
-                            <View style={styles.loadingRow}>
-                                <ActivityIndicator color={Colors.primaryGreen} size="small" />
-                                <Text style={styles.loadingText}>Fetching climate data…</Text>
-                            </View>
-                        )}
-
-                        {error && (
-                            <View style={styles.errorCard}>
-                                <BotanicalIcon name="alert-circle" size={16} color={Colors.dangerText} />
-                                <Text style={styles.errorText}>{error}</Text>
-                            </View>
-                        )}
-
-                        {farmProfile && <SiteProfileCard profile={farmProfile} visible={!!farmProfile} />}
-
-                        {farmProfile && (
-                            <View style={styles.actionRow}>
-                                <ActionButton
-                                    label="Continue to Farm Designer"
-                                    variant="accent"
-                                    iconRight="arrow-right"
-                                    onPress={handleContinue}
-                                    fullWidth
-                                />
-                            </View>
-                        )}
-                    </SurfaceCard>
-                </Animated.View>
-            </ScrollView>
-        </View>
+        <EntryPage navigation={navigation} insets={insets} maxWidth={560}>
+            <Animated.View style={[e.stack, { opacity: fadeAnim }]}>
+                <View style={e.copy}>
+                    <Text style={styles.title} accessibilityRole="header">Where is your farm?</Text>
+                    <Text style={e.body}>Your local frost dates determine when to start seeds and plant outside.</Text>
+                </View>
+                <View style={e.sheet}>
+                    <Text style={e.label}>Farm address or ZIP code</Text>
+                    <TextInput accessibilityLabel="Farm address or ZIP code" style={[e.field, inputFocused && styles.focus]}
+                        placeholder="Enter farm address or ZIP code" placeholderTextColor={Colors.textMuted}
+                        value={address} editable={!busy}
+                        onChangeText={t => { setAddress(t); setFarmProfile(null); setError(null); }}
+                        onFocus={() => setInputFocused(true)} onBlur={() => setInputFocused(false)}
+                        onSubmitEditing={handleAnalyze} returnKeyType="search" autoCapitalize="words" />
+                    {busy ? <View style={e.row}>
+                        <ActivityIndicator color={Colors.primaryGreen} />
+                        <Text style={e.body} accessibilityLiveRegion="polite">{geoLoading ? 'Finding your location…' : 'Looking up climate data…'}</Text>
+                    </View> : <>
+                        {!farmProfile && address.trim().length >= 3 &&
+                            <ActionButton label="Analyze Location" variant="plan" iconRight="arrow-right" onPress={handleAnalyze} fullWidth />}
+                        <Link icon="crosshair" style={styles.locate} label="Use my current location" onPress={handleUseCurrentLocation} />
+                    </>}
+                    {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+                </View>
+                {farmProfile && !busy && <>
+                    <ClimateNotice profile={farmProfile._raw} />
+                    <SiteProfileCard profile={farmProfile} visible />
+                    <ActionButton label="Continue to Farm Designer" variant="plan" iconRight="arrow-right" onPress={handleContinue} fullWidth />
+                </>}
+            </Animated.View>
+        </EntryPage>
     );
 }
 
 const styles = StyleSheet.create({
-    rootContainer: {
-        flex: 1,
-        width: '100%',
-        backgroundColor: Colors.canvas,
-        ...Platform.select({ web: { height: '100dvh' } }),
-    },
-    scrollView: {
-        flex: 1,
-        ...Platform.select({ web: { overflowY: 'auto', maxHeight: '100dvh' } }),
-    },
-    scrollContent: {
-        flexGrow: 1,
-        alignItems: 'center',
-        paddingHorizontal: Spacing.md,
-    },
-    content: {
-        width: '100%',
-        maxWidth: 560,
-        gap: Spacing.md,
-    },
-    backBtn: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        alignSelf: 'flex-start',
-        gap: 4,
-        minHeight: 40,
-        paddingHorizontal: 10,
-        paddingVertical: 6,
-        borderRadius: Radius.full,
-        backgroundColor: Colors.surface,
-        borderWidth: 1,
-        borderColor: Colors.borderDecorative,
-    },
-    backText: {
-        fontFamily: FontFamily.sansSemiBold,
-        fontSize: 14,
-        color: Colors.primaryGreen,
-    },
-
-    card: {
-        overflow: 'hidden',
-        gap: Spacing.md,
-        paddingBottom: Spacing.lg,
-        ...Elevation.lifted,
-    },
-    imageFrame: {
-        margin: 14,
-        marginBottom: 0,
-        borderRadius: Radius.md,
-        borderWidth: 1,
-        borderColor: Colors.borderDecorative,
-        overflow: 'hidden',
-    },
-    heroImage: {
-        width: '100%',
-        height: 196,
-    },
-    headingBlock: {
-        gap: 6,
-        paddingHorizontal: Spacing.lg,
-    },
-    stepLabel: {
-        ...TypeScale.eyebrow,
-        color: Colors.accentText,
-    },
-    heading: {
-        ...TypeScale.pageTitle,
-        color: Colors.primaryGreen,
-    },
-    subheading: {
-        ...TypeScale.body,
-        color: Colors.textSecondary,
-    },
-
-    inputWrapper: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: Colors.surface,
-        borderRadius: Radius.md,
-        borderWidth: 1.5,
-        borderColor: Colors.borderControl,
-        paddingHorizontal: Spacing.md,
-        gap: Spacing.sm,
-        marginHorizontal: Spacing.lg,
-    },
-    inputWrapperFocused: {
-        borderColor: Colors.primaryGreen,
-        backgroundColor: '#FFFFFF',
-    },
-    input: {
-        flex: 1,
-        fontFamily: FontFamily.sansRegular,
-        fontSize: 16,
-        color: Colors.textPrimary,
-        paddingVertical: 13,
-    },
-    geoRow: {
-        paddingHorizontal: Spacing.lg,
-    },
-    geoBtn: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: Spacing.sm,
-        minHeight: 44,
-        paddingVertical: 10,
-        paddingHorizontal: Spacing.md,
-        borderRadius: Radius.md,
-        borderWidth: 1.5,
-        borderColor: Colors.borderControl,
-        backgroundColor: Colors.inset,
-    },
-    geoBtnDisabled: {
-        opacity: 0.7,
-    },
-    geoBtnText: {
-        fontFamily: FontFamily.sansSemiBold,
-        fontSize: 14,
-        color: Colors.primaryGreen,
-    },
-    actionRow: {
-        paddingHorizontal: Spacing.lg,
-    },
-
-    profileCard: {
-        backgroundColor: Colors.inset,
-        borderRadius: Radius.md,
-        overflow: 'hidden',
-        borderWidth: 1,
-        borderColor: Colors.borderDecorative,
-        marginHorizontal: Spacing.lg,
-    },
-    profileCardHeader: {
-        backgroundColor: Colors.primaryGreen,
-        paddingVertical: 12,
-        paddingHorizontal: Spacing.md,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: Spacing.sm,
-    },
-    profileCardTitle: {
-        fontFamily: FontFamily.sansBold,
-        fontSize: 14,
-        color: Colors.cream,
-        letterSpacing: 0.4,
-    },
-    profileCardSubtitle: {
-        fontFamily: FontFamily.sansMedium,
-        fontSize: 12,
-        color: Colors.warmTan,
-        marginLeft: 'auto',
-        flexShrink: 1,
-    },
-    profileRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        paddingVertical: 11,
-        paddingHorizontal: Spacing.md,
-    },
-    profileRowBorder: {
-        borderBottomWidth: 1,
-        borderBottomColor: Colors.borderDecorative,
-    },
-    profileRowLeft: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: Spacing.sm,
-    },
-    profileLabel: {
-        fontFamily: FontFamily.sansMedium,
-        fontSize: 13.5,
-        color: Colors.textSecondary,
-    },
-    profileValue: {
-        fontFamily: FontFamily.sansSemiBold,
-        fontSize: 13.5,
-        color: Colors.primaryGreen,
-        fontVariant: ['tabular-nums'],
-    },
-
-    loadingRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: Spacing.sm,
-        paddingVertical: Spacing.xs,
-        marginHorizontal: Spacing.lg,
-    },
-    loadingText: {
-        fontFamily: FontFamily.sansMedium,
-        fontSize: 13.5,
-        color: Colors.primaryGreen,
-    },
-    errorCard: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: Spacing.sm,
-        backgroundColor: Colors.dangerBg,
-        borderRadius: Radius.sm,
-        padding: Spacing.md,
-        borderWidth: 1,
-        borderColor: Colors.dangerText,
-        marginHorizontal: Spacing.lg,
-    },
-    errorText: {
-        flex: 1,
-        fontFamily: FontFamily.sansMedium,
-        fontSize: 13,
-        color: Colors.dangerText,
-        lineHeight: 18,
-    },
+    title: { ...TypeScale.metric, color: Colors.deepForest },
+    focus: { borderColor: Colors.focus },
+    locate: { minHeight: 48, backgroundColor: Colors.inset },
+    error: { ...TypeScale.body, color: Colors.dangerText },
+    profileCard: { backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.borderDecorative, borderRadius: 12, padding: 16 },
+    profileCardHeader: { flexDirection: 'row', gap: 8, alignItems: 'center', paddingBottom: 8 },
+    profileCardTitle: { ...TypeScale.section, color: Colors.textPrimary },
+    profileCardSubtitle: { ...TypeScale.caption, color: Colors.textSecondary, flex: 1 },
+    profileRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, minHeight: 36, alignItems: 'center' },
+    profileRowBorder: { borderBottomWidth: 1, borderColor: Colors.borderDecorative },
+    profileRowLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    profileLabel: { ...TypeScale.body, color: Colors.textSecondary },
+    profileValue: { ...TypeScale.value, color: Colors.textPrimary, textAlign: 'right', flexShrink: 1 },
 });

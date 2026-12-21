@@ -5,16 +5,15 @@ import {
     StyleSheet,
     TouchableOpacity,
     Linking,
-    ScrollView,
-    Modal,
+    Pressable,
     Platform,
     useWindowDimensions,
 } from 'react-native';
 import { CommonActions, useIsFocused, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Colors, Elevation, FontFamily, Layout, Radius, Spacing } from '../theme';
-import HomeLogoButton from './HomeLogoButton';
-import { BotanicalIcon } from './ui';
+import { PlanColors as Colors, PlanType as T } from '../theme';
+import { Brand, Link, e } from './ui/Entry';
+import { ActionMenu, BotanicalIcon } from './ui';
 
 let _createPortal = null;
 if (Platform.OS === 'web') {
@@ -79,7 +78,6 @@ export default function GlobalNavBar({ navigation, farmProfile, planId, activeRo
 
     const isPhone = width < 768;
     const isCompact = width < 1180;
-    const isNarrowDesktop = width < 1320;
     const resolvedActive = ACTIVE_ROUTE_ALIASES[activeRoute] ?? activeRoute;
     const isOverviewActive = activeRoute === 'Dashboard';
     const isGardenHealthActive = activeRoute === 'GardenHealth';
@@ -89,10 +87,6 @@ export default function GlobalNavBar({ navigation, farmProfile, planId, activeRo
         isGardenHealthActive ? 'Garden Health' :
         isSatelliteActive ? 'Satellite Map' :
         (NAV_TABS.find((t) => t.route === resolvedActive)?.label ?? 'Menu');
-    const topPad = Platform.OS === 'web' ? Math.max(12, insets.top) : Math.max(44, insets.top);
-    const padLeft = isCompact ? Math.max(10, insets.left) : Math.max(Spacing.xl, insets.left);
-    const padRight = isCompact ? Math.max(10, insets.right) : Math.max(Spacing.xl, insets.right);
-
     const navigateTo = (name) => {
         setMenuOpen(false);
         navigation.dispatch(
@@ -102,27 +96,6 @@ export default function GlobalNavBar({ navigation, farmProfile, planId, activeRo
             })
         );
     };
-
-    const tabLinks = NAV_TABS.map((tab) => {
-        const isActive = tab.route === resolvedActive;
-        return (
-            <TouchableOpacity
-                key={tab.label}
-                style={[styles.navLinkWrap, isActive && styles.navLinkActive]}
-                onPress={() => navigateTo(tab.route)}
-                activeOpacity={isActive ? 0.88 : 0.72}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: isActive }}
-            >
-                <Text
-                    style={[styles.navLinkText, isActive && styles.navLinkTextActive]}
-                    numberOfLines={1}
-                >
-                    {tab.label}
-                </Text>
-            </TouchableOpacity>
-        );
-    });
 
     const getTabIcon = (route) => {
         switch (route) {
@@ -153,12 +126,13 @@ export default function GlobalNavBar({ navigation, farmProfile, planId, activeRo
 
     const bottomNavNode = showBottomNav ? (
         <View
+            dataSet={{ noprintid: true }}
             style={[
                 styles.bottomNavBar,
                 {
-                    paddingBottom: Math.max(6, insets.bottom),
-                    paddingLeft: Math.max(6, insets.left),
-                    paddingRight: Math.max(6, insets.right),
+                    paddingBottom: insets.bottom,
+                    paddingLeft: insets.left,
+                    paddingRight: insets.right,
                 },
             ]}
             accessibilityRole="tablist"
@@ -173,7 +147,7 @@ export default function GlobalNavBar({ navigation, farmProfile, planId, activeRo
                         activeOpacity={0.78}
                         accessibilityRole="tab"
                         accessibilityLabel={item.label}
-                        accessibilityState={{ selected: active }}
+                        aria-selected={active} accessibilityState={{ selected: active }}
                     >
                         <BotanicalIcon
                             name={item.icon}
@@ -193,439 +167,64 @@ export default function GlobalNavBar({ navigation, farmProfile, planId, activeRo
         </View>
     ) : null;
 
-    return (
-        <>
-        <View
-            style={[
-                styles.topNavContainer,
-                { paddingTop: topPad, paddingLeft: padLeft, paddingRight: padRight },
-                isCompact && styles.topNavCompact,
-            ]}
-        >
-            {/* Left — back chevron returns to previous screen */}
-            <TouchableOpacity
-                style={styles.iconBtn}
-                onPress={() => {
-                    if (navigation.canGoBack()) {
-                        navigation.goBack();
-                    } else {
-                        navigation.navigate('FarmPlanList');
-                    }
-                }}
-                accessibilityRole="button"
-                accessibilityLabel="Go back"
-                hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
-            >
-                <BotanicalIcon name="chevron-left" size={22} color={Colors.cream} />
+    const feedback = () => Linking.openURL('https://tally.so/r/68WBDA');
+    const gutter = isPhone ? 4 : 16;
+    const menu = [
+        { label: 'Overview', icon: 'grid', action: () => navigateTo('Dashboard') },
+        ...NAV_TABS.map((tab) => ({ label: tab.label, icon: getTabIcon(tab.route), action: () => navigateTo(tab.route) })),
+        { label: 'Garden Health', icon: 'shield', action: () => navigateTo('GardenHealth') },
+        { label: 'Satellite Map', icon: 'map', action: () => navigateTo('FarmSatellite') },
+        { label: 'Beta Feedback', icon: 'message-square', action: feedback },
+    ];
+    const tabs = [{ label: 'Overview', route: 'Dashboard' }, ...NAV_TABS];
+    return <>
+        <View dataSet={{ noprintid: true }} style={[styles.bar, { minHeight: (isPhone ? 52 : 56) + insets.top, paddingTop: insets.top,
+            paddingLeft: Math.max(gutter, insets.left), paddingRight: Math.max(gutter, insets.right) }]}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" style={styles.iconBtn}
+                onPress={() => navigation.canGoBack() ? navigation.goBack() : navigation.navigate('FarmPlanList')}>
+                <BotanicalIcon name="arrow-left" color={Colors.textPrimary} />
             </TouchableOpacity>
-
-            {/* Brand home button */}
-            <HomeLogoButton navigation={navigation} />
-
-            {/* Desktop Overview shortcut */}
-            {!isCompact && (
-                <TouchableOpacity
-                    style={[styles.overviewBtn, isOverviewActive && styles.overviewBtnActive]}
-                    onPress={() => navigateTo('Dashboard')}
-                    activeOpacity={0.78}
-                    accessibilityRole="button"
-                    accessibilityLabel="Overview dashboard"
-                    accessibilityState={{ selected: isOverviewActive }}
-                >
-                    <BotanicalIcon
-                        name="grid"
-                        size={14}
-                        color={isOverviewActive ? Colors.deepForest : Colors.cream}
-                    />
-                    <Text
-                        style={[
-                            styles.overviewBtnText,
-                            isOverviewActive && styles.overviewBtnTextActive,
-                        ]}
-                    >
-                        Overview
-                    </Text>
-                </TouchableOpacity>
-            )}
-
-            {/* Responsive nav links */}
-            {isPhone ? (
-                <View style={styles.phoneRouteWrap}>
-                    <TouchableOpacity
-                        style={styles.phoneRoutePill}
-                        onPress={() => setMenuOpen(true)}
-                        activeOpacity={0.78}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Current section: ${activeLabel}. Open navigation menu`}
-                        accessibilityState={{ expanded: menuOpen }}
-                    >
-                        <Text style={styles.phoneRouteText} numberOfLines={1}>{activeLabel}</Text>
-                        <BotanicalIcon name="chevron-down" size={14} color={Colors.cream} />
-                    </TouchableOpacity>
-                </View>
-            ) : isCompact ? (
-                <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    style={styles.compactScroll}
-                    contentContainerStyle={styles.compactLinks}
-                >
-                    {tabLinks}
-                </ScrollView>
-            ) : (
-                <View style={[styles.topNavLinks, isNarrowDesktop && styles.topNavLinksNarrow]}>{tabLinks}</View>
-            )}
-
-            {/* Desktop utilities */}
-            {!isCompact ? (
-                <View style={styles.utilitiesRow}>
-                    <TouchableOpacity
-                        style={styles.feedbackBtn}
-                        onPress={() => Linking.openURL('https://tally.so/r/68WBDA')}
-                        activeOpacity={0.78}
-                        accessibilityRole="link"
-                        accessibilityLabel="Beta feedback"
-                    >
-                        <BotanicalIcon name="message-square" size={13} color={Colors.cream} />
-                        <Text style={styles.feedbackBtnText}>Beta Feedback</Text>
-                    </TouchableOpacity>
-
-                    {rightAction ? (
-                        rightAction
-                    ) : (
-                        <TouchableOpacity
-                            style={styles.iconBtn}
-                            onPress={() => navigateTo('FarmSatellite')}
-                            activeOpacity={0.78}
-                            accessibilityRole="button"
-                            accessibilityLabel="Open satellite map"
-                        >
-                            <BotanicalIcon name="map" size={18} color={Colors.cream} />
-                        </TouchableOpacity>
-                    )}
-                </View>
-            ) : (
-                <View style={styles.utilitiesRow}>
-                    {!isPhone && rightAction ? rightAction : null}
-                    <TouchableOpacity
-                        style={styles.iconBtn}
-                        onPress={() => setMenuOpen(true)}
-                        activeOpacity={0.78}
-                        accessibilityRole="button"
-                        accessibilityLabel="More options"
-                        accessibilityState={{ expanded: menuOpen }}
-                    >
-                        <BotanicalIcon name="more-horizontal" size={20} color={Colors.cream} />
-                    </TouchableOpacity>
-                </View>
-            )}
-
-            {/* Compact / Phone overflow route menu */}
-            <Modal
-                transparent
-                visible={menuOpen}
-                animationType="fade"
-                onRequestClose={() => setMenuOpen(false)}
-            >
-                <TouchableOpacity
-                    style={styles.menuOverlay}
-                    activeOpacity={1}
-                    onPress={() => setMenuOpen(false)}
-                    accessibilityLabel="Close menu"
-                >
-                    <View
-                        style={[
-                            styles.menuCard,
-                            { top: topPad + 52, right: Math.max(12, insets.right) },
-                        ]}
-                        onStartShouldSetResponder={() => true}
-                    >
-                        <ScrollView
-                            style={styles.menuScroll}
-                            showsVerticalScrollIndicator={false}
-                            bounces={false}
-                        >
-                            <TouchableOpacity
-                                style={[styles.menuItem, isOverviewActive && styles.menuItemActive]}
-                                onPress={() => navigateTo('Dashboard')}
-                                accessibilityRole="menuitem"
-                            >
-                                <BotanicalIcon name="grid" size={16} color={Colors.primaryGreen} />
-                                <Text style={[styles.menuItemText, isOverviewActive && styles.menuItemTextActive]}>Overview Dashboard</Text>
-                            </TouchableOpacity>
-
-                            {NAV_TABS.map((tab) => {
-                                const isActive = tab.route === resolvedActive && !isOverviewActive && !isGardenHealthActive && !isSatelliteActive;
-                                return (
-                                    <TouchableOpacity
-                                        key={tab.route}
-                                        style={[styles.menuItem, isActive && styles.menuItemActive]}
-                                        onPress={() => navigateTo(tab.route)}
-                                        accessibilityRole="menuitem"
-                                    >
-                                        <BotanicalIcon name={getTabIcon(tab.route)} size={16} color={Colors.primaryGreen} />
-                                        <Text style={[styles.menuItemText, isActive && styles.menuItemTextActive]}>{tab.label}</Text>
-                                    </TouchableOpacity>
-                                );
-                            })}
-
-                            <TouchableOpacity
-                                style={[styles.menuItem, isGardenHealthActive && styles.menuItemActive]}
-                                onPress={() => navigateTo('GardenHealth')}
-                                accessibilityRole="menuitem"
-                            >
-                                <BotanicalIcon name="heart" size={16} color={Colors.primaryGreen} />
-                                <Text style={[styles.menuItemText, isGardenHealthActive && styles.menuItemTextActive]}>Garden Health</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                                style={[styles.menuItem, isSatelliteActive && styles.menuItemActive]}
-                                onPress={() => navigateTo('FarmSatellite')}
-                                accessibilityRole="menuitem"
-                            >
-                                <BotanicalIcon name="map" size={16} color={Colors.primaryGreen} />
-                                <Text style={[styles.menuItemText, isSatelliteActive && styles.menuItemTextActive]}>Satellite Map</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                                style={[styles.menuItem, styles.menuItemLast]}
-                                onPress={() => {
-                                    setMenuOpen(false);
-                                    Linking.openURL('https://tally.so/r/68WBDA');
-                                }}
-                                accessibilityRole="menuitem"
-                            >
-                                <BotanicalIcon name="message-square" size={16} color={Colors.primaryGreen} />
-                                <Text style={styles.menuItemText}>Beta Feedback</Text>
-                            </TouchableOpacity>
-                        </ScrollView>
-                    </View>
-                </TouchableOpacity>
-            </Modal>
+            <Brand navigation={navigation} small={isPhone || width < 1320} />
+            {isCompact ? <Pressable style={[e.line, e.flex]} accessibilityRole="button"
+                accessibilityLabel={'Navigation menu, ' + activeLabel} aria-expanded={menuOpen} accessibilityState={{ expanded: menuOpen }}
+                onPress={() => setMenuOpen(true)}>
+                <Text numberOfLines={1} style={styles.current}>{activeLabel}</Text>
+                <BotanicalIcon name="chevron-down" color={Colors.primaryGreen} />
+            </Pressable> : <View accessibilityRole="tablist" style={styles.tabs}>
+                {tabs.map(({ label, route }) => {
+                    const selected = route === resolvedActive;
+                    return <Pressable accessibilityRole="tab" aria-selected={selected} accessibilityState={{ selected }} key={route}
+                        onPress={() => navigateTo(route)}
+                        style={({ pressed, hovered }) => [styles.tab, (pressed || hovered) && e.highlight, selected && styles.selected]}>
+                        <Text style={[styles.tabText, selected && styles.selectedText]}>{label}</Text>
+                    </Pressable>;
+                })}
+            </View>}
+            {!isPhone && <Link icon="message-square" iconOnly={width < 1500} label="Beta Feedback" onPress={feedback} />}
+            {rightAction}
+            {!isPhone && !isSatelliteActive && <Link label="Open satellite map" icon="map" iconOnly onPress={() => navigateTo('FarmSatellite')} />}
+            {!isPhone && <Link icon="more-horizontal" iconOnly label="More options" onPress={() => setMenuOpen(true)} />}
         </View>
+        {menuOpen && <ActionMenu title="Navigation" items={menu} close={() => setMenuOpen(false)} />}
         {bottomNavNode && Platform.OS === 'web' && _createPortal && typeof document !== 'undefined'
-            ? _createPortal(bottomNavNode, document.body)
-            : bottomNavNode}
-        </>
-    );
+            ? _createPortal(bottomNavNode, document.body) : bottomNavNode}
+    </>;
 }
 
 const styles = StyleSheet.create({
-    topNavContainer: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: Spacing.xl,
-        paddingBottom: 10,
-        backgroundColor: Colors.primaryGreen,
-        borderBottomWidth: 1,
-        borderBottomColor: 'rgba(210,180,140,0.2)',
-        gap: 14,
-        zIndex: 100,
-    },
-    topNavCompact: {
-        paddingHorizontal: 10,
-        gap: 6,
-    },
-    iconBtn: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    phoneRouteWrap: {
-        flex: 1,
-        minWidth: 0,
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: 4,
-    },
-    phoneRoutePill: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        maxWidth: '100%',
-        minHeight: 38,
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: Radius.full,
-        backgroundColor: 'rgba(245,245,220,0.14)',
-        borderWidth: 1,
-        borderColor: 'rgba(245,245,220,0.22)',
-    },
-    phoneRouteText: {
-        fontFamily: FontFamily.sansSemiBold,
-        fontSize: 13,
-        color: Colors.cream,
-        flexShrink: 1,
-    },
-    overviewBtn: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        paddingHorizontal: 10,
-        paddingVertical: 6,
-        borderRadius: Radius.full,
-        backgroundColor: 'rgba(245,245,220,0.12)',
-        borderWidth: 1,
-        borderColor: 'rgba(245,245,220,0.18)',
-    },
-    overviewBtnActive: {
-        backgroundColor: Colors.cream,
-        borderColor: Colors.cream,
-    },
-    overviewBtnText: {
-        fontFamily: FontFamily.sansSemiBold,
-        fontSize: 12,
-        color: Colors.cream,
-    },
-    overviewBtnTextActive: {
-        color: Colors.deepForest,
-    },
-    topNavLinks: {
-        flex: 1,
-        flexDirection: 'row',
-        gap: 22,
-        justifyContent: 'center',
-        alignItems: 'center',
-        minWidth: 0,
-    },
-    topNavLinksNarrow: {
-        gap: 14,
-    },
-    compactScroll: {
-        flex: 1,
-        minWidth: 0,
-        flexShrink: 1,
-    },
-    compactLinks: {
-        flexDirection: 'row',
-        gap: 12,
-        alignItems: 'center',
-        paddingHorizontal: 2,
-    },
-    navLinkWrap: {
-        paddingVertical: 6,
-        borderBottomWidth: 2,
-        borderBottomColor: 'transparent',
-    },
-    navLinkActive: {
-        borderBottomColor: Colors.warmTan,
-    },
-    navLinkText: {
-        fontFamily: FontFamily.sansSemiBold,
-        fontSize: 13,
-        color: 'rgba(245,245,220,0.78)',
-    },
-    navLinkTextActive: {
-        fontFamily: FontFamily.sansBold,
-        color: Colors.cream,
-    },
-    utilitiesRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        flexShrink: 0,
-    },
-    feedbackBtn: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        backgroundColor: 'rgba(245,245,220,0.14)',
-        borderWidth: 1,
-        borderColor: 'rgba(245,245,220,0.2)',
-        paddingHorizontal: 11,
-        paddingVertical: 6,
-        borderRadius: Radius.full,
-    },
-    feedbackBtnText: {
-        fontFamily: FontFamily.sansSemiBold,
-        fontSize: 12,
-        color: Colors.cream,
-    },
-    menuOverlay: {
-        flex: 1,
-        backgroundColor: 'rgba(26,46,15,0.24)',
-    },
-    menuCard: {
-        position: 'absolute',
-        right: 12,
-        minWidth: 220,
-        maxWidth: '88%',
-        maxHeight: '75%',
-        backgroundColor: Colors.surface,
-        borderRadius: Radius.md,
-        borderWidth: 1,
-        borderColor: Colors.borderDecorative,
-        paddingVertical: 6,
-        overflow: 'hidden',
-        ...Elevation.lifted,
-    },
-    menuScroll: {
-        flexGrow: 0,
-    },
-    menuItem: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 10,
-        minHeight: 46,
-        paddingHorizontal: 16,
-        paddingVertical: 11,
-        borderBottomWidth: 1,
-        borderBottomColor: Colors.borderDecorative,
-    },
-    menuItemActive: {
-        backgroundColor: Colors.selectedBg,
-    },
-    menuItemLast: {
-        borderBottomWidth: 0,
-    },
-    menuItemText: {
-        fontFamily: FontFamily.sansSemiBold,
-        fontSize: 14,
-        color: Colors.textPrimary,
-    },
-    menuItemTextActive: {
-        fontFamily: FontFamily.sansBold,
-        color: Colors.primaryGreen,
-    },
-    bottomNavBar: {
-        position: Platform.OS === 'web' ? 'fixed' : 'absolute',
-        left: 0,
-        right: 0,
-        bottom: 0,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-around',
-        minHeight: 58,
-        paddingTop: 6,
-        backgroundColor: Colors.surface,
-        borderTopWidth: 1,
-        borderTopColor: Colors.borderDecorative,
-        zIndex: 95,
-        ...Elevation.lifted,
-    },
-    bottomNavItem: {
-        flex: 1,
-        minHeight: 48,
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 2,
-        paddingHorizontal: 2,
-    },
-    bottomNavLabel: {
-        fontFamily: FontFamily.sansMedium,
-        fontSize: 11,
-        color: Colors.textSecondary,
-    },
-    bottomNavLabelActive: {
-        fontFamily: FontFamily.sansBold,
-        color: Colors.primaryGreen,
-    },
-    bottomNavDot: {
-        position: 'absolute',
-        top: 2,
-        width: 20,
-        height: 3,
-        borderRadius: 2,
-        backgroundColor: Colors.primaryGreen,
-    },
+    bar: { flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.surface,
+        borderBottomWidth: 1, borderColor: Colors.borderDecorative, zIndex: 100 },
+    iconBtn: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
+    current: { ...T.action, color: Colors.textPrimary, flexShrink: 1 },
+    tabs: { flex: 1, flexDirection: 'row', justifyContent: 'center', alignSelf: 'stretch' },
+    tab: { paddingHorizontal: 10, minHeight: 44, minWidth: 44, borderBottomWidth: 3, borderColor: 'transparent', justifyContent: 'center' },
+    tabText: { ...T.action, color: Colors.textSecondary },
+    selected: { borderColor: Colors.primaryGreen },
+    selectedText: { color: Colors.primaryGreen },
+    bottomNavBar: { position: Platform.OS === 'web' ? 'fixed' : 'absolute', bottom: 0, left: 0, right: 0,
+        flexDirection: 'row', backgroundColor: Colors.surface, borderTopWidth: 1, borderColor: Colors.borderDecorative, zIndex: 95 },
+    bottomNavItem: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', gap: 4 },
+    bottomNavLabel: { ...T.caption, color: Colors.textSecondary },
+    bottomNavLabelActive: { color: Colors.primaryGreen, fontFamily: T.action.fontFamily },
+    bottomNavDot: { position: 'absolute', top: 0, height: 3, width: 32, backgroundColor: Colors.primaryGreen },
 });

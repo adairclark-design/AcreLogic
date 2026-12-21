@@ -1,3 +1,7 @@
+import { useWindowDimensions } from 'react-native';
+import { e, Link } from '../components/ui/Entry';
+import { Workspace, m } from '../components/ui/Market';
+import { FieldDiagram, Inspector } from '../components/ui/Spatial';
 /**
  * BlockDetailScreen.js
  * ═════════════════════
@@ -15,7 +19,7 @@ import {
     FlatList, ActivityIndicator,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { Colors, Typography, FontFamily, TypeScale, Spacing, Radius, Elevation } from '../theme';
+import { PlanColors as Colors, Typography, FontFamily, TypeScale, Spacing, Radius, Elevation } from '../theme';
 import { BotanicalIcon } from '../components/ui';
 import { loadBlockBeds, saveBlockBeds, saveJournalEntry, loadJournalEntries, loadPlanCrops, getClipboardBeds, setClipboardBeds, loadBlocks, deleteBlock } from '../services/persistence';
 import { blockSummaryLine } from '../services/farmUtils';
@@ -30,14 +34,14 @@ const BLOCK_DETAIL_SCROLL_ID = 'block-detail-scrollview';
 
 // ─── Color helpers (mirrored from BedMapScreen) ───────────────────────────────
 const BED_PALETTE = [
-    { bg: '#C8E6C9', text: '#1B5E20' }, { bg: '#FFF9C4', text: '#F57F17' },
-    { bg: '#FFCCBC', text: '#BF360C' }, { bg: '#B2EBF2', text: '#006064' },
-    { bg: '#D7CCC8', text: '#4E342E' }, { bg: '#F8BBD0', text: '#880E4F' },
-    { bg: '#DCEDC8', text: '#33691E' }, { bg: '#FFE082', text: '#E65100' },
-    { bg: '#B3E5FC', text: '#01579B' }, { bg: '#E1BEE7', text: '#4A148C' },
-    { bg: '#F0F4C3', text: '#827717' }, { bg: '#C8F7C5', text: '#145A32' },
-    { bg: '#F5CBA7', text: '#784212' }, { bg: '#D5DBDB', text: '#2C3E50' },
-    { bg: '#FFDCE5', text: '#880E4F' }, { bg: '#E8D5C4', text: '#5D4037' },
+    { bg: Colors.successBg, text: Colors.successText }, { bg: Colors.warningBg, text: Colors.warningText },
+    { bg: Colors.accentSoft, text: Colors.accentText }, { bg: Colors.infoBg, text: Colors.infoText },
+    { bg: Colors.borderDecorative, text: Colors.accentText }, { bg: Colors.dangerBg, text: Colors.dangerText },
+    { bg: Colors.successBg, text: Colors.successText }, { bg: Colors.warningBg, text: Colors.accentText },
+    { bg: Colors.infoBg, text: Colors.infoText }, { bg: Colors.infoBg, text: Colors.buy },
+    { bg: Colors.warningBg, text: Colors.warningText }, { bg: Colors.successBg, text: Colors.successText },
+    { bg: Colors.accentSoft, text: Colors.accentText }, { bg: Colors.borderDecorative, text: Colors.infoText },
+    { bg: Colors.dangerBg, text: Colors.dangerText }, { bg: Colors.accentSoft, text: Colors.accentText },
 ];
 function bedColor(bedNum) {
     return BED_PALETTE[(bedNum - 1) % BED_PALETTE.length];
@@ -48,9 +52,9 @@ function cropMeta(cropId) {
 
 // Shelter extension constants (sourced from single-source shelterConfig)
 const SHELTER_EXTENSION = {
-    none:       { days: SHELTER_CONFIG.none.totalExtensionDays,       label: '🌿 Open',       ext: SHELTER_CONFIG.none.extBadge },
-    rowCover:   { days: SHELTER_CONFIG.rowCover.totalExtensionDays,   label: '☔️ Row Cover',  ext: SHELTER_CONFIG.rowCover.extBadge },
-    greenhouse: { days: SHELTER_CONFIG.greenhouse.totalExtensionDays, label: '🏡 Greenhouse', ext: SHELTER_CONFIG.greenhouse.extBadge },
+    none:       { days: SHELTER_CONFIG.none.totalExtensionDays,       label: 'Open',       ext: SHELTER_CONFIG.none.extBadge },
+    rowCover:   { days: SHELTER_CONFIG.rowCover.totalExtensionDays,   label: 'Row cover',  ext: SHELTER_CONFIG.rowCover.extBadge },
+    greenhouse: { days: SHELTER_CONFIG.greenhouse.totalExtensionDays, label: 'Greenhouse', ext: SHELTER_CONFIG.greenhouse.extBadge },
 };
 
 function buildShelterProfile(farmProfile, shelterType) {
@@ -80,13 +84,13 @@ function cropColor(cropId) {
     for (let i = 0; i < s.length; i++) hash = (hash * 31 + s.charCodeAt(i)) & 0xffff;
     return BED_PALETTE[hash % BED_PALETTE.length];
 }
-const BedRow = ({ block, bedNum, bedLengthFt, successions, shelterType, farmProfile, onPress, onLongPress, isSelected, onToggleSelect, isSelectMode }) => {
+const BedRow = ({ block, bedNum, bedLengthFt, successions, shelterType, farmProfile, onPress, onPlan, onLongPress, isSelected, onToggleSelect, isSelectMode }) => {
     const bc = bedColor(bedNum);
     const hasCrops = successions && successions.length > 0;
 
     return (
         <TouchableOpacity
-            style={[styles.bedRow, { borderLeftColor: bc.text, borderLeftWidth: 3 }, isSelected && styles.bedRowSelected]}
+            style={[styles.bedRow, isSelected && styles.bedRowSelected]}
             onPress={(e) => {
                 const shift = Platform.OS === 'web' && e?.nativeEvent?.shiftKey;
                 if (shift || isSelectMode || isSelected) {
@@ -103,16 +107,11 @@ const BedRow = ({ block, bedNum, bedLengthFt, successions, shelterType, farmProf
             activeOpacity={0.78}
         >
             {/* Bed number + shelter badge */}
-            <Text style={styles.bedLengthLabel}>{bedLengthFt}ft</Text>
-            <View style={[styles.bedNumBadge, { backgroundColor: bc.bg }]}>
-                <Text style={[styles.bedNumText, { color: bc.text }]}>{bedNum}</Text>
-                {shelterType && shelterType !== 'none' && (
-                    <Text style={styles.shelterBadge}>
-                        {shelterType === 'greenhouse' ? '🏡' : '☔️'}
-                    </Text>
-                )}
+            <View style={styles.identity}>
+                <Text style={e.label}>Bed {bedNum}</Text>
+                <Text style={e.caption}>{bedLengthFt} ft</Text>
+                {shelterType && shelterType !== 'none' && <Text style={e.caption}>{shelterType === 'greenhouse' ? 'Greenhouse' : 'Row cover'}</Text>}
             </View>
-
             {/* Compact crop chips — one line per crop, grouped by cohort date */}
             <View style={[styles.bedRowContent, { flexWrap: 'wrap', minWidth: 0, flex: 1 }]}>
                 {hasCrops ? (() => {
@@ -173,17 +172,12 @@ const BedRow = ({ block, bedNum, bedLengthFt, successions, shelterType, farmProf
                                     const cc       = cropColor(s.crop_id);
 
                                     const fullName  = meta?.variety ?? s.variety ?? s.crop_name ?? s.name ?? '—';
-                                    const shortName = fullName.length > 13 ? fullName.slice(0, 13) + '…' : fullName;
-                                    const dateRange = startStr && endStr ? `${startStr}-${endStr}` : startStr ?? '';
-                                    const chipLabel = `[${fracLabel}] ${shortName}${igd ? ' ' + igd + 'IGD' : ''}${dateRange ? ' ' + dateRange : ''}`;
-
-                                    return (
-                                        <View key={`chip-${si}`} style={[styles.compactChip, { backgroundColor: cc.bg, borderColor: cc.text, maxWidth: '100%', flexShrink: 1 }]}>
-                                            <Text style={[styles.compactChipText, { color: '#1e293b', flexShrink: 1 }]} numberOfLines={1}>
-                                                {chipLabel}
-                                            </Text>
-                                        </View>
-                                    );
+                                    const range = [startStr,endStr].filter(Boolean).join(' – ');
+                                    return <View key={si} style={styles.compactChip}>
+                                        <Text style={e.label}>{s.crop_name ?? s.name ?? fullName}</Text>
+                                        {fullName !== s.crop_name && <Text style={e.caption}>{fullName}</Text>}
+                                        <Text style={e.caption}>{[fracLabel, range, igd && igd+' days in ground'].filter(Boolean).join(' · ')}</Text>
+                                    </View>;
                                 })}
                             </View>
                         );
@@ -196,7 +190,7 @@ const BedRow = ({ block, bedNum, bedLengthFt, successions, shelterType, farmProf
             {/* Crop action button */}
             <TouchableOpacity
                 style={styles.cropActionBtn}
-                onPress={() => onPress(bedNum)}
+                onPress={() => onPlan(bedNum)}
                 activeOpacity={0.7}
             >
                 <Text style={styles.cropActionBtnText}>Crop</Text>
@@ -210,7 +204,7 @@ const BedRow = ({ block, bedNum, bedLengthFt, successions, shelterType, farmProf
 // ─── Crop Detail Modal ─────────────────────────────────────────────────────────
 // Shows crop info AND past field notes for this bed.
 const CropDetailModal = ({
-    visible, blockId, bedNum, bedLengthFt,
+    visible, planId, blockId, bedNum, bedLengthFt,
     successions, shelterType = 'none',
     onClose, onSaveNote,
     onAddCrop, onRemoveCrop, onUpdateCoverage, onSetShelter,
@@ -241,15 +235,15 @@ const CropDetailModal = ({
         setNote('');
         setCropSearch('');
         const bedTag = `${blockId} Bed ${bedNum}`;
-        const all = loadJournalEntries();
+        const all = loadJournalEntries(planId ?? null);
         setSavedNotes(all.filter(e => e.bedTag === bedTag).slice(0, 5));
-    }, [visible, blockId, bedNum]);
+    }, [visible, planId, blockId, bedNum]);
 
     const handleSaveNote = () => {
         if (!note.trim()) return;
         setSaving(true);
         const bedTag = `${blockId} Bed ${bedNum}`;
-        const entry = saveJournalEntry({ bedTag, text: note.trim() });
+        const entry = saveJournalEntry({ planId, bedTag, text: note.trim() });
         setSavedNotes(prev => [entry, ...prev].slice(0, 5));
         setSaved(true);
         setNote('');
@@ -259,9 +253,9 @@ const CropDetailModal = ({
     };
 
     const SHELTER_OPTS = [
-        { key: 'none',       label: '🌿 Open',       },
-        { key: 'rowCover',   label: '☔️ Row Cover', },
-        { key: 'greenhouse', label: '🏡 Greenhouse', },
+        { key: 'none',       label: 'Open',       },
+        { key: 'rowCover',   label: 'Row cover', },
+        { key: 'greenhouse', label: 'Greenhouse', },
     ];
 
     return (
@@ -287,7 +281,7 @@ const CropDetailModal = ({
                             ].map(f => (
                                 <TouchableOpacity
                                     key={f.value}
-                                    style={{ flex: 1, paddingVertical: 14, backgroundColor: '#F4F5F0', borderRadius: 8, borderWidth: 1, borderColor: '#D7D6CB', alignItems: 'center' }}
+                                    style={{ flex: 1, paddingVertical: 14, backgroundColor: Colors.successBg, borderRadius: 8, borderWidth: 1, borderColor: Colors.borderDecorative, alignItems: 'center' }}
                                     onPress={() => {
                                         const c = pendingCrop;
                                         setPendingCrop(null);
@@ -299,12 +293,12 @@ const CropDetailModal = ({
                                         });
                                     }}
                                 >
-                                    <Text style={{ fontSize: 16, fontWeight: '800', color: '#1B3B1A' }}>{f.label}</Text>
+                                    <Text style={{ fontSize: 16, fontWeight: '800', color: Colors.deepForest }}>{f.label}</Text>
                                 </TouchableOpacity>
                             ))}
                         </View>
                         <TouchableOpacity style={{ marginTop: 20, paddingVertical: 12, alignItems: 'center' }} onPress={() => setPendingCrop(null)}>
-                            <Text style={{ fontSize: 15, fontWeight: '600', color: '#5A6454' }}>Cancel</Text>
+                            <Text style={{ fontSize: 15, fontWeight: '600', color: Colors.textSecondary }}>Cancel</Text>
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -347,7 +341,7 @@ const CropDetailModal = ({
                                 value={cropSearch}
                                 onChangeText={setCropSearch}
                                 placeholder="Search crops…"
-                                placeholderTextColor={Colors.mutedText}
+                                placeholderTextColor={Colors.textSecondary}
                             />
                             <ScrollView style={{ flexShrink: 1, maxHeight: 300 }} contentContainerStyle={modStyles.cropGrid}
                                 showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
@@ -361,7 +355,7 @@ const CropDetailModal = ({
                                         >
                                             {img
                                                 ? <RNImage source={img} style={modStyles.cropImg} resizeMode="cover" />
-                                                : <Text style={{ fontSize: 28 }}>{crop.emoji ?? '🌱'}</Text>
+                                                : <Text style={{ fontSize: 28 }}>{(crop.name || 'Crop').slice(0, 1)}</Text>
                                             }
                                             <Text style={modStyles.cropCardName} numberOfLines={2}>{crop.name}</Text>
                                         </TouchableOpacity>
@@ -384,7 +378,7 @@ const CropDetailModal = ({
                                     return (
                                         <View key={i} style={modStyles.successionCard}>
                                             <View style={modStyles.successionHeader}>
-                                                <Text style={modStyles.successionEmoji}>{meta?.emoji ?? '🌱'}</Text>
+                                                <Text style={modStyles.successionEmoji}></Text>
                                                 <View style={{ flex: 1 }}>
                                                     <Text style={modStyles.successionName}>{s.crop_name ?? s.name}</Text>
                                                     <Text style={modStyles.successionVariety}>{meta?.variety ?? s.variety ?? ''}</Text>
@@ -451,7 +445,7 @@ const CropDetailModal = ({
                     {/* Save confirmation banner */}
                     {saved && (
                         <View style={modStyles.savedBanner}>
-                            <Text style={modStyles.savedBannerText}>✓ Note saved</Text>
+                            <Text style={modStyles.savedBannerText}>Note saved</Text>
                         </View>
                     )}
 
@@ -467,7 +461,7 @@ const CropDetailModal = ({
                                 value={note}
                                 onChangeText={setNote}
                                 placeholder="Observations, pests, weather, soil…"
-                                placeholderTextColor={Colors.mutedText}
+                                placeholderTextColor={Colors.textSecondary}
                                 multiline
                                 maxLength={400}
                             />
@@ -493,7 +487,7 @@ const CropDetailModal = ({
 
 const modStyles = StyleSheet.create({
     modalContainer: { flex: 1, justifyContent: 'flex-end' },
-    backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: Colors.overlayDark },
+    backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: Colors.scrim },
     sheet: { backgroundColor: Colors.surface, borderTopLeftRadius: Radius.lg, borderTopRightRadius: Radius.lg, padding: Spacing.lg, gap: Spacing.sm, paddingBottom: 40, maxHeight: '85%', ...Elevation.modal },
     handle: { width: 36, height: 4, backgroundColor: Colors.borderDecorative, borderRadius: 2, alignSelf: 'center', marginBottom: 8 },
     titleRow: { fontFamily: FontFamily.display, fontSize: 22, color: Colors.primaryGreen },
@@ -515,14 +509,14 @@ const modStyles = StyleSheet.create({
     noteInput: { borderWidth: 1.5, borderColor: Colors.borderControl, borderRadius: Radius.sm, padding: 10, fontFamily: FontFamily.sansRegular, fontSize: Typography.sm, color: Colors.textPrimary, minHeight: 72, textAlignVertical: 'top', backgroundColor: Colors.canvas },
     saveBtn: { backgroundColor: Colors.primaryGreen, borderRadius: Radius.sm, paddingVertical: 11, alignItems: 'center' },
     saveBtnDisabled: { opacity: 0.4 },
-    saveBtnText: { color: Colors.cream, fontFamily: FontFamily.sansBold, fontSize: Typography.sm },
+    saveBtnText: { color: Colors.textInverse, fontFamily: FontFamily.sansBold, fontSize: Typography.sm },
 
     savedBanner: { backgroundColor: Colors.successBg, borderRadius: Radius.sm, paddingVertical: 8, alignItems: 'center', marginBottom: 4 },
     savedBannerText: { color: Colors.successText, fontFamily: FontFamily.sansBold, fontSize: Typography.sm },
 
     pastNotesSection: { marginTop: Spacing.sm, gap: 6, borderTopWidth: 1, borderTopColor: Colors.borderDecorative, paddingTop: Spacing.sm },
     pastNoteCard: { backgroundColor: Colors.inset, borderRadius: 6, padding: 8, gap: 2 },
-    pastNoteDate: { fontFamily: FontFamily.sansSemiBold, fontSize: 10, color: Colors.textSecondary, fontVariant: ['tabular-nums'] },
+    pastNoteDate: { fontFamily: FontFamily.sansSemiBold, fontSize: 12, color: Colors.textSecondary, fontVariant: ['tabular-nums'] },
     pastNoteText: { fontFamily: FontFamily.sansRegular, fontSize: Typography.xs, color: Colors.textPrimary, lineHeight: 16 },
 
     closeBtn: { borderWidth: 1.5, borderColor: Colors.borderDecorative, borderRadius: Radius.sm, paddingVertical: 12, alignItems: 'center', backgroundColor: Colors.canvas },
@@ -532,20 +526,20 @@ const modStyles = StyleSheet.create({
     shelterRow: { flexDirection: 'row', gap: 6, marginBottom: 8 },
     shelterBtn: { flex: 1, paddingVertical: 8, borderRadius: Radius.sm, borderWidth: 1.5, borderColor: Colors.borderDecorative, backgroundColor: Colors.canvas, alignItems: 'center' },
     shelterBtnActive: { backgroundColor: Colors.primaryGreen, borderColor: Colors.primaryGreen },
-    shelterBtnText: { fontFamily: FontFamily.sansSemiBold, fontSize: 11, color: Colors.primaryGreen },
-    shelterBtnTextActive: { color: Colors.cream },
+    shelterBtnText: { fontFamily: FontFamily.sansSemiBold, fontSize: 12, color: Colors.primaryGreen },
+    shelterBtnTextActive: { color: Colors.textInverse },
 
     // Remove crop button
     removeBtn: { width: 26, height: 26, borderRadius: 13, backgroundColor: Colors.dangerBg, alignItems: 'center', justifyContent: 'center' },
-    removeBtnText: { fontSize: 11, fontFamily: FontFamily.sansBold, color: Colors.dangerText },
+    removeBtnText: { fontSize: 12, fontFamily: FontFamily.sansBold, color: Colors.dangerText },
 
     // Coverage toggle
     coverageRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
-    coverageLabel: { fontFamily: FontFamily.sansSemiBold, fontSize: 10, color: Colors.textSecondary },
+    coverageLabel: { fontFamily: FontFamily.sansSemiBold, fontSize: 12, color: Colors.textSecondary },
     coverageBtn: { minHeight: 36, paddingVertical: 5, paddingHorizontal: 12, justifyContent: 'center', borderRadius: Radius.full, borderWidth: 1.5, borderColor: Colors.borderDecorative, backgroundColor: Colors.surface },
     coverageBtnActive: { backgroundColor: Colors.primaryGreen, borderColor: Colors.primaryGreen },
-    coverageBtnText: { fontFamily: FontFamily.sansSemiBold, fontSize: 10, color: Colors.primaryGreen },
-    coverageBtnTextActive: { color: Colors.cream },
+    coverageBtnText: { fontFamily: FontFamily.sansSemiBold, fontSize: 12, color: Colors.primaryGreen },
+    coverageBtnTextActive: { color: Colors.textInverse },
 
     // Add Crop button
     addCropBtn: { marginTop: 8, borderWidth: 1.5, borderColor: Colors.primaryGreen, borderRadius: Radius.sm, paddingVertical: 10, alignItems: 'center', backgroundColor: Colors.surface },
@@ -555,13 +549,13 @@ const modStyles = StyleSheet.create({
     cropGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 8 },
     cropCard: { width: 72, alignItems: 'center', padding: 6, borderRadius: Radius.sm, backgroundColor: Colors.inset, borderWidth: 1, borderColor: Colors.borderDecorative },
     cropImg: { width: 48, height: 48, borderRadius: 6, marginBottom: 3 },
-    cropCardName: { fontFamily: FontFamily.sansSemiBold, fontSize: 9, color: Colors.primaryGreen, textAlign: 'center' },
+    cropCardName: { fontFamily: FontFamily.sansSemiBold, fontSize: 12, color: Colors.primaryGreen, textAlign: 'center' },
 
     // Bed Action Popup Modal (replaces old floating action bar)
     bedActionOverlay: {
         flex: 1,
         minHeight: '100%',
-        backgroundColor: Colors.overlayDark,
+        backgroundColor: Colors.scrim,
         justifyContent: 'center',
         alignItems: 'center',
         paddingHorizontal: 24,
@@ -576,7 +570,7 @@ const modStyles = StyleSheet.create({
         ...Elevation.modal,
     },
     bedActionTitle: {
-        color: Colors.cream,
+        color: Colors.textInverse,
         fontFamily: FontFamily.display,
         fontSize: 20,
         textAlign: 'center',
@@ -593,12 +587,12 @@ const modStyles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         gap: 6,
-        backgroundColor: 'rgba(245,245,220,0.12)',
+        backgroundColor: Colors.hudRaised,
         paddingHorizontal: 16,
         paddingVertical: 12,
         borderRadius: Radius.sm,
         borderWidth: 1,
-        borderColor: 'rgba(245,245,220,0.22)',
+        borderColor: Colors.hudBorder,
         minWidth: 100,
     },
     bedActionBtnPaste: {
@@ -606,7 +600,7 @@ const modStyles = StyleSheet.create({
         borderColor: Colors.accentBg,
     },
     bedActionBtnText: {
-        color: Colors.cream,
+        color: Colors.textInverse,
         fontFamily: FontFamily.sansSemiBold,
         fontSize: 13,
     },
@@ -618,7 +612,7 @@ const modStyles = StyleSheet.create({
     bedActionCancelText: {
         fontFamily: FontFamily.sansSemiBold,
         fontSize: 14,
-        color: Colors.textInverseMuted,
+        color: Colors.hudMuted,
     },
 });
 
@@ -658,13 +652,13 @@ export default function BlockDetailScreen({ navigation, route }) {
         setSelectedBeds(prev => {
             const next = [...prev];
             const idx = next.indexOf(bedNum);
-            
+
             if (idx >= 0) {
                 next.splice(idx, 1);
             } else {
                 next.push(bedNum);
             }
-            
+
             return next;
         });
     }, []);
@@ -777,7 +771,7 @@ export default function BlockDetailScreen({ navigation, route }) {
                 return variety ? `${base} (${variety})` : base;
             }).join(', ');
             const shelterTag = data.shelterType && data.shelterType !== 'none'
-                ? ` (${data.shelterType === 'greenhouse' ? '🏡 GH' : '☔ RC'})`
+                ? ` (${data.shelterType === 'greenhouse' ? 'Greenhouse GH' : 'Cover RC'})`
                 : '';
             uniqueCandidates.push({ bedNum: i, label: `${cropNames}${shelterTag}` });
         }
@@ -823,7 +817,7 @@ export default function BlockDetailScreen({ navigation, route }) {
     const handlePaste = () => {
         const clipboard = getClipboardBeds();
         if (!clipboard || clipboard.length === 0) return;
-        
+
         const minBed = Math.min(...selectedBeds);
         setBedData(prev => {
             const next = { ...prev };
@@ -838,31 +832,6 @@ export default function BlockDetailScreen({ navigation, route }) {
         });
         setSelectedBeds([]); setIsSelectMode(false);
     };
-
-
-    // Web scroll fix: inject CSS to force max-height + overflow-y on the bed list ScrollView
-    useFocusEffect(useCallback(() => {
-        if (Platform.OS !== 'web') return;
-        const styleId = 'block-detail-scroll-fix';
-        let styleEl = document.getElementById(styleId);
-        if (!styleEl) {
-            styleEl = document.createElement('style');
-            styleEl.id = styleId;
-            document.head.appendChild(styleEl);
-        }
-        styleEl.textContent = `
-            #${BLOCK_DETAIL_SCROLL_ID} {
-                flex: 1 !important;
-                min-height: 0 !important;
-                overflow-y: auto !important;
-                -webkit-overflow-scrolling: touch !important;
-            }
-        `;
-        return () => {
-            const el = document.getElementById(styleId);
-            if (el) el.remove();
-        };
-    }, []));
 
     useFocusEffect(useCallback(() => {
         setBedData(loadBlockBeds(block?.id ?? ''));
@@ -900,58 +869,39 @@ export default function BlockDetailScreen({ navigation, route }) {
         // Quick shortcut: long-press opens Field Journal pre-tagged to this bed
         navigation.navigate('FieldJournal', {
             farmProfile,
-            initialBedTag: `${block.name} Bed ${bedNum}`,
+            planId, initialBedTag: `${block.name} - Bed ${bedNum}`,
         });
     };
 
+    const wide = useWindowDimensions().width >= 960;
+    const [inspect, select] = useState(null);
+    const openBed = num => navigation.navigate('BedWorkspace', {
+        block, farmProfile, planId, initialBed:num, singleBedMode:true, initialBedData:bedData,
+    });
+    const detail = inspect != null && <>
+        <Text style={e.label}>Bed {inspect} · {block?.customBedLengths?.[inspect-1] ?? block?.bedLengthFt} ft</Text>
+        <Text style={e.body}>{({ none:'Open air', rowCover:'Row cover', greenhouse:'Greenhouse' })[getBedShelter(inspect)]}</Text>
+        {getBedSuccessions(inspect).map((item,i) => <View key={i} style={e.copy}>
+            <Text style={e.label}>{item.crop_name ?? item.name}</Text>
+            <Text style={e.body}>{[item.start_date, item.end_date].filter(Boolean).join(' – ')}</Text>
+        </View>)}
+        <Link label="Plan succession" icon="calendar" onPress={() => { if (!wide) select(null); openBed(inspect); }} />
+        <Link label="Crops and protection" icon="shield" onPress={() => { if (!wide) select(null); setModalBed(inspect); }} />
+        <Link label="Field journal" icon="book-open" onPress={() => { if (!wide) select(null); handleLongPress(inspect); }} />
+    </>;
     if (!block) return null;
-
     return (
-        <View style={styles.container}>
+        <View style={m.page}>
             <GlobalNavBar navigation={navigation} farmProfile={farmProfile} planId={planId} activeRoute="FarmDesigner" />
-            {/* Clean light editorial page header */}
-            <View style={styles.header}>
-                <View style={styles.headerTitleCol}>
-                    <Text style={styles.stepLabel}>FARM DESIGNER</Text>
-                    <Text style={styles.heading} numberOfLines={2}>{block.name}</Text>
+            <Workspace bottomNav={false}>
+                <View style={m.toolbar}>
+                    <View style={e.flex}>
+                        <Text style={e.title}>{block.name}</Text>
+                        <Text style={e.caption}>{displayedBeds.length} beds · {block.bedWidthFt} ft wide</Text>
+                    </View>
+                    <Link label={isSelectMode ? 'Done' : 'Select'} onPress={() => {setIsSelectMode(!isSelectMode);setSelectedBeds([]);}} />
+                    <Link label="Edit" icon="edit-2" onPress={() => navigation.navigate('BlockSetupWizard',{block,farmProfile,planId,selectedCropIds})} />
                 </View>
-                <View style={styles.headerActions}>
-                    {/* Select Mode Toggle */}
-                    <TouchableOpacity
-                        style={[styles.editBtn, isSelectMode && styles.editBtnActive]}
-                        onPress={() => {
-                            setIsSelectMode(!isSelectMode);
-                            if (isSelectMode) setSelectedBeds([]); // clear on exiting
-                        }}
-                    >
-                        <Text style={[styles.editBtnText, isSelectMode && styles.editBtnTextActive]}>
-                            {isSelectMode ? 'Done' : 'Select'}
-                        </Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                        style={styles.editBtn}
-                        onPress={() => navigation.navigate('BlockSetupWizard', { block, farmProfile, planId, selectedCropIds })}
-                    >
-                        <Text style={styles.editBtnText}>Edit</Text>
-                    </TouchableOpacity>
-                </View>
-            </View>
-
-            {/* Block summary */}
-            <View style={styles.summaryBar}>
-                {block.familyAssignment && block.familyAssignment !== 'Mixed (no restriction)' && (
-                    <Text style={styles.familyLabel}>{block.familyAssignment} — {block.name}</Text>
-                )}
-                <Text style={styles.summaryText}>{blockSummaryLine(block)}</Text>
-                <Text style={styles.summarySubText}>
-                    {block.bedWidthFt ?? 2.5}ft × {block.customBedLengths && block.customBedLengths.length > 0 ? 'Variable Length' : `${block.bedLengthFt ?? 100}ft`} beds
-                    {block.bedWidthFt && block.bedLengthFt && block.bedCount
-                        ? ` · ${((block.bedCount * (block.bedWidthFt ?? 2.5) * (block.bedLengthFt ?? 100)) / 43560).toFixed(3)} ac`
-                        : ''}
-                </Text>
-            </View>
-
             {/* E / W side picker — only rendered when a bisecting road is enabled */}
             {hasBisectingRoad && (
                 <View style={styles.sideRow}>
@@ -973,13 +923,16 @@ export default function BlockDetailScreen({ navigation, route }) {
             )}
 
             {/* Bed list */}
+                <View style={[e.flex,e.columns]}>
             <ScrollView
                 nativeID={BLOCK_DETAIL_SCROLL_ID}
                 showsVerticalScrollIndicator={false}
-                contentContainerStyle={{ paddingBottom: 40, gap: 8, padding: Spacing.lg }}
+                contentContainerStyle={{ paddingBottom: 40, gap: 8 }}
                 style={{ flex: 1 }}
                 keyboardShouldPersistTaps="handled"
             >
+                <FieldDiagram block={block} beds={bedData} height={wide ? 172 : 96} />
+                <Text style={e.body}>{blockSummaryLine(block)} · {block.familyAssignment}</Text>
                 {displayedBeds.map(bedNum => (
                     <BedRow
                         key={bedNum}
@@ -992,16 +945,8 @@ export default function BlockDetailScreen({ navigation, route }) {
                         isSelected={selectedBeds.includes(bedNum)}
                         isSelectMode={isSelectMode}
                         onToggleSelect={handleToggleSelect}
-                        onPress={num => {
-                            navigation.navigate('BedWorkspace', {
-                                block,
-                                farmProfile,
-                                planId,
-                                initialBed: num,
-                                singleBedMode: true,
-                                initialBedData: bedData,
-                            });
-                        }}
+                        onPress={select}
+                        onPlan={openBed}
                         onLongPress={handleLongPress}
                     />
                 ))}
@@ -1042,10 +987,17 @@ export default function BlockDetailScreen({ navigation, route }) {
                     </TouchableOpacity>
                 )}
             </ScrollView>
-
+                {wide && <ScrollView style={styles.inspector} contentContainerStyle={e.stack}>
+                    <Text style={e.title}>Bed details</Text>
+                    {detail || <Text style={e.body}>Select a bed to see dates, crops and protection.</Text>}
+                </ScrollView>}
+                </View>
+                {!wide && inspect != null && <Inspector title="Bed details" close={() => select(null)}>{detail}</Inspector>}
+            </Workspace>
             {/* Crop detail modal */}
             <CropDetailModal
                 visible={modalBed !== null}
+                planId={planId}
                 blockId={block.id}
                 bedNum={modalBed}
                 bedLengthFt={block?.customBedLengths?.[modalBed - 1] ?? block?.bedLengthFt ?? 100}
@@ -1067,6 +1019,7 @@ export default function BlockDetailScreen({ navigation, route }) {
             {pickerBed !== null && (
                 <CropDetailModal
                     visible={true}
+                    planId={planId}
                     blockId={block.id}
                     bedNum={pickerBed}
                     bedLengthFt={block.bedLengthFt}
@@ -1100,19 +1053,19 @@ export default function BlockDetailScreen({ navigation, route }) {
                             <Text style={modStyles.bedActionTitle}>{selectedBeds.length} Bed{selectedBeds.length > 1 ? 's' : ''} Selected</Text>
                             <View style={modStyles.bedActionGrid}>
                                 <TouchableOpacity style={modStyles.bedActionBtn} onPress={() => { setShowCoverPicker(true); }}>
-                                    <BotanicalIcon name="shield" size={14} color={Colors.cream} />
+                                    <BotanicalIcon name="shield" size={14} color={Colors.textInverse} />
                                     <Text style={modStyles.bedActionBtnText}>Cover</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity style={modStyles.bedActionBtn} onPress={handleClearSelected}>
-                                    <BotanicalIcon name="x" size={14} color={Colors.cream} />
+                                    <BotanicalIcon name="x" size={14} color={Colors.textInverse} />
                                     <Text style={modStyles.bedActionBtnText}>Clear</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity style={modStyles.bedActionBtn} onPress={handleMimicRequest}>
-                                    <BotanicalIcon name="layers" size={14} color={Colors.cream} />
+                                    <BotanicalIcon name="layers" size={14} color={Colors.textInverse} />
                                     <Text style={modStyles.bedActionBtnText}>Mimic</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity style={modStyles.bedActionBtn} onPress={handleCopy}>
-                                    <BotanicalIcon name="copy" size={14} color={Colors.cream} />
+                                    <BotanicalIcon name="copy" size={14} color={Colors.textInverse} />
                                     <Text style={modStyles.bedActionBtnText}>Copy</Text>
                                 </TouchableOpacity>
                                 {(getClipboardBeds()?.length > 0) && (
@@ -1139,18 +1092,18 @@ export default function BlockDetailScreen({ navigation, route }) {
                     <View style={modStyles.sheet}>
                         <Text style={[modStyles.titleRow, { textAlign: 'center', marginBottom: 12 }]}>Set Cover for {selectedBeds.length} Beds</Text>
                         <View style={{ flexDirection: 'column', gap: 10 }}>
-                            {[{ key: 'none', label: '🌿 Open' }, { key: 'rowCover', label: '☔️ Row Cover' }, { key: 'greenhouse', label: '🏡 Greenhouse' }].map(opt => (
+                            {[{ key: 'none', label: 'Open' }, { key: 'rowCover', label: 'Row cover' }, { key: 'greenhouse', label: 'Greenhouse' }].map(opt => (
                                 <TouchableOpacity
                                     key={opt.key}
-                                    style={{ paddingVertical: 14, backgroundColor: '#F4F5F0', borderRadius: 8, borderWidth: 1, borderColor: '#D7D6CB', alignItems: 'center' }}
+                                    style={{ paddingVertical: 14, backgroundColor: Colors.successBg, borderRadius: 8, borderWidth: 1, borderColor: Colors.borderDecorative, alignItems: 'center' }}
                                     onPress={() => handleBulkShelter(opt.key)}
                                 >
-                                    <Text style={{ fontSize: 16, fontWeight: '800', color: '#1B3B1A' }}>{opt.label}</Text>
+                                    <Text style={{ fontSize: 16, fontWeight: '800', color: Colors.deepForest }}>{opt.label}</Text>
                                 </TouchableOpacity>
                             ))}
                         </View>
                         <TouchableOpacity style={{ marginTop: 20, paddingVertical: 12, alignItems: 'center' }} onPress={() => setShowCoverPicker(false)}>
-                            <Text style={{ fontSize: 15, fontWeight: '600', color: '#9CA3AF' }}>Cancel</Text>
+                            <Text style={{ fontSize: 15, fontWeight: '600', color: Colors.borderControl }}>Cancel</Text>
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -1165,16 +1118,16 @@ export default function BlockDetailScreen({ navigation, route }) {
                             {[...mimicCandidates].sort((a, b) => a.bedNum - b.bedNum).map(({ bedNum, label }) => (
                                 <TouchableOpacity
                                     key={bedNum}
-                                    style={{ width: '48%', minHeight: 80, paddingVertical: 12, paddingHorizontal: 10, backgroundColor: '#F4F5F0', borderRadius: 8, borderWidth: 1, borderColor: '#D7D6CB', alignItems: 'center', justifyContent: 'space-between' }}
+                                    style={{ width: '48%', minHeight: 80, paddingVertical: 12, paddingHorizontal: 10, backgroundColor: Colors.successBg, borderRadius: 8, borderWidth: 1, borderColor: Colors.borderDecorative, alignItems: 'center', justifyContent: 'space-between' }}
                                     onPress={() => executeMimic(bedNum)}
                                 >
-                                    <Text numberOfLines={2} ellipsizeMode="tail" style={{ fontSize: 15, fontWeight: '800', color: '#1B3B1A', textAlign: 'center', flexShrink: 1 }}>{label}</Text>
-                                    <Text style={{ fontSize: 11, fontWeight: '600', color: '#6B7280', marginTop: 6 }}>from Bed {bedNum}</Text>
+                                    <Text numberOfLines={2} ellipsizeMode="tail" style={{ fontSize: 15, fontWeight: '800', color: Colors.deepForest, textAlign: 'center', flexShrink: 1 }}>{label}</Text>
+                                    <Text style={{ fontSize: 12, fontWeight: '600', color: Colors.textSecondary, marginTop: 6 }}>from Bed {bedNum}</Text>
                                 </TouchableOpacity>
                             ))}
                         </ScrollView>
                         <TouchableOpacity style={{ marginTop: 20, paddingVertical: 12, alignItems: 'center' }} onPress={() => setShowMimicPicker(false)}>
-                            <Text style={{ fontSize: 15, fontWeight: '600', color: '#9CA3AF' }}>Cancel</Text>
+                            <Text style={{ fontSize: 15, fontWeight: '600', color: Colors.borderControl }}>Cancel</Text>
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -1189,7 +1142,7 @@ const styles = StyleSheet.create({
         backgroundColor: Colors.canvas,
         ...Platform.select({ web: { height: '100dvh', overflow: 'hidden' } }),
     },
-    deleteBlockBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: Spacing.xl, marginBottom: Spacing.md, minHeight: 44, paddingVertical: 13, backgroundColor: Colors.dangerBg, borderRadius: Radius.md, borderWidth: 1, borderColor: 'rgba(158,31,31,0.3)' },
+    deleteBlockBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: Spacing.xl, marginBottom: Spacing.md, minHeight: 44, paddingVertical: 13, backgroundColor: Colors.dangerBg, borderRadius: Radius.md, borderWidth: 1, borderColor: Colors.dangerText },
     deleteBlockBtnText: { fontFamily: FontFamily.sansBold, fontSize: 14, color: Colors.dangerText },
 
 
@@ -1209,44 +1162,46 @@ const styles = StyleSheet.create({
     },
     editBtnActive: { backgroundColor: Colors.primaryGreen, borderColor: Colors.primaryGreen },
     editBtnText: { color: Colors.primaryGreen, fontFamily: FontFamily.sansSemiBold, fontSize: 13 },
-    editBtnTextActive: { color: Colors.cream },
+    editBtnTextActive: { color: Colors.textInverse },
 
     summaryBar: { backgroundColor: Colors.inset, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm + 2, gap: 2, borderBottomWidth: 1, borderBottomColor: Colors.borderDecorative },
     summaryText: { fontFamily: FontFamily.sansSemiBold, fontSize: Typography.xs, color: Colors.primaryGreen, fontVariant: ['tabular-nums'] },
-    familyBadge: { fontFamily: FontFamily.sansBold, fontSize: 9, color: Colors.accentText },
+    familyBadge: { fontFamily: FontFamily.sansBold, fontSize: 12, color: Colors.accentText },
     familyLabel: { fontFamily: FontFamily.sansBold, fontSize: 13, color: Colors.accentText, letterSpacing: 0.2 },
     summarySubText: { fontFamily: FontFamily.sansRegular, fontSize: Typography.xs, color: Colors.textSecondary, marginTop: 1, fontVariant: ['tabular-nums'] },
 
     sideRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm, gap: Spacing.sm },
-    sideLabel: { fontFamily: FontFamily.sansBold, fontSize: 10, color: Colors.textSecondary, width: 28 },
+    sideLabel: { fontFamily: FontFamily.sansBold, fontSize: 12, color: Colors.textSecondary, width: 28 },
     sidePicker: { flex: 1, flexDirection: 'row', gap: 6 },
     sideBtn: { flex: 1, paddingVertical: 8, borderRadius: Radius.sm, borderWidth: 1.5, borderColor: Colors.borderDecorative, backgroundColor: Colors.surface, alignItems: 'center' },
     sideBtnActive: { backgroundColor: Colors.primaryGreen, borderColor: Colors.primaryGreen },
     sideBtnText: { fontFamily: FontFamily.sansSemiBold, fontSize: Typography.xs, color: Colors.primaryGreen, fontVariant: ['tabular-nums'] },
-    sideBtnTextActive: { color: Colors.cream },
+    sideBtnTextActive: { color: Colors.textInverse },
 
     coverageStackGroup: { gap: 2, marginBottom: 4 },
-    stackDateLabel: { fontFamily: FontFamily.sansSemiBold, fontSize: 8, color: Colors.textSecondary, marginBottom: 1, fontVariant: ['tabular-nums'] },
+    stackDateLabel: { fontFamily: FontFamily.sansSemiBold, fontSize: 12, color: Colors.textSecondary, marginBottom: 1, fontVariant: ['tabular-nums'] },
     coverageBarRow: { height: 20, backgroundColor: Colors.inset, borderRadius: 4, overflow: 'hidden', width: '100%', marginBottom: 2 },
     coverageBarFill: { height: '100%', borderRadius: 4, minWidth: 40, paddingHorizontal: 5, justifyContent: 'center' },
-    coverageBarText: { fontFamily: FontFamily.sansBold, fontSize: 9, lineHeight: 20 },
-    shelterBadge: { fontSize: 9, marginTop: 2 },
+    coverageBarText: { fontFamily: FontFamily.sansBold, fontSize: 12, lineHeight: 20 },
+    shelterBadge: { fontSize: 12, marginTop: 2 },
     seasonStrip: { alignItems: 'flex-end', gap: 2 },
-    seasonItem: { fontFamily: FontFamily.sansRegular, fontSize: 9, color: Colors.textSecondary },
+    seasonItem: { fontFamily: FontFamily.sansRegular, fontSize: 12, color: Colors.textSecondary },
     seasonLabel: { fontFamily: FontFamily.sansBold, color: Colors.primaryGreen },
     seasonRemaining: { borderRadius: 8, paddingHorizontal: 5, paddingVertical: 2 },
-    seasonRemainingText: { fontFamily: FontFamily.sansBold, fontSize: 9, fontVariant: ['tabular-nums'] },
-    bedLengthLabel: { fontFamily: FontFamily.sansMedium, fontSize: 10, color: Colors.textSecondary, marginBottom: 2, fontVariant: ['tabular-nums'] },
+    seasonRemainingText: { fontFamily: FontFamily.sansBold, fontSize: 12, fontVariant: ['tabular-nums'] },
+    bedLengthLabel: { fontFamily: FontFamily.sansMedium, fontSize: 12, color: Colors.textSecondary, marginBottom: 2, fontVariant: ['tabular-nums'] },
+    identity: { minWidth:60, gap:2 },
+    inspector: { width:320, flexGrow:0, backgroundColor:Colors.surface, borderRadius:12, padding:16 },
     bedRow: {
         backgroundColor: Colors.surface, borderRadius: Radius.md,
         borderWidth: 1, borderColor: Colors.borderDecorative,
         paddingHorizontal: Spacing.md, paddingVertical: 11, flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.sm,
-        ...Elevation.subtle,
+
     },
     bedRowSelected: {
         backgroundColor: Colors.selectedBg,
         borderWidth: 2,
-        borderColor: Colors.selectedBorder,
+        borderColor: Colors.primaryGreen,
     },
     bedNumBadge: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
     bedNumText: { fontFamily: FontFamily.sansBold, fontSize: 13, fontVariant: ['tabular-nums'] },
@@ -1254,15 +1209,15 @@ const styles = StyleSheet.create({
     chipsWrap: { flexDirection: 'row', gap: 6 },
 
     // ─── Compact Timeline Chip Styles ────────────────────────────────────────
-    cohortColumn: { flexDirection: 'column', gap: 4 },
+    cohortColumn: { maxWidth:'100%', flexDirection: 'column', gap: 4 },
     compactChip: {
-        borderWidth: 1,
+        backgroundColor: Colors.inset, borderWidth: 0,
         borderRadius: 6,
         paddingHorizontal: 6,
         paddingVertical: 3,
     },
-    compactChipText: { fontFamily: FontFamily.sansSemiBold, fontSize: 10, letterSpacing: 0.1, fontVariant: ['tabular-nums'] },
-    cropActionBtn: {
+    compactChipText: { fontFamily: FontFamily.sansSemiBold, fontSize: 12, letterSpacing: 0.1, fontVariant: ['tabular-nums'] },
+    cropActionBtn: { minWidth:44, minHeight:44, justifyContent:"center",
         borderWidth: 1.5,
         borderColor: Colors.primaryGreen,
         backgroundColor: Colors.canvas,
@@ -1274,7 +1229,7 @@ const styles = StyleSheet.create({
         minWidth: 46,
         alignItems: 'center',
     },
-    cropActionBtnText: { fontFamily: FontFamily.sansBold, fontSize: 10, color: Colors.primaryGreen },
+    cropActionBtnText: { fontFamily: FontFamily.sansBold, fontSize: 12, color: Colors.primaryGreen },
 
     // ─── Legacy / other ───────────────────────────────────────────────────────
     bedDiagramRow: {
@@ -1283,18 +1238,18 @@ const styles = StyleSheet.create({
         paddingHorizontal: 8, paddingVertical: 4,
         overflow: 'hidden', borderRadius: 6,
     },
-    bedDiagramRowName: { fontFamily: FontFamily.sansBold, fontSize: 10, lineHeight: 14 },
+    bedDiagramRowName: { fontFamily: FontFamily.sansBold, fontSize: 12, lineHeight: 14 },
     successionChip: {
         paddingHorizontal: 8, paddingVertical: 4,
         borderRadius: Radius.full,
         borderWidth: 1,
     },
-    successionChipText: { fontFamily: FontFamily.sansSemiBold, fontSize: 10, letterSpacing: 0.1 },
+    successionChipText: { fontFamily: FontFamily.sansSemiBold, fontSize: 12, letterSpacing: 0.1 },
     bedChipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
     miniChip: { backgroundColor: Colors.inset, borderRadius: Radius.full, paddingVertical: 2, paddingHorizontal: 7 },
-    miniChipText: { fontFamily: FontFamily.sansSemiBold, fontSize: 9, color: Colors.primaryGreen },
-    bedSubtext: { fontFamily: FontFamily.sansRegular, fontSize: 9, color: Colors.textSecondary },
-    bedSuccessionLine: { fontFamily: FontFamily.sansBold, fontSize: 9, color: Colors.primaryGreen, lineHeight: 13 },
+    miniChipText: { fontFamily: FontFamily.sansSemiBold, fontSize: 12, color: Colors.primaryGreen },
+    bedSubtext: { fontFamily: FontFamily.sansRegular, fontSize: 12, color: Colors.textSecondary },
+    bedSuccessionLine: { fontFamily: FontFamily.sansBold, fontSize: 12, color: Colors.primaryGreen, lineHeight: 16 },
     bedEmpty: { fontFamily: FontFamily.sansRegular, fontSize: Typography.xs, color: Colors.textSecondary, fontStyle: 'italic' },
     chevron: { fontSize: 18, color: Colors.textSecondary, marginTop: 4 },
 

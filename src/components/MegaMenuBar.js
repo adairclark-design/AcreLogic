@@ -44,7 +44,6 @@ export const MEGA_CATEGORIES = [
     // ── All ───────────────────────────────────────────────────────────────────
     {
         label: 'All',
-        emoji: '🌱',
         subcategories: [],
         filter: () => true,
     },
@@ -52,7 +51,6 @@ export const MEGA_CATEGORIES = [
     // ── Leafy & Salad ─────────────────────────────────────────────────────────
     {
         label: 'Leafy & Salad',
-        emoji: '🥬',
         subcategories: [
             { label: 'Lettuce',              filter: c => c.id.includes('lettuce') },
             { label: 'Arugula',              filter: c => c.id.includes('arugula') },
@@ -66,7 +64,6 @@ export const MEGA_CATEGORIES = [
     // ── Brassicas ─────────────────────────────────────────────────────────────
     {
         label: 'Brassicas',
-        emoji: '🥦',
         subcategories: [
             { label: 'Broccoli',             filter: c => c.id.includes('broccoli') || c.id.includes('romanesco') },
             { label: 'Cabbage',              filter: c => c.id.includes('cabbage') },
@@ -84,7 +81,6 @@ export const MEGA_CATEGORIES = [
     // ── Roots & Tubers ────────────────────────────────────────────────────────
     {
         label: 'Roots & Tubers',
-        emoji: '🥕',
         subcategories: [
             { label: 'Carrots & Parsnips',   filter: c => c.id.includes('carrot') || c.id.includes('parsnip') },
             { label: 'Beets',                filter: c => c.id.includes('beet') && !c.id.includes('beetle') },
@@ -99,7 +95,6 @@ export const MEGA_CATEGORIES = [
     // ── Alliums ───────────────────────────────────────────────────────────────
     {
         label: 'Alliums',
-        emoji: '🧅',
         subcategories: [
             { label: 'Onions & Scallions',   filter: c => c.id.includes('onion') || c.id.includes('shallot') || c.id.includes('scallion') || c.id.includes('ramp') },
             { label: 'Garlic',               filter: c => c.id.includes('garlic') },
@@ -111,7 +106,6 @@ export const MEGA_CATEGORIES = [
     // ── Tomatoes ─────────────────────────────────────────────────────────────
     {
         label: 'Tomatoes',
-        emoji: '🍅',
         subcategories: [
             { label: 'Cherry & Grape',       filter: c => c.category === 'Nightshade' && (c.id.includes('tomato') || c.id.includes('cherry')) && (c.id.includes('cherry') || c.id.includes('grape') || c.id.includes('pear') || c.id.includes('juliet') || CHERRY_TYPE_IDS.has(c.id)) && !c.id.includes('ground') && !c.id.includes('husk') },
             { label: 'Paste & Sauce',        filter: c => c.category === 'Nightshade' && ((c.id.includes('roma') || c.id.includes('san_marzano') || c.id.includes('paste')) || PASTE_TYPE_IDS.has(c.id)) },
@@ -125,7 +119,6 @@ export const MEGA_CATEGORIES = [
     // (Merged from two tabs — eggplant promoted to a subcategory)
     {
         label: 'Peppers & Eggplant',
-        emoji: '🌶️',
         subcategories: [
             { label: 'Sweet & Bell',         filter: c => c.id.includes('pepper') && (c.id.includes('sweet') || c.id.includes('bell') || c.id.includes('shishito') || c.id.includes('padron') || c.id.includes('cubanelle') || c.id.includes('banana') || c.id.includes('pepperoncini')) },
             { label: 'Hot & Roasting',       filter: c => (c.id.includes('pepper') || c.id.includes('jalapeño') || c.id.includes('jalape') || c.id.includes('habanero') || c.id.includes('cayenne') || c.id.includes('serrano') || c.id.includes('ghost') || c.id.includes('thai') || c.id.includes('fresno') || c.id.includes('aji')) && !c.id.includes('sweet') && !c.id.includes('bell') && !c.id.includes('shishito') && !c.id.includes('padron') && !c.id.includes('cubanelle') && !c.id.includes('banana') && !c.id.includes('pepperoncini') && !c.id.includes('eggplant') },
@@ -137,7 +130,6 @@ export const MEGA_CATEGORIES = [
     // ── Summer Cucurbits ──────────────────────────────────────────────────────
     {
         label: 'Summer Cucurbits',
-        emoji: '🥒',
         subcategories: [
             { label: 'Cucumbers',            filter: c => c.category === 'Cucurbit' && c.id.includes('cucumber') },
             { label: 'Zucchini & Summer',    filter: c => c.category === 'Cucurbit' && (c.id.includes('zucchini') || c.id.includes('summer_squash') || c.id.includes('pattypan') || c.id.includes('crookneck') || c.id.includes('lebanese')) },
@@ -149,7 +141,6 @@ export const MEGA_CATEGORIES = [
     // ── Winter Cucurbits ──────────────────────────────────────────────────────
     {
         label: 'Winter Cucurbits',
-        emoji: '🎃',
         subcategories: [
             { label: 'Winter Squash',        filter: c => c.category === 'Cucurbit' && (c.id.includes('squash') || c.id.includes('kabocha') || c.id.includes('delicata') || c.id.includes('acorn') || c.id.includes('hubbard')) && !c.id.includes('summer') && !c.id.includes('zucchini') && !c.id.includes('pattypan') && !c.id.includes('lebanese') },
             { label: 'Pumpkins',             filter: c => c.category === 'Cucurbit' && (c.id.includes('pumpkin') || c.id.includes('gourd')) },
@@ -160,7 +151,6 @@ export const MEGA_CATEGORIES = [
     // ── Legumes ───────────────────────────────────────────────────────────────
     {
         label: 'Legumes',
-        emoji: '🫘',
         subcategories: [
             { label: 'Bush Beans',           filter: c => c.category === 'Legume' && c.id.includes('bean') && (c.id.includes('bush') || c.id.includes('wax') || c.id.includes('french') || c.id.includes('green') || c.id.includes('pinto') || c.id.includes('kidney') || c.id.includes('black')) && !c.id.includes('pole') },
             { label: 'Pole & Runner Beans',  filter: c => c.category === 'Legume' && c.id.includes('bean') && (c.id.includes('pole') || c.id.includes('runner') || c.id.includes('yard')) },
@@ -173,7 +163,6 @@ export const MEGA_CATEGORIES = [
     // ── Herbs ─────────────────────────────────────────────────────────────────
     {
         label: 'Herbs',
-        emoji: '🌿',
         subcategories: [
             { label: 'Basil',                filter: c => c.id.includes('basil') },
             { label: 'Cilantro, Parsley & Dill', filter: c => c.id.includes('cilantro') || c.id.includes('parsley') || c.id.includes('culantro') || c.id.includes('coriander') || c.id.includes('dill') },
@@ -189,7 +178,6 @@ export const MEGA_CATEGORIES = [
     // ── Flowers ───────────────────────────────────────────────────────────────
     {
         label: 'Flowers',
-        emoji: '🌸',
         subcategories: [
             { label: 'Sunflowers',           filter: c => c.id.includes('sunflower') },
             { label: 'Zinnias',              filter: c => c.id.includes('zinnia') },
@@ -207,7 +195,6 @@ export const MEGA_CATEGORIES = [
     // ── Fruits & Berries ──────────────────────────────────────────────────────
     {
         label: 'Fruits & Berries',
-        emoji: '🍓',
         subcategories: [
             { label: 'Strawberries',         filter: c => c.id.includes('strawberry') },
             { label: 'Fruiting Shrubs',      filter: c => c.category === 'Fruiting Shrub' || (c.category === 'Fruit' && (c.id.includes('berry') || c.id.includes('currant')) && !c.id.includes('strawberry')) },
@@ -219,7 +206,6 @@ export const MEGA_CATEGORIES = [
     // ── Grains & Corn ─────────────────────────────────────────────────────────
     {
         label: 'Grains & Corn',
-        emoji: '🌾',
         subcategories: [
             { label: 'Corn & Popcorn',       filter: c => c.category === 'Grain' && (c.id.includes('corn') || c.id.includes('popcorn')) },
             { label: 'Grains & Amaranth',    filter: c => (c.category === 'Grain' || c.id.includes('quinoa')) && !(c.id.includes('corn') || c.id.includes('popcorn')) },
@@ -230,7 +216,6 @@ export const MEGA_CATEGORIES = [
     // ── Specialty & Exotic ────────────────────────────────────────────────────
     {
         label: 'Specialty & Exotic',
-        emoji: '✨',
         subcategories: [
             { label: 'Perennial Vegetables', filter: c => c.id.includes('asparagus') || c.id.includes('artichoke') || c.id.includes('rhubarb') || c.id.includes('cardoon') },
             { label: 'Warm-Season Specialty', filter: c => c.category === 'Specialty' && (c.id.includes('okra') || c.id.includes('lemongrass') || c.id.includes('turmeric') || c.id.includes('ginger') || c.id.includes('celery') || c.id.includes('amaranth')) },
@@ -243,7 +228,6 @@ export const MEGA_CATEGORIES = [
     // ── Cover Crops ───────────────────────────────────────────────────────────
     {
         label: 'Cover Crops',
-        emoji: '🌿',
         subcategories: [
             { label: 'All Covers',           filter: c => c.category === 'Cover Crop' },
             { label: 'Turnips & Radish',     filter: c => c.category === 'Cover Crop' && (c.id.includes('radish') || c.id.includes('turnip') || c.id.includes('daikon')) },
@@ -333,10 +317,8 @@ export default function MegaMenuBar({ onFilterChange }) {
                                 onMouseLeave: () => closePanel(150),
                             } : {})}
                         >
-                            {CATEGORY_IMAGES[cat.label] ? (
+                            {CATEGORY_IMAGES[cat.label] && (
                                 <RNImage source={CATEGORY_IMAGES[cat.label]} style={styles.tabCategoryImg} />
-                            ) : (
-                                <Text style={styles.tabEmoji}>{cat.emoji}</Text>
                             )}
                             <Text style={[styles.tabText, isActive && styles.tabTextActive]}>
                                 {cat.label}
@@ -374,10 +356,8 @@ export default function MegaMenuBar({ onFilterChange }) {
                         style={styles.panelHeader}
                         onPress={() => selectTopAll(openCat)}
                     >
-                        {CATEGORY_IMAGES[openCat.label] ? (
+                        {CATEGORY_IMAGES[openCat.label] && (
                             <RNImage source={CATEGORY_IMAGES[openCat.label]} style={styles.panelHeaderCategoryImg} />
-                        ) : (
-                            <Text style={styles.panelHeaderEmoji}>{openCat.emoji}</Text>
                         )}
                         <Text style={styles.panelHeaderTitle}>{openCat.label}</Text>
                         <Text style={styles.panelHeaderViewAll}>View All →</Text>
@@ -413,7 +393,7 @@ const styles = StyleSheet.create({
         zIndex: 50,
         backgroundColor: Colors.white,
         borderBottomWidth: 1,
-        borderBottomColor: 'rgba(45,79,30,0.1)',
+        borderBottomColor: Colors.borderDecorative,
     },
 
     // ── Tab bar ───────────────────────────────────────────────────────────────
@@ -441,8 +421,8 @@ const styles = StyleSheet.create({
         borderColor: Colors.primaryGreen,
     },
     tabOpen: {
-        backgroundColor: 'rgba(45,79,30,0.08)',
-        borderColor: 'rgba(45,79,30,0.25)',
+        backgroundColor: Colors.inset,
+        borderColor: Colors.borderControl,
     },
     tabEmoji: { fontSize: 13 },
     tabCategoryImg: {
@@ -492,7 +472,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: Spacing.lg,
         paddingVertical: 10,
         borderBottomWidth: 1,
-        borderBottomColor: 'rgba(45,79,30,0.08)',
+        borderBottomColor: Colors.borderDecorative,
     },
     panelHeaderEmoji: { fontSize: 16 },
     panelHeaderTitle: {
@@ -517,9 +497,9 @@ const styles = StyleSheet.create({
         paddingVertical: 6,
         paddingHorizontal: 14,
         borderRadius: Radius.full,
-        backgroundColor: 'rgba(45,79,30,0.06)',
+        backgroundColor: Colors.inset,
         borderWidth: 1.5,
-        borderColor: 'rgba(45,79,30,0.18)',
+        borderColor: Colors.borderControl,
         ...(Platform.OS === 'web' ? { cursor: 'pointer' } : {}),
     },
     subChipActive: {

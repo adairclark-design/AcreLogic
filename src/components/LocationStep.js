@@ -154,7 +154,7 @@ export default function LocationStep({
         >
             {/* Heading */}
             <View style={ls.headingBlock}>
-                <Text style={ls.stepTag}>📍 LOCATION</Text>
+                <Text style={ls.stepTag}>Location</Text>
                 <Text style={ls.title}>{title}</Text>
                 <Text style={ls.subtitle}>{subtitle}</Text>
             </View>
@@ -331,7 +331,7 @@ const ls = StyleSheet.create({
     },
     loadingText: { fontSize: Typography.sm, color: Colors.primaryGreen, fontStyle: 'italic' },
     errorCard: {
-        backgroundColor: 'rgba(204,85,0,0.08)',
+        backgroundColor: Colors.warningBg,
         borderRadius: Radius.sm,
         padding: Spacing.md,
         borderWidth: 1,

@@ -89,3 +89,20 @@ export const TypeScale = {
         textTransform: 'uppercase',
     },
 };
+
+// Roll these roles out by workflow while older consumers retain their type scale.
+const face = (fontSize, lineHeight, fontFamily = FontFamily.sansRegular) => ({
+    fontSize, lineHeight, fontFamily,
+});
+export const PlanType = {
+    hero: face(40, 48, FontFamily.display),
+    wordmark: face(24, 30, FontFamily.display),
+    metric: { ...face(28, 34, FontFamily.sansSemiBold), letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
+    title: { ...face(20, 26, FontFamily.sansSemiBold), letterSpacing: -0.4 },
+    section: face(16, 24, FontFamily.sansSemiBold),
+    field: face(16, 24),
+    body: face(14, 20),
+    action: face(14, 20, FontFamily.sansSemiBold),
+    value: { ...face(14, 20, FontFamily.sansSemiBold), fontVariant: ['tabular-nums'] },
+    caption: face(12, 16),
+};

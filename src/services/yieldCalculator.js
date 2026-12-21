@@ -407,6 +407,9 @@ export function buildWeeklyBoxSchedule(allEstimates, memberCount = 20, csaStartD
             if (!bucket) continue;
 
             bucket.items.push({
+                bed: est.global_id ?? est.bed_label,
+                succession: est.succession_slot,
+                variety: est.crop_variety,
                 crop_id: est.crop_id,
                 crop_name: est.crop_name,
                 category: est.category ?? 'Specialty',

@@ -6,12 +6,13 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { Colors } = require('../src/theme/planColors.js');
 
 const DIST = path.join(__dirname, '..', 'dist');
 const SRC = path.join(__dirname, '..', 'pwa');
 
 // ─── 1. Copy PWA static files into dist/ ────────────────────────────────────
-const filesToCopy = ['manifest.json', 'sw.js', 'icon-192.png', 'icon-512.png'];
+const filesToCopy = ['manifest.json', 'sw.js', 'icon-192.png', 'icon-512.png', 'maskable-192.png', 'maskable-512.png'];
 for (const file of filesToCopy) {
   const src = path.join(SRC, file);
   const dest = path.join(DIST, file);
@@ -23,7 +24,7 @@ for (const file of filesToCopy) {
   }
 }
 
-// ─── 1b. Inject built AppEntry JS + self-hosted fonts into dist/sw.js ───────
+// ─── 1b. Inject built JS chunks + self-hosted fonts into dist/sw.js ───────
 const distSwPath = path.join(DIST, 'sw.js');
 if (fs.existsSync(distSwPath)) {
   const extraAssets = [];
@@ -31,11 +32,20 @@ if (fs.existsSync(distSwPath)) {
   const jsDir = path.join(DIST, '_expo', 'static', 'js', 'web');
   if (fs.existsSync(jsDir)) {
     for (const f of fs.readdirSync(jsDir)) {
-      if (f.startsWith('AppEntry-') && f.endsWith('.js')) {
-        extraAssets.push(`/_expo/static/js/web/${f}`);
+      if (f.endsWith('.js')) {
         const m = f.match(/AppEntry-([a-f0-9]{8})/);
         if (m) buildHash = m[1];
+        if (f.startsWith('xlsx-')) continue;
+        if (fs.statSync(path.join(jsDir, f)).size === 0) continue;
+        extraAssets.push(`/_expo/static/js/web/${f}`);
       }
+    }
+  }
+  if (fs.existsSync(path.join(DIST, 'favicon.ico'))) extraAssets.push('/favicon.ico');
+  const artDir = path.join(DIST, 'assets', 'assets');
+  if (fs.existsSync(artDir)) {
+    for (const f of fs.readdirSync(artDir)) {
+      if (/^acrelogic-mark[.][a-f0-9]+[.]png$/.test(f)) extraAssets.push(`/assets/assets/${f}`);
     }
   }
   const fontDir = path.join(DIST, 'assets', 'assets', 'fonts');
@@ -51,7 +61,7 @@ if (fs.existsSync(distSwPath)) {
       `const CACHE_NAME = 'acrelogic-v6-${buildHash}';`
     );
     const fullShell = [
-      '/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png',
+      '/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png', '/maskable-192.png', '/maskable-512.png',
       ...extraAssets.sort(),
     ];
     swCode = swCode.replace(
@@ -59,7 +69,7 @@ if (fs.existsSync(distSwPath)) {
       `const SHELL_ASSETS = ${JSON.stringify(fullShell)};`
     );
     fs.writeFileSync(distSwPath, swCode, 'utf8');
-    console.log(`✓ Injected ${extraAssets.length} precached JS/font assets into dist/sw.js (cache: acrelogic-v6-${buildHash})`);
+    console.log(`✓ Injected ${extraAssets.length} precached app assets into dist/sw.js (cache: acrelogic-v6-${buildHash})`);
   }
 }
 
@@ -70,7 +80,7 @@ let html = fs.readFileSync(indexPath, 'utf8');
 const PWA_HEAD = `
     <!-- PWA / Install -->
     <link rel="manifest" href="/manifest.json" />
-    <meta name="theme-color" content="#2D4F1E" />
+    <meta name="theme-color" content="${Colors.canvas}" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -84,13 +94,23 @@ const PWA_HEAD = `
       html, body, #root { overflow: visible !important; height: auto !important; max-height: none !important; }
       body { background: white !important; color: black !important; font-size: 11pt !important; }
       * { box-shadow: none !important; border-radius: 0 !important; }
+      /* Let the entire agenda flow through navigation and scroll containers. */
+      #root div:has([data-printscroll]), [data-printscroll] {
+        position: static !important; transform: none !important; flex: none !important;
+        overflow: visible !important; height: auto !important; max-height: none !important;
+      }
+      [data-printscroll] div { transform: none !important; }
+      [data-printheading], [data-printscroll] div:has(> [data-printheading]) {
+        position: static !important; break-after: avoid;
+      }
+      [data-printscroll] [data-printrow] { break-inside: avoid; }
       .scrollContent, [data-printscroll] { overflow: visible !important; height: auto !important; max-height: none !important; }
     </style>
 
     <!-- AcreLogic Web Baseline -->
     <style>
       html, body {
-        background-color: #F6F3EB;
+        background-color: ${Colors.canvas};
         overscroll-behavior-y: contain;
         -webkit-tap-highlight-color: transparent;
       }
@@ -98,13 +118,28 @@ const PWA_HEAD = `
       @media (pointer: coarse) {
         input, textarea, select { font-size: 16px !important; }
       }
-      :focus-visible { outline: 2px solid #2D4F1E; outline-offset: 2px; border-radius: 4px; }
+      .mapboxgl-ctrl-group button { min-width: 48px !important; min-height: 48px !important; }
+      .mapboxgl-ctrl-group button .mapboxgl-ctrl-icon { background-size: 20px 20px; }
+      :focus-visible {
+        outline: 2px solid ${Colors.focus} !important;
+        outline-offset: 2px;
+        box-shadow: 0 0 0 2px ${Colors.surface};
+      }
       input:focus, input:focus-visible, textarea:focus, textarea:focus-visible {
         outline: none !important;
-        box-shadow: none !important;
       }
-      div:focus-within:has(> input:focus-visible), div:focus-within:has(> textarea:focus-visible) {
-        box-shadow: 0 0 0 2px rgba(45,79,30,0.28);
+      input:focus-visible, textarea:focus-visible {
+        box-shadow: 0 0 0 2px ${Colors.focus} !important;
+      }
+      @supports selector(div:has(> input)) {
+        div[data-input-frame]:focus-within:has(> input:focus-visible),
+        div[data-input-frame]:focus-within:has(> textarea:focus-visible) {
+          box-shadow: 0 0 0 2px ${Colors.focus} !important;
+        }
+        div[data-input-frame] > :is(input, textarea):focus,
+        div[data-input-frame] > :is(input, textarea):focus-visible {
+          box-shadow: none !important;
+        }
       }
       @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after {

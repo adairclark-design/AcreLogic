@@ -4,7 +4,9 @@ import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform } from 'react-native';
 
 export const DURATION = {
-    press: 100,
+    press: 90,
+    reveal: 140,
+    sheet: 160,
     select: 140,
     accordion: 180,
     modal: 200,

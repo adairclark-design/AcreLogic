@@ -15,14 +15,8 @@ import {
     TouchableOpacity,
     View,
 } from 'react-native';
-import {
-    Colors,
-    Elevation,
-    FontFamily,
-    Radius,
-    Spacing,
-    TypeScale,
-} from '../theme';
+import { PlanColors as Colors, PlanType as T } from '../theme';
+import { ClimateNotice } from './ui/Entry';
 import { BotanicalIcon } from './ui';
 import { fetchFarmProfile, fetchFarmProfileByCoords } from '../services/climateService';
 import { saveSharedLocation } from '../services/persistence';
@@ -165,13 +159,13 @@ export default function QuickLocationBar({
     if (profile?.frost_free_days) metaParts.push(`${profile.frost_free_days} frost-free days`);
 
     return (
-        <View style={[styles.wrap, compact && styles.wrapCompact]}>
-            <Text style={styles.eyebrow}>LOCATION · OPTIONAL — FOR EXACT FROST &amp; PLANTING DATES</Text>
+        <View style={styles.wrap}>
+            <Text style={styles.eyebrow}>Growing location (optional)</Text>
 
             {showResolvedChip ? (
                 <View style={styles.resolvedRow}>
                     <View style={styles.resolvedIconWrap}>
-                        <BotanicalIcon name="check" size={14} color={Colors.cream} />
+                        <BotanicalIcon name="check" size={14} color={Colors.textInverse} />
                     </View>
                     <View style={styles.resolvedTextCol}>
                         <Text style={styles.resolvedAddr} numberOfLines={1}>{displayAddr}</Text>
@@ -199,15 +193,15 @@ export default function QuickLocationBar({
                     </TouchableOpacity>
                 </View>
             ) : (
-                <View style={[styles.inputRow, compact && styles.inputRowCompact]}>
-                    <View style={styles.inputBox}>
+                <View style={styles.inputRow}>
+                    <View dataSet={{ inputFrame: true }} style={styles.inputBox}>
                         <BotanicalIcon name="map-pin" size={16} color={Colors.primaryGreen} />
                         <TextInput
                             style={styles.input}
                             value={query}
                             onChangeText={handleChangeText}
                             onSubmitEditing={() => resolveQuery(query)}
-                            placeholder="Enter ZIP code or city, state"
+                            placeholder="ZIP or city, state"
                             placeholderTextColor={Colors.textSecondary}
                             returnKeyType="search"
                             autoCapitalize="words"
@@ -249,6 +243,7 @@ export default function QuickLocationBar({
                 </View>
             )}
 
+            {showResolvedChip && <ClimateNotice profile={profile} />}
             {error ? (
                 <Text style={styles.errorText}>{error}</Text>
             ) : null}
@@ -256,144 +251,25 @@ export default function QuickLocationBar({
     );
 }
 
+const control = { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' };
 const styles = StyleSheet.create({
-    wrap: {
-        backgroundColor: 'rgba(253,251,247,0.96)',
-        borderRadius: Radius.lg,
-        borderWidth: 1,
-        borderColor: Colors.borderDecorative,
-        padding: Spacing.md,
-        gap: Spacing.xs + 2,
-        ...Elevation.lifted,
-    },
-    wrapCompact: {
-        padding: Spacing.sm + 4,
-    },
-    eyebrow: {
-        fontFamily: FontFamily.sansBold,
-        fontSize: 10.5,
-        letterSpacing: 0.8,
-        color: Colors.primaryGreen,
-    },
-    inputRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: Spacing.xs + 2,
-    },
-    inputRowCompact: {
-        gap: 6,
-    },
-    inputBox: {
-        flex: 1,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-        minHeight: 46,
-        backgroundColor: Colors.canvas,
-        borderRadius: Radius.md,
-        borderWidth: 1.5,
-        borderColor: Colors.borderControl,
-        paddingHorizontal: 12,
-    },
-    input: {
-        flex: 1,
-        minWidth: 0,
-        fontFamily: FontFamily.sansMedium,
-        fontSize: 16,
-        color: Colors.textPrimary,
-        paddingVertical: 10,
-        ...Platform.select({ web: { outlineStyle: 'none' } }),
-    },
-    goBtn: {
-        minHeight: 34,
-        paddingHorizontal: 12,
-        borderRadius: Radius.full,
-        backgroundColor: Colors.primaryGreen,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    goBtnText: {
-        fontFamily: FontFamily.sansBold,
-        fontSize: 12,
-        color: Colors.cream,
-    },
-    gpsBtn: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 6,
-        minWidth: 46,
-        minHeight: 46,
-        paddingHorizontal: 12,
-        borderRadius: Radius.md,
-        backgroundColor: Colors.selectedBg,
-        borderWidth: 1,
-        borderColor: Colors.borderDecorative,
-    },
-    gpsBtnText: {
-        fontFamily: FontFamily.sansSemiBold,
-        fontSize: 13,
-        color: Colors.primaryGreen,
-    },
-    resolvedRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 10,
-        minHeight: 46,
-        backgroundColor: Colors.selectedBg,
-        borderRadius: Radius.md,
-        borderWidth: 1,
-        borderColor: 'rgba(45,79,30,0.22)',
-        paddingHorizontal: 12,
-        paddingVertical: 8,
-    },
-    resolvedIconWrap: {
-        width: 26,
-        height: 26,
-        borderRadius: 13,
-        backgroundColor: Colors.primaryGreen,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    resolvedTextCol: {
-        flex: 1,
-        minWidth: 0,
-    },
-    resolvedAddr: {
-        fontFamily: FontFamily.sansSemiBold,
-        fontSize: 14,
-        color: Colors.textPrimary,
-    },
-    resolvedMeta: {
-        fontFamily: FontFamily.sansMedium,
-        fontSize: 12,
-        color: Colors.primaryGreen,
-    },
-    changeBtn: {
-        minHeight: 36,
-        paddingHorizontal: 10,
-        borderRadius: Radius.full,
-        backgroundColor: Colors.surface,
-        borderWidth: 1,
-        borderColor: Colors.borderDecorative,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    changeBtnText: {
-        fontFamily: FontFamily.sansSemiBold,
-        fontSize: 12,
-        color: Colors.primaryGreen,
-    },
-    clearBtn: {
-        width: 36,
-        height: 36,
-        borderRadius: 18,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    errorText: {
-        ...TypeScale.meta,
-        color: Colors.accentText,
-        fontSize: 12,
-    },
+    wrap: { width: '100%', maxWidth: 640, gap: 8 },
+    eyebrow: { ...T.action, color: Colors.textPrimary },
+    resolvedRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 8, paddingLeft: 12,
+        backgroundColor: Colors.selectedBg, minHeight: 56 },
+    resolvedIconWrap: { borderRadius: 10, padding: 3, backgroundColor: Colors.primaryGreen },
+    resolvedTextCol: { flex: 1 },
+    resolvedAddr: { ...T.action, color: Colors.textPrimary },
+    resolvedMeta: { ...T.caption, color: Colors.textSecondary },
+    changeBtn: control, clearBtn: control, goBtn: control,
+    changeBtnText: { ...T.action, color: Colors.primaryGreen },
+    inputRow: { flexDirection: 'row', gap: 8 },
+    inputBox: { backgroundColor: Colors.surface, minHeight: 48, paddingLeft: 12, paddingRight: 4, gap: 8, flex: 1,
+        flexDirection: 'row', alignItems: 'center', borderRadius: 8, borderWidth: 1, borderColor: Colors.borderControl },
+    input: { flex: 1, minWidth: 0, minHeight: 44, ...T.field, fontSize: 16, color: Colors.textPrimary },
+    goBtnText: { ...T.action, color: Colors.primaryGreen },
+    gpsBtn: { ...control, flexDirection: 'row', gap: 8, paddingHorizontal: 12, minHeight: 48, borderRadius: 8,
+        borderWidth: 1, borderColor: Colors.borderControl, backgroundColor: Colors.surface },
+    gpsBtnText: { ...T.action, color: Colors.primaryGreen },
+    errorText: { ...T.body, color: Colors.dangerText },
 });

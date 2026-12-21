@@ -1,3 +1,4 @@
+import BotanicalIcon from './ui/BotanicalIcon';
 /**
  * UpgradeModal.js
  * ════════════════
@@ -15,25 +16,31 @@ import {
     View, Text, StyleSheet, TouchableOpacity,
     Modal, Animated, ScrollView, Platform,
 } from 'react-native';
-import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
+import { Colors, useReducedMotion, Typography, Spacing, Radius, Shadows } from '../theme';
 import { getUpgradePrompt, BETA_MODE } from '../services/tierLimits';
 
 // Premium features listed in the modal body
 const PREMIUM_BULLETS = [
-    { icon: '👨‍👩‍👧‍👦', text: 'Unlimited family size & crop count' },
-    { icon: '🌾', text: 'Unlimited acreage & garden space' },
-    { icon: '🤖', text: 'AI bed layout — auto-plans your space' },
-    { icon: '🛰️', text: 'Satellite mapping for irregular plots' },
-    { icon: '📅', text: 'Succession & multi-season scheduling' },
-    { icon: '💰', text: 'Revenue & yield tracking for market farms' },
+    { icon: 'users', text: 'Unlimited crops per plan' },
+    { icon: 'map', text: 'Unlimited acreage & garden space' },
+    { icon: 'grid', text: 'AI bed layout — auto-plans your space' },
+    { icon: 'globe', text: 'Satellite mapping for irregular plots' },
+    { icon: 'calendar', text: 'Succession & multi-season scheduling' },
+    { icon: 'bar-chart-2', text: 'Revenue & yield tracking for market farms' },
 ];
 
 export default function UpgradeModal({ visible, blockedBy, onDismiss, onUpgrade }) {
+    const reducedMotion = useReducedMotion();
     const slideAnim = useRef(new Animated.Value(400)).current;
     const fadeAnim  = useRef(new Animated.Value(0)).current;
 
     useEffect(() => {
         if (BETA_MODE) return;
+        if (reducedMotion) {
+            slideAnim.setValue(visible ? 0 : 400);
+            fadeAnim.setValue(visible ? 1 : 0);
+            return;
+        }
         if (visible) {
             Animated.parallel([
                 Animated.timing(fadeAnim,  { toValue: 1, duration: 220, useNativeDriver: true }),
@@ -45,7 +52,7 @@ export default function UpgradeModal({ visible, blockedBy, onDismiss, onUpgrade 
                 Animated.timing(slideAnim, { toValue: 400, duration: 180, useNativeDriver: true }),
             ]).start();
         }
-    }, [visible]);
+    }, [visible, reducedMotion, slideAnim, fadeAnim]);
 
     const prompt = getUpgradePrompt(blockedBy);
 
@@ -74,7 +81,7 @@ export default function UpgradeModal({ visible, blockedBy, onDismiss, onUpgrade 
 
                 {/* Header */}
                 <View style={styles.headerBand}>
-                    <Text style={styles.lockIcon}>🔒</Text>
+                    <BotanicalIcon name="lock" color={Colors.primaryGreen} />
                     <Text style={styles.headline}>{prompt.headline}</Text>
                     <Text style={styles.body}>{prompt.body}</Text>
                 </View>
@@ -88,7 +95,7 @@ export default function UpgradeModal({ visible, blockedBy, onDismiss, onUpgrade 
                     <Text style={styles.bulletHeader}>WHAT YOU UNLOCK WITH PREMIUM</Text>
                     {PREMIUM_BULLETS.map((b, i) => (
                         <View key={i} style={styles.bulletRow}>
-                            <Text style={styles.bulletIcon}>{b.icon}</Text>
+                            <BotanicalIcon name={b.icon} color={Colors.primaryGreen} />
                             <Text style={styles.bulletText}>{b.text}</Text>
                         </View>
                     ))}
@@ -115,12 +122,12 @@ export default function UpgradeModal({ visible, blockedBy, onDismiss, onUpgrade 
 const styles = StyleSheet.create({
     scrim: {
         ...StyleSheet.absoluteFillObject,
-        backgroundColor: 'rgba(10,20,5,0.55)',
+        backgroundColor: Colors.scrim,
     },
 
     sheet: {
         position: 'absolute',
-        bottom: 0, left: 0, right: 0,
+        bottom: 0, width:"100%", maxWidth:560, alignSelf:"center",
         backgroundColor: Colors.cardBg,
         borderTopLeftRadius: Radius.xl,
         borderTopRightRadius: Radius.xl,
@@ -135,7 +142,7 @@ const styles = StyleSheet.create({
     handle: {
         width: 40, height: 4,
         borderRadius: 2,
-        backgroundColor: 'rgba(45,79,30,0.2)',
+        backgroundColor: Colors.inset,
         alignSelf: 'center',
         marginTop: 12, marginBottom: 4,
     },
@@ -145,7 +152,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: Spacing.lg,
         paddingVertical: Spacing.md,
         borderBottomWidth: 1,
-        borderBottomColor: 'rgba(45,79,30,0.1)',
+        borderBottomColor: Colors.borderDecorative,
         alignItems: 'center',
         gap: Spacing.xs,
     },
@@ -184,7 +191,7 @@ const styles = StyleSheet.create({
         gap: Spacing.sm,
         paddingVertical: 6,
         paddingHorizontal: Spacing.sm,
-        backgroundColor: 'rgba(45,79,30,0.05)',
+        backgroundColor: Colors.inset,
         borderRadius: Radius.sm,
     },
     bulletIcon: { fontSize: 18, width: 28, textAlign: 'center' },

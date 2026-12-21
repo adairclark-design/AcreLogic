@@ -1,3 +1,5 @@
+import { Brand, e, Link } from '../components/ui/Entry';
+import { Choice, m } from '../components/ui/Market';
 /**
  * VisualBedLayoutScreen.js
  * ════════════════════════
@@ -26,7 +28,7 @@ import {
     ScrollView, Image as RNImage, TextInput, useWindowDimensions,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { Colors, Typography, FontFamily, TypeScale, Spacing, Radius, Elevation } from '../theme';
+import { PlanColors as Colors, Typography, FontFamily, TypeScale, Spacing, Radius, Elevation } from '../theme';
 import { BotanicalIcon } from '../components/ui';
 import { saveBedLayout, loadBedLayout } from '../services/persistence';
 import { getBadCompanionWarning } from '../services/companionService';
@@ -66,25 +68,25 @@ function snapTo(val, snapFt) {
 const BED_DEFAULT_W_FT = 4;
 const BED_DEFAULT_H_FT = 8;
 
-const GROUND_COLOR   = '#E8E0D0';
-const GRID_COLOR     = 'rgba(45,79,30,0.12)';
-const PATH_COLOR     = '#C9B99A';   // access-path strip colour
-const BOUNDARY_COLOR = '#2D4F1E';   // space boundary outline
-const BED_FILL       = '#D4E9C8';
-const BED_STROKE     = '#2D4F1E';
-const SELECT_STROKE  = '#F97316';
-const TEXT_COLOR     = '#2D4F1E';
+const GROUND_COLOR   = Colors.inset;
+const GRID_COLOR     = Colors.inset;
+const PATH_COLOR     = Colors.warningText;   // access-path strip colour
+const BOUNDARY_COLOR = Colors.primaryGreen;   // space boundary outline
+const BED_FILL       = Colors.successBg;
+const BED_STROKE     = Colors.primaryGreen;
+const SELECT_STROKE  = Colors.accentText;
+const TEXT_COLOR     = Colors.primaryGreen;
 
 // Per-row crop strip colours (up to 8 rows; repeats)
 const ROW_COLORS = [
-    '#A8D08D', // light green
-    '#F4C97D', // golden
-    '#F08080', // coral
-    '#85C1E9', // sky blue
-    '#C39BD3', // lavender
-    '#82E0AA', // mint
-    '#F0B27A', // peach
-    '#AED6F1', // pale blue
+    Colors.successText, // light green
+    Colors.warningBg, // golden
+    Colors.dangerBg, // coral
+    Colors.infoBg, // sky blue
+    Colors.infoBg, // lavender
+    Colors.successText, // mint
+    Colors.accentSoft, // peach
+    Colors.infoBg, // pale blue
 ];
 
 // Backwards-compat alias at 1-ft granularity (used in initial bed placement only)
@@ -208,9 +210,9 @@ function makeId() {
 }
 // Cell colour palette (shared by canvas draw + CellGridOverlay)
 const CELL_COLORS = [
-    '#A8D08D','#F4C97D','#F08080','#85C1E9',
-    '#C39BD3','#82E0AA','#F0B27A','#AED6F1',
-    '#FFD54F','#CE93D8','#80DEEA','#FFAB91',
+    Colors.successText,Colors.warningBg,Colors.dangerBg,Colors.infoBg,
+    Colors.infoBg,Colors.successText,Colors.accentSoft,Colors.infoBg,
+    Colors.warningText,Colors.infoBg,Colors.infoBg,Colors.accentSoft,
 ];
 // Deterministic colour per cropId — same crop always gets same colour
 function cropColor(cropId) {
@@ -324,7 +326,7 @@ function CellGridOverlay({ visible, bed, onAssignCell, onClose }) {
                                                     const cropId = cells[key];
                                                     const crop  = ALL_CROPS.find(x => x.id === cropId);
                                                     const img   = crop ? CROP_IMAGES[crop.id] : null;
-                                                    const bg    = cropColor(cropId) ?? '#EEE8DC';
+                                                    const bg    = cropColor(cropId) ?? Colors.warningBg;
                                                     return (
                                                         <TouchableOpacity
                                                             key={c}
@@ -333,7 +335,7 @@ function CellGridOverlay({ visible, bed, onAssignCell, onClose }) {
                                                         >
                                                             {img
                                                                 ? <RNImage source={img} style={{ width: CELL_PX - 10, height: CELL_PX - 10, borderRadius: 4 }} resizeMode="cover" />
-                                                                : crop ? <Text style={{ fontSize: Math.max(12, CELL_PX / 4) }}>{crop.emoji ?? '🌱'}</Text>
+                                                                : crop ? <Text style={{ fontSize: Math.max(12, CELL_PX / 4) }}>{(crop.name || 'Crop').slice(0, 1)}</Text>
                                                                 : null
                                                             }
                                                         </TouchableOpacity>
@@ -352,7 +354,7 @@ function CellGridOverlay({ visible, bed, onAssignCell, onClose }) {
                                         return (
                                             <View key={cId} style={cgo.legendItem}>
                                                 <View style={[cgo.legendSwatch, { backgroundColor: cropColor(cId) }]} />
-                                                <Text style={cgo.legendLabel}>{crop.emoji ?? '🌱'} {crop.name}</Text>
+                                                <Text style={cgo.legendLabel}>{(crop.name || 'Crop').slice(0, 1)} {crop.name}</Text>
                                             </View>
                                         );
                                     })}
@@ -377,12 +379,12 @@ function CellGridOverlay({ visible, bed, onAssignCell, onClose }) {
                             </Text>
                             <TextInput
                                 style={cgo.search} value={search} onChangeText={setSearch}
-                                placeholder="Search crops…" placeholderTextColor={Colors.mutedText}
+                                placeholder="Search crops…" placeholderTextColor={Colors.textSecondary}
                                 clearButtonMode="while-editing"
                             />
                             <ScrollView style={{ flex: 1 }} contentContainerStyle={cgo.cropGrid}>
                                 <TouchableOpacity style={cgo.cropCard} onPress={() => { onAssignCell(`${pickingCell.col}_${pickingCell.row}`, null); setPickingCell(null); }}>
-                                    <View style={cgo.clearIcon}><Text style={{ fontSize: 26 }}>🚫</Text></View>
+                                    <View style={cgo.clearIcon}><Text style={{ fontSize: 26 }}></Text></View>
                                     <Text style={cgo.cropName}>Clear</Text>
                                 </TouchableOpacity>
                                 {filtered.map(crop => {
@@ -395,9 +397,9 @@ function CellGridOverlay({ visible, bed, onAssignCell, onClose }) {
                                             style={[cgo.cropCard, isSel && cgo.cropCardSel]}
                                             onPress={() => { onAssignCell(`${pickingCell.col}_${pickingCell.row}`, crop.id); setPickingCell(null); }}
                                         >
-                                            {img ? <RNImage source={img} style={cgo.cropImg} resizeMode="cover" /> : <Text style={{ fontSize: 26 }}>{crop.emoji ?? '🌱'}</Text>}
+                                            {img ? <RNImage source={img} style={cgo.cropImg} resizeMode="cover" /> : <Text style={{ fontSize: 26 }}>{(crop.name || 'Crop').slice(0, 1)}</Text>}
                                             <Text style={cgo.cropName} numberOfLines={1}>{crop.name}</Text>
-                                            {isSel && <View style={cgo.check}><Text style={{ color: '#FFF', fontSize: 9, fontWeight: '800' }}>✓</Text></View>}
+                                            {isSel && <View style={cgo.check}><Text style={{ color: Colors.surface, fontSize: 12, fontWeight: '800' }}><BotanicalIcon name="check" size={14} color={Colors.textInverse} /></Text></View>}
                                         </TouchableOpacity>
                                     );
                                 })}
@@ -411,38 +413,38 @@ function CellGridOverlay({ visible, bed, onAssignCell, onClose }) {
 }
 
 const cgo = StyleSheet.create({
-    backdrop: { flex: 1, backgroundColor: Colors.overlayDark, justifyContent: 'center', alignItems: 'center', padding: 12 },
+    backdrop: { flex: 1, backgroundColor: Colors.scrim, justifyContent: 'center', alignItems: 'center', padding: 12 },
     panel: { backgroundColor: Colors.surface, borderRadius: Radius.lg, padding: 18, width: '100%', maxWidth: 500, maxHeight: '92%', borderWidth: 1, borderColor: Colors.borderDecorative, ...Elevation.modal },
     panelHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
     panelTitle: { fontFamily: FontFamily.display, fontSize: 18, color: Colors.primaryGreen, flex: 1, marginRight: 8 },
     closeBtn: { fontSize: 26, color: Colors.textSecondary, lineHeight: 28 },
-    hint: { fontFamily: FontFamily.sansRegular, fontSize: 11, color: Colors.textSecondary, marginBottom: 10, fontStyle: 'italic' },
-    axisLabel: { width: 24, fontFamily: FontFamily.sansMedium, fontSize: 9, color: Colors.textSecondary, textAlign: 'center', fontVariant: ['tabular-nums'] },
+    hint: { fontFamily: FontFamily.sansRegular, fontSize: 12, color: Colors.textSecondary, marginBottom: 10, fontStyle: 'italic' },
+    axisLabel: { width: 24, fontFamily: FontFamily.sansMedium, fontSize: 12, color: Colors.textSecondary, textAlign: 'center', fontVariant: ['tabular-nums'] },
     cell: { minWidth: 36, minHeight: 36, borderWidth: 1, borderColor: Colors.borderDecorative, borderRadius: 4, margin: 1, alignItems: 'center', justifyContent: 'center' },
     legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
     legendItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     legendSwatch: { width: 10, height: 10, borderRadius: 3 },
-    legendLabel: { fontFamily: FontFamily.sansSemiBold, fontSize: 11, color: Colors.primaryGreen },
+    legendLabel: { fontFamily: FontFamily.sansSemiBold, fontSize: 12, color: Colors.primaryGreen },
     clearBtn: { flex: 1, padding: 10, borderRadius: Radius.sm, borderWidth: 1.5, borderColor: Colors.dangerText, backgroundColor: Colors.dangerBg, alignItems: 'center' },
     clearBtnText: { fontFamily: FontFamily.sansBold, fontSize: 13, color: Colors.dangerText },
     doneBtn: { flex: 2, padding: 10, borderRadius: Radius.sm, backgroundColor: Colors.primaryGreen, alignItems: 'center' },
-    doneBtnText: { fontFamily: FontFamily.sansBold, fontSize: 13, color: Colors.cream },
+    doneBtnText: { fontFamily: FontFamily.sansBold, fontSize: 13, color: Colors.textInverse },
     search: { borderWidth: 1.5, borderColor: Colors.borderControl, borderRadius: Radius.sm, padding: 10, fontFamily: FontFamily.sansRegular, fontSize: 16, color: Colors.textPrimary, marginBottom: 10, backgroundColor: Colors.canvas },
     cropGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 20 },
     cropCard: { width: 74, alignItems: 'center', padding: 6, borderRadius: Radius.sm, backgroundColor: Colors.inset, borderWidth: 1.5, borderColor: 'transparent' },
     cropCardSel: { borderColor: Colors.primaryGreen, backgroundColor: Colors.selectedBg },
     cropImg: { width: 50, height: 50, borderRadius: 6, marginBottom: 4 },
     clearIcon: { width: 50, height: 50, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
-    cropName: { fontFamily: FontFamily.sansSemiBold, fontSize: 9, color: Colors.primaryGreen, textAlign: 'center' },
+    cropName: { fontFamily: FontFamily.sansSemiBold, fontSize: 12, color: Colors.primaryGreen, textAlign: 'center' },
     check: { position: 'absolute', top: 4, right: 4, width: 16, height: 16, borderRadius: 8, backgroundColor: Colors.primaryGreen, alignItems: 'center', justifyContent: 'center' },
 });
 
 // ─── Add-Bed Sidebar ──────────────────────────────────────────────────────────
 // Fixed left panel on web/tablet with Create Bed form + selected bed actions.
-function AddBedSidebar({ onAdd, selectedBed, selectedCount = 1, onRotate, onDelete, onDeleteSelected, onAssignCrops, undoStack, onUndo, onClearAll, minGapFt, onMinGapChange, onReloadFromPlan, fullWidth = false }) {
+function AddBedSidebar({ orientation = 'NS', bedList, choose, nudge, onAdd, selectedBed, selectedCount = 1, onRotate, onDelete, onDeleteSelected, onAssignCrops, undoStack, onUndo, onClearAll, minGapFt, onMinGapChange, onReloadFromPlan, fullWidth = false }) {
     const [wFt, setWFt] = useState('4');
     const [hFt, setHFt] = useState('8');
-    const [bedOri, setBedOri] = useState('NS');
+    const [bedOri, setBedOri] = useState(orientation);
     const [open, setOpen] = useState(true);
 
     function handleCreate() {
@@ -471,7 +473,7 @@ function AddBedSidebar({ onAdd, selectedBed, selectedCount = 1, onRotate, onDele
                         inputMode="decimal"
                         selectTextOnFocus
                         placeholder="e.g. 8"
-                        placeholderTextColor="rgba(45,79,30,0.3)"
+                        placeholderTextColor={Colors.textMuted}
                     />
                     <Text style={sb.fieldLabel}>Width (ft)</Text>
                     <TextInput
@@ -482,7 +484,7 @@ function AddBedSidebar({ onAdd, selectedBed, selectedCount = 1, onRotate, onDele
                         inputMode="decimal"
                         selectTextOnFocus
                         placeholder="e.g. 4"
-                        placeholderTextColor="rgba(45,79,30,0.3)"
+                        placeholderTextColor={Colors.textMuted}
                     />
                     <Text style={sb.fieldLabel}>Orientation</Text>
                     <View style={sb.segRow}>
@@ -492,7 +494,7 @@ function AddBedSidebar({ onAdd, selectedBed, selectedCount = 1, onRotate, onDele
                                 onPress={() => setBedOri(opt)}
                             >
                                 <Text style={[sb.segBtnTxt, bedOri === opt && sb.segBtnTxtActive]}>
-                                    {opt === 'NS' ? '↕ N/S' : '↔ E/W'}
+                                    {opt === 'NS' ? 'North–south' : 'East–west'}
                                 </Text>
                             </TouchableOpacity>
                         ))}
@@ -503,6 +505,17 @@ function AddBedSidebar({ onAdd, selectedBed, selectedCount = 1, onRotate, onDele
                 </View>
             )}
             <View style={sb.divider} />
+            <Text style={e.label}>Move beds</Text>
+            <View style={m.wrap}>
+                {bedList.map(b => <Choice key={b.id} label={'Bed '+b.label} selected={selectedBed?.id === b.id} onPress={() => choose(b.id)} />)}
+            </View>
+            {!!selectedBed && <Text style={e.caption} accessibilityLiveRegion="polite">
+                Position · {selectedBed.x / PX_PER_FT} ft across · {selectedBed.y / PX_PER_FT} ft down
+            </Text>}
+            {!!selectedBed && <View style={m.wrap}>
+                {[['left',-1,0],['right',1,0],['up',0,-1],['down',0,1]].map(([dir,x,y]) =>
+                    <Link key={dir} label={'Move '+dir} iconOnly icon={'arrow-'+dir} onPress={() => nudge(x,y)} />)}
+            </View>}
             <Text style={sb.actionsLabel}>
                 {selectedCount > 1
                     ? `${selectedCount} beds selected`
@@ -580,32 +593,32 @@ function AddBedSidebar({ onAdd, selectedBed, selectedCount = 1, onRotate, onDele
                     </TouchableOpacity>
                 ))}
             </View>
-            <Text style={[sb.fieldLabel, { fontSize: 8, marginTop: 2 }]}>
-                ↑↓←→ nudge · Del delete · ⇧+click or drag to multi-select
+            <Text style={[sb.fieldLabel, { fontSize: 12, marginTop: 2 }]}>
+                Arrow keys move beds. Shift-click to select several.
             </Text>
         </View>
     );
 }
 
 const sb = StyleSheet.create({
-    sidebar: { width: 176, backgroundColor: Colors.surface, borderRightWidth: 1, borderRightColor: Colors.borderDecorative, paddingVertical: 12, paddingHorizontal: 10, gap: 6 },
+    sidebar: { width: 280, backgroundColor: Colors.surface, borderRightWidth: 1, borderRightColor: Colors.borderDecorative, paddingVertical: 12, paddingHorizontal: 10, gap: 6 },
     sidebarFullWidth: { width: '100%', borderRightWidth: 0, paddingHorizontal: 16, paddingBottom: 20 },
-    sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
+    sectionHeader: { minHeight:44, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
     sectionTitle: { fontFamily: FontFamily.sansBold, fontSize: 13, color: Colors.primaryGreen },
-    chevron: { fontSize: 10, color: Colors.textSecondary },
+    chevron: { fontSize: 12, color: Colors.textSecondary },
     form: { gap: 6 },
-    fieldLabel: { fontFamily: FontFamily.sansBold, fontSize: 9, color: Colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.6 },
-    input: { borderWidth: 1.5, borderColor: Colors.borderControl, borderRadius: 6, padding: 8, fontFamily: FontFamily.sansBold, fontSize: 16, color: Colors.primaryGreen, textAlign: 'center', backgroundColor: Colors.canvas, fontVariant: ['tabular-nums'] },
+    fieldLabel: { fontFamily: FontFamily.sansBold, fontSize: 12, color: Colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.6 },
+    input: { minHeight:44, borderWidth: 1.5, borderColor: Colors.borderControl, borderRadius: 6, padding: 8, fontFamily: FontFamily.sansBold, fontSize: 16, color: Colors.primaryGreen, textAlign: 'center', backgroundColor: Colors.canvas, fontVariant: ['tabular-nums'] },
     segRow: { flexDirection: 'row', gap: 4 },
-    segBtn: { flex: 1, paddingVertical: 7, borderRadius: 6, borderWidth: 1.5, borderColor: Colors.borderDecorative, backgroundColor: Colors.canvas, alignItems: 'center' },
+    segBtn: { minHeight:44, flex: 1, paddingVertical: 7, borderRadius: 6, borderWidth: 1.5, borderColor: Colors.borderDecorative, backgroundColor: Colors.canvas, alignItems: 'center' },
     segBtnActive: { backgroundColor: Colors.primaryGreen, borderColor: Colors.primaryGreen },
-    segBtnTxt: { fontFamily: FontFamily.sansSemiBold, fontSize: 10, color: Colors.primaryGreen },
-    segBtnTxtActive: { color: Colors.cream },
-    createBtn: { backgroundColor: Colors.primaryGreen, borderRadius: Radius.sm, paddingVertical: 10, alignItems: 'center', marginTop: 2 },
-    createBtnTxt: { color: Colors.cream, fontFamily: FontFamily.sansBold, fontSize: 13 },
+    segBtnTxt: { fontFamily: FontFamily.sansSemiBold, fontSize: 12, color: Colors.primaryGreen },
+    segBtnTxtActive: { color: Colors.textInverse },
+    createBtn: { minHeight:44, backgroundColor: Colors.primaryGreen, borderRadius: Radius.sm, paddingVertical: 10, alignItems: 'center', marginTop: 2 },
+    createBtnTxt: { color: Colors.textInverse, fontFamily: FontFamily.sansBold, fontSize: 13 },
     divider: { height: 1, backgroundColor: Colors.borderDecorative, marginVertical: 4 },
-    actionsLabel: { fontFamily: FontFamily.sansSemiBold, fontSize: 10, color: Colors.textSecondary, lineHeight: 14, fontVariant: ['tabular-nums'] },
-    actionBtn: { flexDirection: 'row', justifyContent: 'center', gap: 6, paddingVertical: 9, paddingHorizontal: 8, borderRadius: Radius.sm, backgroundColor: Colors.inset, alignItems: 'center' },
+    actionsLabel: { fontFamily: FontFamily.sansSemiBold, fontSize: 12, color: Colors.textSecondary, lineHeight: 14, fontVariant: ['tabular-nums'] },
+    actionBtn: { minHeight:44, flexDirection: 'row', justifyContent: 'center', gap: 6, paddingVertical: 9, paddingHorizontal: 8, borderRadius: Radius.sm, backgroundColor: Colors.inset, alignItems: 'center' },
     delBtn: { backgroundColor: Colors.dangerBg },
     actionTxt: { fontFamily: FontFamily.sansSemiBold, fontSize: 12, color: Colors.primaryGreen },
     dim: { opacity: 0.35 },
@@ -613,8 +626,8 @@ const sb = StyleSheet.create({
     snapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 3 },
     snapBtn: { paddingVertical: 4, paddingHorizontal: 6, borderRadius: 5, borderWidth: 1, borderColor: Colors.borderDecorative, backgroundColor: Colors.canvas },
     snapBtnActive: { backgroundColor: Colors.primaryGreen, borderColor: Colors.primaryGreen },
-    snapBtnTxt: { fontFamily: FontFamily.sansSemiBold, fontSize: 9, color: Colors.primaryGreen, fontVariant: ['tabular-nums'] },
-    snapBtnTxtActive: { color: Colors.cream },
+    snapBtnTxt: { fontFamily: FontFamily.sansSemiBold, fontSize: 12, color: Colors.primaryGreen, fontVariant: ['tabular-nums'] },
+    snapBtnTxtActive: { color: Colors.textInverse },
 });
 
 // ─── Crop picker ──────────────────────────────────────────────────────────────
@@ -632,19 +645,19 @@ function CropPickerModal({ visible, onSelect, onClose, currentCropId, conflictCr
                 <TouchableOpacity style={StyleSheet.absoluteFill} onPress={onClose} activeOpacity={1} />
                 <View style={picker.sheet}>
                     <View style={picker.handle} />
-                    <Text style={picker.title}>🌱 Assign Crop to Bed</Text>
+                    <Text style={picker.title}>Assign Crop to Bed</Text>
                     <TextInput
                         style={picker.search}
                         value={search}
                         onChangeText={setSearch}
                         placeholder="Search crops…"
-                        placeholderTextColor={Colors.mutedText}
+                        placeholderTextColor={Colors.textSecondary}
                         clearButtonMode="while-editing"
                     />
                     <ScrollView style={picker.scroll} contentContainerStyle={picker.grid} showsVerticalScrollIndicator={false}>
                         {/* Clear option */}
                         <TouchableOpacity style={[picker.cropCard, !currentCropId && picker.cropCardSelected]} onPress={() => onSelect(null)}>
-                            <View style={picker.clearIcon}><Text style={{ fontSize: 28 }}>🚫</Text></View>
+                            <View style={picker.clearIcon}><Text style={{ fontSize: 28 }}></Text></View>
                             <Text style={picker.cropName} numberOfLines={1}>None</Text>
                         </TouchableOpacity>
                         {filtered.map(crop => {
@@ -665,13 +678,13 @@ function CropPickerModal({ visible, onSelect, onClose, currentCropId, conflictCr
                                 >
                                     {img
                                         ? <RNImage source={img} style={picker.cropImg} resizeMode="cover" />
-                                        : <Text style={{ fontSize: 28 }}>{crop.emoji ?? '🌱'}</Text>
+                                        : <Text style={{ fontSize: 28 }}>{(crop.name || 'Crop').slice(0, 1)}</Text>
                                     }
                                     <Text style={picker.cropName} numberOfLines={1}>{crop.name}</Text>
-                                    {isSelected && <View style={picker.checkBadge}><Text style={picker.checkText}>✓</Text></View>}
+                                    {isSelected && <View style={picker.checkBadge}><Text style={picker.checkText}><BotanicalIcon name="check" size={14} color={Colors.textInverse} /></Text></View>}
                                     {hasConflict && !isSelected && (
                                         <View style={picker.conflictBadge}>
-                                            <Text style={picker.conflictBadgeText}>⚠️</Text>
+                                            <Text style={picker.conflictBadgeText}></Text>
                                         </View>
                                     )}
                                 </TouchableOpacity>
@@ -706,7 +719,7 @@ function BedRowSheet({ visible, bed, onAssignRow, onClose, allCropIds }) {
                     {pickingRow === null ? (
                         // ── Row list view ─────────────────────────────────────
                         <>
-                            <Text style={rowSheet.title}>🛏 Bed {bed.label} — {bed.wFt ?? 4}×{bed.hFt ?? 8} ft</Text>
+                            <Text style={rowSheet.title}>Bed {bed.label} — {bed.wFt ?? 4}×{bed.hFt ?? 8} ft</Text>
                             <Text style={rowSheet.sub}>Assign a crop to each planting row</Text>
                             <ScrollView style={{ maxHeight: 320 }} showsVerticalScrollIndicator={false}>
                                 {rows.map((cropId, idx) => {
@@ -724,12 +737,12 @@ function BedRowSheet({ visible, bed, onAssignRow, onClose, allCropIds }) {
                                                 <>
                                                     {img
                                                         ? <RNImage source={img} style={rowSheet.rowImg} />
-                                                        : <Text style={{ fontSize: 18 }}>{crop.emoji ?? '🌱'}</Text>
+                                                        : <Text style={{ fontSize: 18 }}>{(crop.name || 'Crop').slice(0, 1)}</Text>
                                                     }
                                                     <Text style={rowSheet.rowCrop} numberOfLines={1}>{crop.name}</Text>
                                                 </>
                                             ) : (
-                                                <Text style={[rowSheet.rowCrop, { color: Colors.mutedText }]}>— empty —</Text>
+                                                <Text style={[rowSheet.rowCrop, { color: Colors.textSecondary }]}>— empty —</Text>
                                             )}
                                             <Text style={rowSheet.rowEdit}>›</Text>
                                         </TouchableOpacity>
@@ -752,12 +765,12 @@ function BedRowSheet({ visible, bed, onAssignRow, onClose, allCropIds }) {
                                 value={search}
                                 onChangeText={setSearch}
                                 placeholder="Search crops…"
-                                placeholderTextColor={Colors.mutedText}
+                                placeholderTextColor={Colors.textSecondary}
                                 clearButtonMode="while-editing"
                             />
                             <ScrollView style={rowSheet.scroll} contentContainerStyle={rowSheet.grid} showsVerticalScrollIndicator={false}>
                                 <TouchableOpacity style={rowSheet.cropCard} onPress={() => { onAssignRow(pickingRow, null); setPickingRow(null); }}>
-                                    <View style={rowSheet.clearIcon}><Text style={{ fontSize: 28 }}>🚫</Text></View>
+                                    <View style={rowSheet.clearIcon}><Text style={{ fontSize: 28 }}></Text></View>
                                     <Text style={rowSheet.cropName}>None</Text>
                                 </TouchableOpacity>
                                 {filtered.map(crop => {
@@ -771,10 +784,10 @@ function BedRowSheet({ visible, bed, onAssignRow, onClose, allCropIds }) {
                                         >
                                             {img
                                                 ? <RNImage source={img} style={rowSheet.cropImg} resizeMode="cover" />
-                                                : <Text style={{ fontSize: 28 }}>{crop.emoji ?? '🌱'}</Text>
+                                                : <Text style={{ fontSize: 28 }}>{(crop.name || 'Crop').slice(0, 1)}</Text>
                                             }
                                             <Text style={rowSheet.cropName} numberOfLines={1}>{crop.name}</Text>
-                                            {isSel && <View style={rowSheet.checkBadge}><Text style={rowSheet.checkText}>✓</Text></View>}
+                                            {isSel && <View style={rowSheet.checkBadge}><Text style={rowSheet.checkText}><BotanicalIcon name="check" size={14} color={Colors.textInverse} /></Text></View>}
                                         </TouchableOpacity>
                                     );
                                 })}
@@ -920,7 +933,7 @@ function BedLayoutCanvas({ beds, selectedIds, onBedDrop, onBedClick, width, heig
             const { wPx, hPx, pathStrips } = si;
 
             // Outer space (slightly lighter ground)
-            ctx.fillStyle = '#EDE4D0';
+            ctx.fillStyle = Colors.surface;
             ctx.fillRect(0, 0, wPx, hPx);
 
             // Access path strips (rendered as darker soil)
@@ -937,7 +950,7 @@ function BedLayoutCanvas({ beds, selectedIds, onBedDrop, onBedClick, width, heig
             ctx.setLineDash([]);
 
             // Boundary label
-            ctx.fillStyle = 'rgba(45,79,30,0.5)';
+            ctx.fillStyle = Colors.textSecondary;
             ctx.font = `bold ${Math.max(8, 11 / zoom)}px sans-serif`;
             ctx.textAlign = 'left';
             ctx.textBaseline = 'bottom';
@@ -949,9 +962,9 @@ function BedLayoutCanvas({ beds, selectedIds, onBedDrop, onBedClick, width, heig
         // accurate without ever becoming cluttered.
         {
             const GRID_LEVELS = [
-                { ft: 10,   colorBase: 'rgba(45,79,30,{a})', minAlpha: 0.10, maxAlpha: 0.22, minZoom: 0   },
-                { ft: 1,    colorBase: 'rgba(45,79,30,{a})', minAlpha: 0.00, maxAlpha: 0.14, minZoom: 0.4 },
-                { ft: 0.25, colorBase: 'rgba(45,79,30,{a})', minAlpha: 0.00, maxAlpha: 0.10, minZoom: 1.8 },
+                { ft: 10,   colorBase: Colors.gridInk, minAlpha: 0.10, maxAlpha: 0.22, minZoom: 0   },
+                { ft: 1,    colorBase: Colors.gridInk, minAlpha: 0.00, maxAlpha: 0.14, minZoom: 0.4 },
+                { ft: 0.25, colorBase: Colors.gridInk, minAlpha: 0.00, maxAlpha: 0.10, minZoom: 1.8 },
             ];
 
             // Visible world-space extents
@@ -1007,7 +1020,7 @@ function BedLayoutCanvas({ beds, selectedIds, onBedDrop, onBedClick, width, heig
             ctx.translate(-w / 2, -h / 2);
 
             // Shadow
-            ctx.shadowColor = isSelected ? 'rgba(249,115,22,0.35)' : 'rgba(45,79,30,0.2)';
+            ctx.shadowColor = isSelected ? Colors.shadow : Colors.shadow;
             ctx.shadowBlur = isSelected ? 14 : 8;
             ctx.shadowOffsetY = 3;
 
@@ -1038,7 +1051,7 @@ function BedLayoutCanvas({ beds, selectedIds, onBedDrop, onBedClick, width, heig
                     const cw = cellW - 2;
                     const ch = cellH - 2;
                     // Draw color background
-                    ctx.fillStyle = color + 'CC';
+                    ctx.fillStyle = color;
                     ctx.fillRect(cx, cy, cw, ch);
                     // Draw photorealistic image if preloaded, else emoji fallback
                     const imgEl = ciMap?.[cropId];
@@ -1051,13 +1064,13 @@ function BedLayoutCanvas({ beds, selectedIds, onBedDrop, onBedClick, width, heig
                             ctx.font = `${Math.max(6, Math.min(9, ch / 2.5))}px sans-serif`;
                             ctx.textAlign = 'center';
                             ctx.textBaseline = 'middle';
-                            ctx.fillText(`${crop.emoji ?? '🌱'}`, cx + cw / 2, cy + ch / 2);
+                            ctx.fillText(`${(crop.name || 'Crop').slice(0, 1)}`, cx + cw / 2, cy + ch / 2);
                         }
                     }
                 }
             } else {
                 // Fallback: show dimension label for empty beds
-                ctx.fillStyle = 'rgba(45,79,30,0.4)';
+                ctx.fillStyle = Colors.textSecondary;
                 ctx.font = `${Math.max(9, Math.min(12, w / 5))}px sans-serif`;
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
@@ -1065,7 +1078,7 @@ function BedLayoutCanvas({ beds, selectedIds, onBedDrop, onBedClick, width, heig
             }
 
             // Planting row divider lines
-            ctx.strokeStyle = 'rgba(45,79,30,0.18)';
+            ctx.strokeStyle = Colors.grid;
             ctx.lineWidth = 1;
             const lineRows = Math.floor(h / SNAP_PX);
             for (let r = 1; r < lineRows; r++) {
@@ -1100,7 +1113,7 @@ function BedLayoutCanvas({ beds, selectedIds, onBedDrop, onBedClick, width, heig
                 ctx.beginPath();
                 ctx.arc(_bX, _bY, _bR, 0, Math.PI * 2);
                 ctx.fill();
-                ctx.fillStyle = '#FFF';
+                ctx.fillStyle = Colors.surface;
                 ctx.font = `bold ${_bFs}px sans-serif`;
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
@@ -1124,17 +1137,17 @@ function BedLayoutCanvas({ beds, selectedIds, onBedDrop, onBedClick, width, heig
 
             // Icon
             ctx.font      = `${48 * s}px sans-serif`;
-            ctx.fillStyle = '#2D4F1E';
-            ctx.fillText('🗺️', cx, cy - 52 * s);
+            ctx.fillStyle = Colors.primaryGreen;
+            ctx.fillText('', cx, cy - 52 * s);
 
             // Title
             ctx.font      = `bold ${22 * s}px sans-serif`;
-            ctx.fillStyle = '#2D4F1E';
+            ctx.fillStyle = Colors.primaryGreen;
             ctx.fillText('Start Designing', cx, cy + 4 * s);
 
             // Body (two short lines so it fits any zone width)
             ctx.font      = `${13 * s}px sans-serif`;
-            ctx.fillStyle = 'rgba(45,79,30,0.5)';
+            ctx.fillStyle = Colors.textSecondary;
             ctx.fillText('Drag a bed to reposition it.', cx, cy + 36 * s);
             ctx.fillText('Tap to select, then use the sidebar to rotate or delete.', cx, cy + 54 * s);
 
@@ -1156,9 +1169,9 @@ function BedLayoutCanvas({ beds, selectedIds, onBedDrop, onBedClick, width, heig
             const mw = Math.abs(mq.x2 - mq.x1);
             const mh = Math.abs(mq.y2 - mq.y1);
             ctx.save();
-            ctx.fillStyle   = 'rgba(59,130,246,0.08)';
+            ctx.fillStyle   = Colors.selectionWash;
             ctx.fillRect(mx, my, mw, mh);
-            ctx.strokeStyle = 'rgba(59,130,246,0.85)';
+            ctx.strokeStyle = Colors.focus;
             ctx.lineWidth   = 1.5;
             ctx.setLineDash([5, 3]);
             ctx.strokeRect(mx, my, mw, mh);
@@ -1173,7 +1186,7 @@ function BedLayoutCanvas({ beds, selectedIds, onBedDrop, onBedClick, width, heig
         const r = 20;
         ctx.save();
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0); // reset to CSS screen coords with DPR scaling
-        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        ctx.fillStyle = Colors.surface;
         ctx.strokeStyle = BED_STROKE;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
@@ -1188,7 +1201,7 @@ function BedLayoutCanvas({ beds, selectedIds, onBedDrop, onBedClick, width, heig
         ctx.lineTo(x, y - 4);
         ctx.closePath();
         ctx.fill();
-        ctx.fillStyle = 'rgba(45,79,30,0.3)';
+        ctx.fillStyle = Colors.textSecondary;
         ctx.beginPath();
         ctx.moveTo(x, y + r);
         ctx.lineTo(x + 5, y - 2);
@@ -1217,7 +1230,7 @@ function BedLayoutCanvas({ beds, selectedIds, onBedDrop, onBedClick, width, heig
         ctx.save();
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         // Background pill (fallback helper for older iOS Safari without ctx.roundRect)
-        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        ctx.fillStyle = Colors.surface;
         if (typeof ctx.roundRect === 'function') {
             ctx.beginPath();
             ctx.roundRect(bx - 6, by - 8, barPx + 36, 24, 6);
@@ -1629,11 +1642,11 @@ function BedLayoutCanvas({ beds, selectedIds, onBedDrop, onBedClick, width, heig
     if (Platform.OS !== 'web') {
         return (
             <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 }}>
-                <Text style={{ fontSize: 40, marginBottom: 16 }}>🗺️</Text>
+                <Text style={{ fontSize: 40, marginBottom: 16 }}></Text>
                 <Text style={{ fontSize: 18, fontWeight: '700', color: Colors.primaryGreen, textAlign: 'center' }}>
                     Available on Web
                 </Text>
-                <Text style={{ color: Colors.mutedText, textAlign: 'center', marginTop: 8 }}>
+                <Text style={{ color: Colors.textSecondary, textAlign: 'center', marginTop: 8 }}>
                     Open AcreLogic in your browser to use the visual bed layout designer.
                 </Text>
             </View>
@@ -1657,7 +1670,7 @@ function BedLayoutCanvas({ beds, selectedIds, onBedDrop, onBedClick, width, heig
                     <Text style={zoomOverlay.txt}>+</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={zoomOverlay.btn} onPress={doZoomReset} activeOpacity={0.75}>
-                    <Text style={[zoomOverlay.txt, { fontSize: 13 }]}>⊙</Text>
+                    <Text style={[zoomOverlay.txt, { fontSize: 13 }]}><BotanicalIcon name="maximize" size={16} color={Colors.primaryGreen} /></Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={zoomOverlay.btn} onPress={() => doZoom(1 / 1.3)} activeOpacity={0.75}>
                     <Text style={zoomOverlay.txt}>−</Text>
@@ -1676,21 +1689,21 @@ const zoomOverlay = StyleSheet.create({
         gap: 6,
     },
     btn: {
-        width: 36, height: 36,
-        borderRadius: 18,
-        backgroundColor: 'rgba(255,255,255,0.92)',
+        width: 44, height: 44,
+        borderRadius: 8,
+        backgroundColor: Colors.surface,
         borderWidth: 1.5,
-        borderColor: 'rgba(45,79,30,0.25)',
+        borderColor: Colors.borderControl,
         alignItems: 'center',
         justifyContent: 'center',
-        shadowColor: '#000',
+        shadowColor: Colors.hudCasing,
         shadowOpacity: 0.12,
         shadowRadius: 4,
         shadowOffset: { width: 0, height: 2 },
     },
     txt: {
         fontSize: 18, lineHeight: 22, fontWeight: '700',
-        color: '#2D4F1E',
+        color: Colors.primaryGreen,
     },
 });
 
@@ -1700,9 +1713,9 @@ export default function VisualBedLayoutScreen({ navigation, route }) {
     const isNarrow = width < 768;
     const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
     const HEADER_H = 56;
-    const TOOLBAR_H = 60;
+    const TOOLBAR_H = 62;
     const canvasH = (Platform.OS === 'web' && !isNarrow) ? height - HEADER_H : height - HEADER_H - TOOLBAR_H;
-    const canvasW = (Platform.OS === 'web' && !isNarrow) ? width - 176 : width;
+    const canvasW = (Platform.OS === 'web' && !isNarrow) ? width - 280 : width;
 
     // State
     const [beds, setBeds] = useState([]);
@@ -1732,7 +1745,9 @@ export default function VisualBedLayoutScreen({ navigation, route }) {
     const selectedCount = allSelectedIds.length;
 
     // ── Load from persistence ────────────────────────────────────────────────
-    const hasHydratedLayoutRef = useRef(false);
+    // Plan previews are rebuilt from successions. Only a standalone garden
+    // owns the saved layout, and the initial empty render must never replace it.
+    const initialBedsRef = useRef(beds);
     useFocusEffect(useCallback(() => {
         const saved = loadBedLayout();
 
@@ -1833,7 +1848,7 @@ export default function VisualBedLayoutScreen({ navigation, route }) {
                 // No bedPlanJson (pure sandbox mode — Design My Garden flow)
                 if (!sandboxInitialized.current) {
                     sandboxInitialized.current = true;
-                    if (saved?.beds?.length) {
+                    if (!route?.params?.clearOnLoad && saved?.beds?.length) {
                         setBeds(saved.beds);
                         const maxLabel = saved.beds.reduce((m, b) => Math.max(m, b.label ?? 0), 0);
                         bedCounter.current = maxLabel + 1;
@@ -1910,14 +1925,14 @@ export default function VisualBedLayoutScreen({ navigation, route }) {
             bedCounter.current = initialBedCount + 1;
             setBeds(initBeds);
         }
-        hasHydratedLayoutRef.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [route?.params?.spaceJson, route?.params?.initialBedCount, route?.params?.clearOnLoad, route?.params?.bedPlanJson]));
 
     // ── Persist on every change (only after initial hydration so empty mount never wipes) ──
     useEffect(() => {
-        if (hasHydratedLayoutRef.current) saveBedLayout({ beds });
-    }, [beds]);
+        if (route?.params?.bedPlanJson || beds === initialBedsRef.current) return;
+        saveBedLayout({ beds, spaceJson: route?.params?.spaceJson, orientation: route?.params?.orientation });
+    }, [beds, route?.params?.bedPlanJson, route?.params?.spaceJson, route?.params?.orientation]);
 
     // ── Undo helpers ──────────────────────────────────────────────────────────
     function pushUndo(prev) {
@@ -1932,6 +1947,27 @@ export default function VisualBedLayoutScreen({ navigation, route }) {
             return s.slice(0, -1);
         });
     }
+
+    const nudge = (dx, dy) => {
+        if (!allSelectedIds.length) return;
+        const step = DEFAULT_SNAP_FT * PX_PER_FT;
+        pushUndo(beds);
+        setBeds(beds.map(b => {
+            if (!allSelectedIds.includes(b.id)) return b;
+            const x = b.x + dx * step, y = b.y + dy * step;
+            if (allSelectedIds.length === 1) {
+                const pos = resolveOverlap(b.id,x,y,beds,spaceInfo,minGapFt);
+                return { ...b, x:pos.x, y:pos.y };
+            }
+            if (!spaceInfo) return { ...b,x,y };
+            const { w,h } = bedPxVisual(b);
+            const { ox,oy } = visualOffset(b);
+            return { ...b, x:Math.max(0,Math.min(x+ox,spaceInfo.wPx-w))-ox,
+                y:Math.max(0,Math.min(y+oy,spaceInfo.hPx-h))-oy };
+        }));
+    };
+    const nudgeRef = useRef(nudge);
+    nudgeRef.current = nudge;
 
     // Keyboard shortcuts (web only)
     // • Cmd/Ctrl+Z  → undo
@@ -1979,24 +2015,8 @@ export default function VisualBedLayoutScreen({ navigation, route }) {
                 setExtraSelectedIds(new Set());
             } else if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key) && selectedIdRef.current) {
                 e.preventDefault();
-                const stepPx = DEFAULT_SNAP_FT * PX_PER_FT;
-                const dx = e.key === 'ArrowLeft' ? -stepPx : e.key === 'ArrowRight' ? stepPx : 0;
-                const dy = e.key === 'ArrowUp'   ? -stepPx : e.key === 'ArrowDown'  ? stepPx : 0;
-                setBeds(prev => prev.map(b => {
-                    if (!allSelectedIdsRef.current.includes(b.id)) return b;
-                    let nx = b.x + dx, ny = b.y + dy;
-                    // Clamp to zone boundary so arrow keys can't push beds outside
-                    const si = stateRef.current.spaceInfo;
-                    if (si) {
-                        const { w: bw, h: bh } = bedPxVisual(b);
-                        const { ox: bvox, oy: bvoy } = visualOffset(b);
-                        const clVL = Math.max(0, Math.min(nx + bvox, si.wPx - bw));
-                        const clVT = Math.max(0, Math.min(ny + bvoy, si.hPx - bh));
-                        nx = clVL - bvox;
-                        ny = clVT - bvoy;
-                    }
-                    return { ...b, x: nx, y: ny };
-                }));
+                nudgeRef.current(e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0,
+                    e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0);
             }
         };
         window.addEventListener('keydown', handler);
@@ -2237,24 +2257,21 @@ export default function VisualBedLayoutScreen({ navigation, route }) {
                     onDismiss={() => setCompanionAlert(null)}
                 />
             )}
-            {/* Header */}
-            <View style={styles.header}>
-                <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-                    <BotanicalIcon name="chevron-left" size={24} color={Colors.cream} />
-                </TouchableOpacity>
-                <HomeLogoButton navigation={navigation} color={Colors.cream} />
-                <View style={{ flex: 1 }}>
-                    <Text style={styles.headerLabel}>FARM DESIGNER</Text>
-                    <Text style={styles.headerTitle}>Visual Bed Layout</Text>
+            <View style={styles.topbar}>
+                <Link label="Back" iconOnly icon="arrow-left" onPress={() => navigation.goBack()} />
+                <Brand navigation={navigation} small={isNarrow} />
+                <View style={e.flex}>
+                    <Text style={e.label}>{showCellGrid ? 'Assign crops' : 'Arrange beds'}</Text>
+                    <Text style={e.caption}>{beds.length} {beds.length === 1 ? 'bed' : 'beds'} · {selectedCount ? selectedCount+' selected' : 'Select a bed to move it'}</Text>
                 </View>
-                <Text style={styles.bedCount}>{beds.length} bed{beds.length !== 1 ? 's' : ''}</Text>
             </View>
 
             {/* Canvas row: sidebar (web desktop/tablet) + canvas */}
             <View style={{ flex: 1, flexDirection: 'row' }}>
                 {/* Left sidebar — web wide viewports only */}
                 {Platform.OS === 'web' && !isNarrow && (
-                    <AddBedSidebar
+                    <ScrollView style={styles.leftRail} keyboardShouldPersistTaps="handled">
+                    <AddBedSidebar orientation={route?.params?.orientation} bedList={beds} choose={handleBedClick} nudge={nudge}
                         onAdd={addBed}
                         selectedBed={selectedBed}
                         selectedCount={selectedCount}
@@ -2287,6 +2304,7 @@ export default function VisualBedLayoutScreen({ navigation, route }) {
                             } catch (e) { console.warn('[VisualBedLayout] reload error:', e); }
                         }) : null}
                     />
+                    </ScrollView>
                 )}
                 <View style={{ flex: 1, height: canvasH }}>
                     <BedLayoutCanvas
@@ -2370,7 +2388,7 @@ export default function VisualBedLayoutScreen({ navigation, route }) {
                                 </TouchableOpacity>
                             </View>
                             <ScrollView style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-                                <AddBedSidebar
+                                <AddBedSidebar orientation={route?.params?.orientation} bedList={beds} choose={handleBedClick} nudge={nudge}
                                     fullWidth
                                     onAdd={(cfg) => { addBed(cfg); setMobileSheetOpen(false); }}
                                     selectedBed={selectedBed}
@@ -2431,6 +2449,8 @@ export default function VisualBedLayoutScreen({ navigation, route }) {
 
 // ─── Styles ────────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
+    leftRail: { width:280, flexGrow:0, backgroundColor:Colors.surface },
+    topbar: { flexDirection:'row', alignItems:'center', gap:12, height:56, paddingHorizontal:12, backgroundColor:Colors.surface, borderBottomWidth:1,borderColor:Colors.borderDecorative },
     container: { flex: 1, backgroundColor: Colors.canvas },
 
     header: {
@@ -2440,11 +2460,11 @@ const styles = StyleSheet.create({
         paddingTop: Platform.OS === 'web' ? 'max(6px, env(safe-area-inset-top, 0px))' : 0,
         paddingBottom: 6,
     },
-    backBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-    backArrow: { fontSize: 28, color: Colors.cream, lineHeight: 32 },
-    headerLabel: { fontFamily: FontFamily.sansBold, fontSize: 9, color: Colors.warmTan, letterSpacing: 1.4, textTransform: 'uppercase' },
-    headerTitle: { fontFamily: FontFamily.display, fontSize: 20, color: Colors.cream },
-    bedCount: { fontFamily: FontFamily.sansSemiBold, fontSize: 13, color: Colors.textInverseMuted, fontVariant: ['tabular-nums'] },
+    backBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+    backArrow: { fontSize: 28, color: Colors.textInverse, lineHeight: 32 },
+    headerLabel: { fontFamily: FontFamily.sansBold, fontSize: 12, color: Colors.hudFocus, letterSpacing: 1.4, textTransform: 'uppercase' },
+    headerTitle: { fontFamily: FontFamily.display, fontSize: 20, color: Colors.textInverse },
+    bedCount: { fontFamily: FontFamily.sansSemiBold, fontSize: 13, color: Colors.hudMuted, fontVariant: ['tabular-nums'] },
 
     toolbar: {
         height: 62, flexDirection: 'row', alignItems: 'center',
@@ -2457,21 +2477,21 @@ const styles = StyleSheet.create({
     },
     toolBtnDisabled: { opacity: 0.3 },
     toolBtnIcon: { fontSize: 20, color: Colors.primaryGreen },
-    toolBtnLabel: { fontFamily: FontFamily.sansSemiBold, fontSize: 10, color: Colors.primaryGreen, textAlign: 'center' },
+    toolBtnLabel: { fontFamily: FontFamily.sansSemiBold, fontSize: 12, color: Colors.primaryGreen, textAlign: 'center' },
 
     mobileSheetOverlay: {
         flex: 1,
         justifyContent: 'flex-end',
-        backgroundColor: Colors.overlayDark,
+        backgroundColor: Colors.scrim,
     },
     mobileSheetContainer: {
         backgroundColor: Colors.surface,
         borderTopLeftRadius: Radius.lg,
         borderTopRightRadius: Radius.lg,
-        maxHeight: '50dvh',
+        maxHeight: '80%',
         borderTopWidth: 1,
         borderColor: Colors.borderDecorative,
-        paddingBottom: Platform.OS === 'web' ? 'max(12px, env(safe-area-inset-bottom, 0px))' : 16,
+        paddingBottom: 24,
         ...Elevation.modal,
     },
     mobileSheetHandle: {
@@ -2488,7 +2508,7 @@ const styles = StyleSheet.create({
         fontFamily: FontFamily.display, fontSize: 18, color: Colors.primaryGreen,
     },
     mobileSheetCloseBtn: {
-        width: 36, height: 36, borderRadius: 18,
+        width: 44, height: 44, borderRadius: 18,
         backgroundColor: Colors.inset, alignItems: 'center', justifyContent: 'center',
     },
 
@@ -2503,7 +2523,7 @@ const styles = StyleSheet.create({
 });
 
 const picker = StyleSheet.create({
-    overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: Colors.overlayDark },
+    overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: Colors.scrim },
     sheet: {
         backgroundColor: Colors.surface, borderTopLeftRadius: Radius.lg, borderTopRightRadius: Radius.lg,
         paddingHorizontal: Spacing.lg, paddingBottom: 36, maxHeight: '80%', ...Elevation.modal,
@@ -2525,21 +2545,21 @@ const picker = StyleSheet.create({
     cropCardConflict: { borderColor: Colors.dangerText, backgroundColor: Colors.dangerBg },
     cropImg: { width: 56, height: 56, borderRadius: 8, marginBottom: 4 },
     clearIcon: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
-    cropName: { fontFamily: FontFamily.sansSemiBold, fontSize: 10, color: Colors.primaryGreen, textAlign: 'center' },
+    cropName: { fontFamily: FontFamily.sansSemiBold, fontSize: 12, color: Colors.primaryGreen, textAlign: 'center' },
     checkBadge: {
         position: 'absolute', top: 4, right: 4, width: 18, height: 18,
         borderRadius: 9, backgroundColor: Colors.primaryGreen, alignItems: 'center', justifyContent: 'center',
     },
-    checkText: { color: Colors.cream, fontSize: 10, fontFamily: FontFamily.sansBold },
+    checkText: { color: Colors.textInverse, fontSize: 12, fontFamily: FontFamily.sansBold },
     conflictBadge: {
         position: 'absolute', top: 4, right: 4, width: 20, height: 20,
         borderRadius: 10, backgroundColor: Colors.dangerText, alignItems: 'center', justifyContent: 'center',
     },
-    conflictBadgeText: { fontSize: 11, lineHeight: 14 },
+    conflictBadgeText: { fontSize: 12, lineHeight: 14 },
 });
 
 const addSheet = StyleSheet.create({
-    overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: Colors.overlayDark },
+    overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: Colors.scrim },
     sheet: {
         backgroundColor: Colors.surface, borderTopLeftRadius: Radius.lg, borderTopRightRadius: Radius.lg,
         paddingHorizontal: Spacing.lg, paddingBottom: 40, ...Elevation.modal,
@@ -2563,12 +2583,12 @@ const addSheet = StyleSheet.create({
     },
     dimX: { fontSize: 22, color: Colors.textSecondary, fontWeight: '300', marginTop: 18 },
     addBtn: { backgroundColor: Colors.primaryGreen, borderRadius: Radius.md, paddingVertical: 15, alignItems: 'center' },
-    addBtnText: { color: Colors.cream, fontFamily: FontFamily.sansBold, fontSize: 16, letterSpacing: 0.3 },
+    addBtnText: { color: Colors.textInverse, fontFamily: FontFamily.sansBold, fontSize: 16, letterSpacing: 0.3 },
 });
 
 // ─── BedRowSheet Styles ────────────────────────────────────────────────────────
 const rowSheet = StyleSheet.create({
-    overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: Colors.overlayDark },
+    overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: Colors.scrim },
     sheet: {
         backgroundColor: Colors.surface, borderTopLeftRadius: Radius.lg, borderTopRightRadius: Radius.lg,
         paddingHorizontal: Spacing.lg, paddingBottom: 36, maxHeight: '80%', ...Elevation.modal,
@@ -2588,7 +2608,7 @@ const rowSheet = StyleSheet.create({
     rowEdit: { fontSize: 20, color: Colors.textSecondary },
     // Done button
     doneBtn: { backgroundColor: Colors.primaryGreen, borderRadius: Radius.md, paddingVertical: 14, alignItems: 'center', marginTop: Spacing.md },
-    doneBtnText: { color: Colors.cream, fontFamily: FontFamily.sansBold, fontSize: 16 },
+    doneBtnText: { color: Colors.textInverse, fontFamily: FontFamily.sansBold, fontSize: 16 },
     // Crop picker (inline in row picker sub-view)
     search: {
         borderWidth: 1.5, borderColor: Colors.borderControl, borderRadius: Radius.sm,
@@ -2604,7 +2624,7 @@ const rowSheet = StyleSheet.create({
     cropCardSelected: { borderColor: Colors.primaryGreen, backgroundColor: Colors.selectedBg },
     cropImg: { width: 56, height: 56, borderRadius: 8, marginBottom: 4 },
     clearIcon: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
-    cropName: { fontFamily: FontFamily.sansSemiBold, fontSize: 10, color: Colors.primaryGreen, textAlign: 'center' },
+    cropName: { fontFamily: FontFamily.sansSemiBold, fontSize: 12, color: Colors.primaryGreen, textAlign: 'center' },
     checkBadge: { position: 'absolute', top: 4, right: 4, width: 18, height: 18, borderRadius: 9, backgroundColor: Colors.primaryGreen, alignItems: 'center', justifyContent: 'center' },
-    checkText: { color: Colors.cream, fontSize: 10, fontFamily: FontFamily.sansBold },
+    checkText: { color: Colors.textInverse, fontSize: 12, fontFamily: FontFamily.sansBold },
 });

@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, useWindowDimensions } from 'react-native';
-import { Colors, Layout, Spacing, TypeScale } from '../../theme';
+import { PlanType, PlanColors, Colors, Layout, Spacing, TypeScale } from '../../theme';
 import BotanicalIcon from './BotanicalIcon';
 
 export default function ScreenHeader({
@@ -11,18 +11,19 @@ export default function ScreenHeader({
     backAccessibilityLabel = 'Go back',
     rightAction,
     inverse = false,
+    compact = false,
     style,
 }) {
     const { width } = useWindowDimensions();
     const isCompact = width < Layout.compactBreakpoint;
-    const titleScale = isCompact ? TypeScale.pageTitleMobile : TypeScale.pageTitle;
+    const titleScale = compact ? (width < Layout.phone ? PlanType.section : PlanType.title) : isCompact ? TypeScale.pageTitleMobile : TypeScale.pageTitle;
 
     return (
-        <View style={[styles.container, style]}>
-            <View style={styles.leftGroup}>
+        <View style={[styles.container, compact && styles.compact, style]}>
+            <View style={[styles.leftGroup, compact && styles.center]}>
                 {onBack ? (
                     <TouchableOpacity
-                        style={[styles.backBtn, inverse && styles.backBtnInverse]}
+                        style={[styles.backBtn, compact && styles.flat, inverse && styles.backBtnInverse]}
                         onPress={onBack}
                         activeOpacity={0.75}
                         accessibilityRole="button"
@@ -32,7 +33,7 @@ export default function ScreenHeader({
                         <BotanicalIcon
                             name="chevron-left"
                             size={22}
-                            color={inverse ? Colors.cream : Colors.primaryGreen}
+                            color={compact ? PlanColors.primaryGreen : inverse ? Colors.cream : Colors.primaryGreen}
                         />
                     </TouchableOpacity>
                 ) : null}
@@ -42,7 +43,7 @@ export default function ScreenHeader({
                             {eyebrow}
                         </Text>
                     ) : null}
-                    <Text style={[titleScale, styles.title, inverse && styles.titleInverse]}>
+                    <Text accessibilityRole="header" style={[titleScale, styles.title, compact && { color: PlanColors.textPrimary }, inverse && styles.titleInverse]}>
                         {title}
                     </Text>
                     {subtitle ? (
@@ -58,6 +59,9 @@ export default function ScreenHeader({
 }
 
 const styles = StyleSheet.create({
+    compact: { minHeight: 52, alignItems: 'center', gap: 4, backgroundColor: PlanColors.surface, borderBottomWidth: 1, borderBottomColor: PlanColors.borderDecorative },
+    center: { alignItems: 'center', gap: 4 },
+    flat: { borderWidth: 0, backgroundColor: PlanColors.surface },
     container: {
         flexDirection: 'row',
         alignItems: 'flex-start',
@@ -81,8 +85,8 @@ const styles = StyleSheet.create({
         borderColor: Colors.borderDecorative,
     },
     backBtnInverse: {
-        backgroundColor: 'rgba(245,245,220,0.12)',
-        borderColor: 'rgba(245,245,220,0.22)',
+        backgroundColor: Colors.hudRaised,
+        borderColor: Colors.hudBorder,
     },
     textGroup: {
         flex: 1,

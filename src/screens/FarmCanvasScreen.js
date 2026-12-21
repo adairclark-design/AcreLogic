@@ -1,3 +1,8 @@
+import { ScrollView, useWindowDimensions } from 'react-native';
+import { Inspector } from '../components/ui/Spatial';
+import { e, Link } from '../components/ui/Entry';
+import { m, Choice, Workspace } from '../components/ui/Market';
+import GlobalNavBar from '../components/GlobalNavBar';
 /**
  * FarmCanvasScreen.js
  * ════════════════════
@@ -19,7 +24,7 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { Colors, Typography, FontFamily, TypeScale, Spacing, Radius, Elevation } from '../theme';
+import { PlanColors as Colors, Typography, FontFamily, TypeScale, Spacing, Radius, Elevation } from '../theme';
 import { BotanicalIcon } from '../components/ui';
 import { loadBlocks, loadBlocksForPlan, saveBlock } from '../services/persistence';
 import { totalPlantedSqFt } from '../services/farmUtils';
@@ -36,28 +41,28 @@ const CANVAS_PAD = 60;      // padding around content
 
 // Family → fill color map (light fills for canvas)
 const FAMILY_FILLS = {
-    'Brassica & Chicories': '#C8E6C9',
-    'Alliums': '#FFF9C4',
-    'Nightshades': '#FFCCBC',
-    'Summer Cucurbits': '#B2EBF2',
-    'Winter Cucurbits': '#B2EBF2',
-    'Legumes': '#DCEDC8',
-    'Root Crops': '#F5CBA7',
-    'Greens & Herbs': '#C8F7C5',
-    'Cover Crop / Fallow': '#D5DBDB',
-    'Mixed (no restriction)': '#EAF2E3',
+    'Brassica & Chicories': Colors.successBg,
+    'Alliums': Colors.warningBg,
+    'Nightshades': Colors.accentSoft,
+    'Summer Cucurbits': Colors.infoBg,
+    'Winter Cucurbits': Colors.infoBg,
+    'Legumes': Colors.successBg,
+    'Root Crops': Colors.accentSoft,
+    'Greens & Herbs': Colors.successBg,
+    'Cover Crop / Fallow': Colors.borderDecorative,
+    'Mixed (no restriction)': Colors.successBg,
 };
 const FAMILY_STROKE = {
-    'Brassica & Chicories': '#1B5E20',
-    'Alliums': '#F57F17',
-    'Nightshades': '#BF360C',
-    'Summer Cucurbits': '#006064',
-    'Winter Cucurbits': '#006064',
-    'Legumes': '#33691E',
-    'Root Crops': '#784212',
-    'Greens & Herbs': '#145A32',
-    'Cover Crop / Fallow': '#2C3E50',
-    'Mixed (no restriction)': '#2D4F1E',
+    'Brassica & Chicories': Colors.successText,
+    'Alliums': Colors.warningText,
+    'Nightshades': Colors.accentText,
+    'Summer Cucurbits': Colors.infoText,
+    'Winter Cucurbits': Colors.infoText,
+    'Legumes': Colors.successText,
+    'Root Crops': Colors.accentText,
+    'Greens & Herbs': Colors.successText,
+    'Cover Crop / Fallow': Colors.infoText,
+    'Mixed (no restriction)': Colors.primaryGreen,
 };
 
 // ─── Block geometry helpers ────────────────────────────────────────────────────
@@ -144,7 +149,7 @@ function KonvaCanvas({ blocks, onBlockMove, onBlockClick, canvasW, canvasH }) {
 }
 
 // ─── Pure HTML5 Canvas implementation (more reliable in Expo Web) ──────────────
-function FarmCanvas({ blocks, onBlockMove, onBlockClick, width, height }) {
+function FarmCanvas({ selected, controls, blocks, onBlockMove, onBlockClick, width, height }) {
     const canvasRef = useRef(null);
     const blocksRef = useRef(blocks);
     const onBlockMoveRef = useRef(onBlockMove);
@@ -220,7 +225,7 @@ function FarmCanvas({ blocks, onBlockMove, onBlockClick, width, height }) {
         ctx.clearRect(0, 0, width, height);
 
         // Background
-        ctx.fillStyle = '#F0EDE6';
+        ctx.fillStyle = Colors.inset;
         ctx.fillRect(0, 0, width, height);
 
         ctx.save();
@@ -228,7 +233,7 @@ function FarmCanvas({ blocks, onBlockMove, onBlockClick, width, height }) {
         ctx.scale(zoom, zoom);
 
         // Grid dots
-        ctx.fillStyle = 'rgba(45,79,30,0.1)';
+        ctx.fillStyle = Colors.grid;
         const gridSpacing = SNAP_GRID * PX_PER_FT;
         const startX = Math.floor(-pan.x / zoom / gridSpacing) * gridSpacing - gridSpacing;
         const startY = Math.floor(-pan.y / zoom / gridSpacing) * gridSpacing - gridSpacing;
@@ -246,13 +251,13 @@ function FarmCanvas({ blocks, onBlockMove, onBlockClick, width, height }) {
         blocks.forEach(block => {
             const pos = st.positions[block.id] ?? { x: 100, y: 100 };
             const { w, h } = blockPixelSize(block, st.scale);  // use stateRef scale
-            const fill = FAMILY_FILLS[block.familyAssignment] ?? '#EAF2E3';
-            const stroke = FAMILY_STROKE[block.familyAssignment] ?? '#2D4F1E';
+            const fill = FAMILY_FILLS[block.familyAssignment] ?? Colors.successBg;
+            const stroke = FAMILY_STROKE[block.familyAssignment] ?? Colors.primaryGreen;
             const isDragging = st.dragging?.blockId === block.id;
 
             // Shadow
             if (isDragging) {
-                ctx.shadowColor = 'rgba(45,79,30,0.4)';
+                ctx.shadowColor = Colors.shadow;
                 ctx.shadowBlur = 16;
                 ctx.shadowOffsetY = 6;
             }
@@ -260,7 +265,8 @@ function FarmCanvas({ blocks, onBlockMove, onBlockClick, width, height }) {
             // Body
             ctx.fillStyle = fill;
             ctx.strokeStyle = stroke;
-            ctx.lineWidth = isDragging ? 3 : 2;
+            if (block.id === selected) ctx.strokeStyle = Colors.focus;
+            ctx.lineWidth = (block.id === selected ? 2 : isDragging ? 3 : 1) / zoom;
             roundRect(ctx, pos.x, pos.y, w, h, 8);
             ctx.fill();
             ctx.stroke();
@@ -270,7 +276,7 @@ function FarmCanvas({ blocks, onBlockMove, onBlockClick, width, height }) {
             ctx.shadowOffsetY = 0;
 
             // Bed row lines (hatching)
-            ctx.strokeStyle = stroke + '30';
+            ctx.strokeStyle = Colors.grid;
             ctx.lineWidth = 1;
             const bedH = (block.bedWidthFt ?? 2.5) * PX_PER_FT;
             const pathH = (block.pathwayWidthFt ?? 4) * PX_PER_FT;
@@ -286,7 +292,7 @@ function FarmCanvas({ blocks, onBlockMove, onBlockClick, width, height }) {
 
             // Bisecting road line
             if (block.bisectingRoad?.enabled) {
-                ctx.strokeStyle = '#D7CCC8';
+                ctx.strokeStyle = Colors.borderDecorative;
                 ctx.lineWidth = (block.bisectingRoad.widthFt ?? 14) * PX_PER_FT * 0.5;
                 if (block.bisectingRoad.orientation === 'NS') {
                     ctx.beginPath();
@@ -301,22 +307,24 @@ function FarmCanvas({ blocks, onBlockMove, onBlockClick, width, height }) {
                 }
             }
 
-            // Block name
-            ctx.fillStyle = stroke;
+            // Solid label plate keeps the bed pattern out of the text.
+            ctx.fillStyle = Colors.surface;
+            ctx.fillRect(pos.x + 3, pos.y + 4, w - 6, 34);
+            ctx.fillStyle = Colors.textPrimary;
             ctx.font = `bold ${Math.max(11, Math.min(15, w / 8))}px -apple-system, system-ui, sans-serif`;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'top';
-            ctx.fillText(block.name, pos.x + w / 2, pos.y + 8);
+            ctx.fillText(block.name, pos.x + w / 2, pos.y + 8, w - 12);
 
             // Bed count + length
             ctx.font = `${Math.max(9, Math.min(12, w / 10))}px -apple-system, system-ui, sans-serif`;
-            ctx.fillStyle = stroke + 'CC';
+            ctx.fillStyle = Colors.textSecondary;
             ctx.fillText(`${block.bedCount} beds × ${block.bedLengthFt}ft`, pos.x + w / 2, pos.y + 24);
 
             // Sq ft
             const sqFt = totalPlantedSqFt(block);
             ctx.font = `9px -apple-system, system-ui, sans-serif`;
-            ctx.fillStyle = stroke + '88';
+            ctx.fillStyle = Colors.textPrimary;
             ctx.fillText(`${sqFt.toLocaleString()} sq ft`, pos.x + w / 2, pos.y + h - 14);
 
             // Drag hint
@@ -329,24 +337,38 @@ function FarmCanvas({ blocks, onBlockMove, onBlockClick, width, height }) {
 
         // Compass rose (fixed, top-right)
         ctx.restore();
-        drawCompass(ctx, width - 50, 50, 30);
-    }, [blocks, width, height, dpr]);
+        drawCompass(ctx, width - 34, 30, 20);
+    }, [blocks, width, height, dpr, selected]);
+
+    useEffect(() => {
+        controls.current = (id, dx, dy) => {
+            const st = stateRef.current;
+            const previous = st.positions[id];
+            if (!previous) return;
+            const unit = SNAP_GRID * PX_PER_FT;
+            const pos = { x:snap(previous.x + dx * unit), y:snap(previous.y + dy * unit) };
+            st.positions[id] = pos;
+            onBlockMoveRef.current(id,pos);
+            redraw();
+        };
+        return () => { controls.current = null; };
+    }, [controls, redraw]);
 
     useEffect(() => { redraw(); }, [blocks, redraw]);
 
     // ── Compass ───────────────────────────────────────────────────────────────
     function drawCompass(ctx, cx, cy, r) {
         ctx.save();
-        ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        ctx.fillStyle = Colors.surface;
         ctx.beginPath(); ctx.arc(cx, cy, r + 4, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = 'rgba(45,79,30,0.2)'; ctx.lineWidth = 1;
+        ctx.strokeStyle = Colors.grid; ctx.lineWidth = 1;
         ctx.beginPath(); ctx.arc(cx, cy, r + 4, 0, Math.PI * 2); ctx.stroke();
 
         const dirs = [
-            { l: 'N', a: -Math.PI / 2, c: '#C62828' },
-            { l: 'S', a: Math.PI / 2, c: '#2D4F1E' },
-            { l: 'E', a: 0, c: '#2D4F1E' },
-            { l: 'W', a: Math.PI, c: '#2D4F1E' },
+            { l: 'N', a: -Math.PI / 2, c: Colors.dangerText },
+            { l: 'S', a: Math.PI / 2, c: Colors.primaryGreen },
+            { l: 'E', a: 0, c: Colors.primaryGreen },
+            { l: 'W', a: Math.PI, c: Colors.primaryGreen },
         ];
         dirs.forEach(({ l, a, c }) => {
             const tx = cx + Math.cos(a) * (r - 4);
@@ -576,7 +598,7 @@ function FarmCanvas({ blocks, onBlockMove, onBlockClick, width, height }) {
     if (Platform.OS !== 'web') {
         return (
             <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-                <Text style={{ color: Colors.mutedText, fontStyle: 'italic', textAlign: 'center', padding: 32 }}>
+                <Text style={{ color: Colors.textSecondary, fontStyle: 'italic', textAlign: 'center', padding: 32 }}>
                     The visual canvas is available in the web app.{'\n'}Use the list view on mobile.
                 </Text>
             </View>
@@ -598,10 +620,10 @@ function FarmCanvas({ blocks, onBlockMove, onBlockClick, width, height }) {
             {/* Toolbar */}
             <View style={styles.toolbar}>
                 <TouchableOpacity style={styles.toolBtn} onPress={resetView}>
-                    <BotanicalIcon name="rotate-ccw" size={14} color={Colors.cream} />
+                    <BotanicalIcon name="rotate-ccw" size={14} color={Colors.textInverse} />
                     <Text style={styles.toolBtnText}>Reset</Text>
                 </TouchableOpacity>
-                <Text style={styles.toolHint}>Drag blocks • pinch or scroll to zoom • tap block to open</Text>
+                <Text style={styles.toolHint}>Drag to move · Pinch or scroll to zoom · Tap to select</Text>
             </View>
         </View>
     );
@@ -627,11 +649,11 @@ export default function FarmCanvasScreen({ navigation, route }) {
         if (block) {
             saveBlock({ ...block, canvasPos: pos, gridPosition: { col: Math.min(2, Math.max(0, col)), row: Math.min(2, Math.max(0, row)), label: '' } });
         }
-    }, []);
+    }, [planId]);
 
     const handleBlockClick = useCallback((block) => {
-        navigation.navigate('BlockDetail', { block, farmProfile });
-    }, [navigation, farmProfile]);
+        navigation.navigate('BlockDetail', { block, farmProfile, planId });
+    }, [navigation, farmProfile, planId]);
 
     const onLayout = (e) => {
         const { width, height } = e.nativeEvent.layout;
@@ -640,68 +662,52 @@ export default function FarmCanvasScreen({ navigation, route }) {
         }
     };
 
-    return (
-        <View style={styles.container}>
-            {/* Header */}
-            <View style={styles.header}>
-                <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-                    <BotanicalIcon name="chevron-left" size={24} color={Colors.cream} />
-                </TouchableOpacity>
-                <HomeLogoButton navigation={navigation} />
-                <View style={{ flex: 1 }}>
-                    <Text style={styles.stepLabel}>FARM DESIGNER</Text>
-                    <Text style={styles.heading}>Visual Layout</Text>
-                </View>
-                <TouchableOpacity
-                    style={styles.addBtn}
-                    onPress={() => navigation.navigate('BlockSetupWizard', { farmProfile })}
-                >
-                    <BotanicalIcon name="plus" size={14} color={Colors.cream} />
-                    <Text style={styles.addBtnText}>Block</Text>
-                </TouchableOpacity>
+    const [selected, setSelected] = useState(null);
+    const [open, show] = useState(false);
+    const wide = useWindowDimensions().width >= 960;
+    const controls = useRef(null);
+    const active = blocks.find(b => b.id === selected);
+    const inspect = <View style={e.stack}>
+        <Text style={e.label}>Blocks · {blocks.length}</Text>
+        <View style={m.wrap}>{blocks.map(b =>
+            <Choice key={b.id} selected={selected === b.id} label={b.name} onPress={() => setSelected(b.id)} />
+        )}</View>
+        {active && <>
+            <Text style={e.title}>{active.name}</Text>
+            <Text style={e.body}>{active.bedCount} beds · {totalPlantedSqFt(active).toLocaleString()} ft²</Text>
+            <Text style={e.label}>Move on {SNAP_GRID} ft grid</Text>
+            <View style={m.wrap}>{[['Left',-1,0],['Right',1,0],['Up',0,-1],['Down',0,1]].map(([dir,x,y]) =>
+                <Link key={dir} icon={'arrow-'+dir.toLowerCase()} label={dir} onPress={() => controls.current?.(selected,x,y)} />
+            )}</View>
+            <Link icon="arrow-right" label="Open block" onPress={() => {show(false);handleBlockClick(active);}} />
+        </>}
+        <Text style={e.caption}>Drag a block to move it. Drag the grid to pan, or pinch to zoom.</Text>
+    </View>;
+    return <View style={m.page}>
+        <GlobalNavBar navigation={navigation} farmProfile={farmProfile} planId={planId} activeRoute="FarmDesigner" />
+        <Workspace bottomNav={false} maxWidth={1800}>
+            <View style={m.toolbar}>
+                <Text style={[e.title,e.flex]}>Farm canvas</Text>
+                {!wide && <Link label="Blocks" onPress={() => show(true)} />}
+                <Link label="Add" icon="plus" onPress={() => navigation.navigate('BlockSetupWizard',{farmProfile,planId})} />
             </View>
-
-            {/* Legend */}
-            <View style={styles.legend}>
-                <Text style={styles.legendText}>
-                    {blocks.length} block{blocks.length !== 1 ? 's' : ''} ·{' '}
-                    {blocks.reduce((s, b) => s + parseInt(b.bedCount || 0, 10), 0)} total beds
-                </Text>
-                <Text style={styles.legendHint}>Drag ↔↕ to arrange • Scroll to zoom</Text>
+            <View style={[e.flex,e.columns]}>
+                <View style={[e.flex,styles.frame]} onLayout={onLayout}>
+                    {!blocks.length ? <Text style={m.note}>Add a block to start arranging your farm.</Text> :
+                        dimensions && <FarmCanvas blocks={blocks} selected={selected} controls={controls}
+                            onBlockMove={handleMoveSave} onBlockClick={b => {setSelected(b.id);if (!wide) show(true);}}
+                            width={dimensions.w} height={dimensions.h} />}
+                </View>
+                {wide && <ScrollView style={styles.inspector}>{inspect}</ScrollView>}
             </View>
-
-            {/* Canvas fill */}
-            {blocks.length === 0 ? (
-                <View style={styles.emptyView}>
-                    <View style={styles.emptyIconWrap}>
-                        <BotanicalIcon name="map" size={28} color={Colors.primaryGreen} />
-                    </View>
-                    <Text style={styles.emptyTitle}>No blocks yet</Text>
-                    <Text style={styles.emptySubtitle}>Create blocks in the Farm Designer to visualize your layout.</Text>
-                    <TouchableOpacity style={styles.emptyBtn}
-                        onPress={() => navigation.navigate('BlockSetupWizard', { farmProfile })}>
-                        <BotanicalIcon name="plus" size={16} color={Colors.cream} />
-                        <Text style={styles.emptyBtnText}>Create First Block</Text>
-                    </TouchableOpacity>
-                </View>
-            ) : (
-                <View style={{ flex: 1 }} onLayout={onLayout}>
-                    {dimensions && dimensions.w > 0 && dimensions.h > 0 ? (
-                        <FarmCanvas
-                            blocks={blocks}
-                            onBlockMove={handleMoveSave}
-                            onBlockClick={handleBlockClick}
-                            width={dimensions.w}
-                            height={dimensions.h}
-                        />
-                    ) : null}
-                </View>
-            )}
-        </View>
-    );
+            {!wide && open && <Inspector title="Arrange blocks" close={() => show(false)}>{inspect}</Inspector>}
+        </Workspace>
+    </View>;
 }
 
 const styles = StyleSheet.create({
+    inspector: { width:300, flexGrow:0, backgroundColor:Colors.surface, padding:16, borderRadius:12 },
+    frame: { borderRadius:12, overflow:'hidden', backgroundColor:Colors.inset },
     container: { flex: 1, backgroundColor: Colors.canvas },
 
     header: {
@@ -710,25 +716,25 @@ const styles = StyleSheet.create({
         backgroundColor: Colors.primaryGreen,
     },
     backBtn: { padding: 4 },
-    backArrow: { fontSize: 28, color: Colors.cream, lineHeight: 30 },
-    stepLabel: { ...TypeScale.eyebrow, color: Colors.warmTan },
-    heading: { fontFamily: FontFamily.display, fontSize: 22, color: Colors.cream },
-    addBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(245,245,220,0.16)', paddingVertical: 7, paddingHorizontal: 14, borderRadius: Radius.full, borderWidth: 1, borderColor: 'rgba(245,245,220,0.28)' },
-    addBtnText: { color: Colors.cream, fontFamily: FontFamily.sansSemiBold, fontSize: Typography.xs },
+    backArrow: { fontSize: 28, color: Colors.textInverse, lineHeight: 30 },
+    stepLabel: { ...TypeScale.eyebrow, color: Colors.hudFocus },
+    heading: { fontFamily: FontFamily.display, fontSize: 22, color: Colors.textInverse },
+    addBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: Colors.hudRaised, paddingVertical: 7, paddingHorizontal: 14, borderRadius: Radius.full, borderWidth: 1, borderColor: Colors.hudBorder },
+    addBtnText: { color: Colors.textInverse, fontFamily: FontFamily.sansSemiBold, fontSize: Typography.xs },
 
     legend: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 4, paddingHorizontal: Spacing.lg, paddingVertical: 8, backgroundColor: Colors.inset, borderBottomWidth: 1, borderBottomColor: Colors.borderDecorative },
     legendText: { fontFamily: FontFamily.sansSemiBold, fontSize: Typography.xs, color: Colors.primaryGreen, fontVariant: ['tabular-nums'] },
-    legendHint: { fontFamily: FontFamily.sansRegular, fontSize: 11, color: Colors.textSecondary, fontStyle: 'italic' },
+    legendHint: { fontFamily: FontFamily.sansRegular, fontSize: 12, color: Colors.textSecondary, fontStyle: 'italic' },
 
     toolbar: { position: 'absolute', bottom: 16, left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 10 },
-    toolBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: Colors.primaryGreen, borderRadius: Radius.sm, paddingVertical: 8, paddingHorizontal: 14, ...Elevation.subtle },
-    toolBtnText: { color: Colors.cream, fontFamily: FontFamily.sansSemiBold, fontSize: Typography.xs },
-    toolHint: { fontFamily: FontFamily.sansRegular, fontSize: 11, color: Colors.textSecondary, fontStyle: 'italic', flex: 1 },
+    toolBtn: { minHeight:44, justifyContent:"center", flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: Colors.primaryGreen, borderRadius: Radius.sm, paddingVertical: 8, paddingHorizontal: 14, ...Elevation.subtle },
+    toolBtnText: { color: Colors.textInverse, fontFamily: FontFamily.sansSemiBold, fontSize: Typography.xs },
+    toolHint: { fontFamily: FontFamily.sansRegular, fontSize: 12, color: Colors.textSecondary, fontStyle: 'italic', flex: 1 },
 
     emptyView: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 32 },
     emptyIconWrap: { width: 64, height: 64, borderRadius: Radius.full, backgroundColor: Colors.selectedBg, alignItems: 'center', justifyContent: 'center' },
     emptyTitle: { ...TypeScale.pageTitleMobile, color: Colors.primaryGreen },
     emptySubtitle: { ...TypeScale.body, color: Colors.textSecondary, textAlign: 'center', lineHeight: 22 },
     emptyBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4, backgroundColor: Colors.primaryGreen, paddingVertical: 14, paddingHorizontal: 28, borderRadius: Radius.md, ...Elevation.subtle },
-    emptyBtnText: { color: Colors.cream, fontFamily: FontFamily.sansSemiBold, fontSize: Typography.sm },
+    emptyBtnText: { color: Colors.textInverse, fontFamily: FontFamily.sansSemiBold, fontSize: Typography.sm },
 });

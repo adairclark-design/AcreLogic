@@ -367,9 +367,9 @@ function formatSeedAmount(crop, bedLengthFt, forSeedStart = false, coverageFract
 function buildJangLabel(crop) {
     if (!crop.jang_seeders || !Array.isArray(crop.jang_seeders) || crop.jang_seeders.length === 0) return null;
     return crop.jang_seeders.map(seeder => {
-        if (seeder.model === 'broadcast') return '🖐️ Hand / Spreader';
+        if (seeder.model === 'broadcast') return 'Hand / spreader';
         if (!seeder.roller) return 'Unknown Config';
-        return `⚙️ ${seeder.roller} · ${seeder.front}F/${seeder.rear}R${seeder.label ? ` (${seeder.label})` : ''}`;
+        return `Jang ${seeder.roller} · ${seeder.front}F/${seeder.rear}R${seeder.label ? ` (${seeder.label})` : ''}`;
     }).join('  OR  ');
 }
 

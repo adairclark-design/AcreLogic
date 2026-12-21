@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform, ScrollView, Image as RNImage } from 'react-native';
-import { Colors, FontFamily, Radius, Spacing, TypeScale } from '../theme';
+import { PlanColors as Colors, FontFamily, Radius, Spacing, TypeScale } from '../theme';
 import { MEGA_CATEGORIES } from './MegaMenuBar';
 import CATEGORY_IMAGES from '../data/categoryImages';
 import { BotanicalIcon } from './ui';
@@ -48,9 +48,9 @@ export default function CategorySidebar({ activeLabel, onFilterChange, isMobile 
                                         <RNImage source={CATEGORY_IMAGES[cat.label]} style={styles.mobileCategoryImg} />
                                     </View>
                                 ) : (
-                                    <Text style={styles.mobilePillEmoji}>{cat.emoji}</Text>
+                                    <BotanicalIcon name="grid" size={16} color={isActive && !isOpen ? Colors.textInverse : Colors.primaryGreen} />
                                 )}
-                                <Text style={[styles.mobilePillText, isActive && styles.mobilePillTextActive]}>
+                                <Text style={[styles.mobilePillText, isActive && !isOpen && styles.mobilePillTextActive]}>
                                     {cat.label}
                                 </Text>
                             </TouchableOpacity>
@@ -113,7 +113,7 @@ export default function CategorySidebar({ activeLabel, onFilterChange, isMobile 
                                 {CATEGORY_IMAGES[cat.label] ? (
                                     <RNImage source={CATEGORY_IMAGES[cat.label]} style={styles.desktopCategoryImg} />
                                 ) : (
-                                    <Text style={styles.emoji}>{cat.emoji}</Text>
+                                    <BotanicalIcon name="grid" size={16} color={Colors.primaryGreen} />
                                 )}
                                 <Text style={[styles.desktopNavTitle, isGroupActive && !isAllButton && styles.desktopNavTitleActive, isAllButton && isActiveAll && styles.desktopNavTitleActive]}>
                                     {cat.label}
@@ -162,7 +162,6 @@ export default function CategorySidebar({ activeLabel, onFilterChange, isMobile 
 }
 
 const styles = StyleSheet.create({
-    emoji: { fontSize: 14, marginRight: 4, width: 18, textAlign: 'center', lineHeight: 14 },
     desktopCategoryImg: { width: 22, height: 22, marginRight: 8, borderRadius: 4 },
     
     // --- Mobile Wrappable Pills ---
@@ -185,11 +184,11 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         paddingVertical: 6,
         paddingHorizontal: 12,
-        borderRadius: Radius.full,
+        borderRadius: Radius.control,
         backgroundColor: Colors.inset,
         borderWidth: 1,
-        borderColor: Colors.borderDecorative,
-        minHeight: 36,
+        borderColor: Colors.borderControl,
+        minHeight: 44,
     },
     mobilePillActive: {
         backgroundColor: Colors.primaryGreen,
@@ -197,21 +196,20 @@ const styles = StyleSheet.create({
     },
     mobilePillOpen: {
         backgroundColor: Colors.selectedBg,
-        borderColor: Colors.selectedBorder,
+        borderColor: Colors.primaryGreen,
     },
-    mobilePillEmoji: { fontSize: 13, marginRight: 4 },
     mobilePillText: {
         fontFamily: FontFamily.sansSemiBold,
-        fontSize: 12.5,
+        fontSize: 12,
         color: Colors.primaryGreen,
     },
-    mobilePillTextActive: { color: Colors.cream },
+    mobilePillTextActive: { color: Colors.textInverse },
     
     mobileSubTrayOuter: {
         backgroundColor: Colors.canvas,
         marginTop: 6,
         borderTopWidth: 1,
-        borderColor: Colors.borderDecorative,
+        borderColor: Colors.borderControl,
     },
     mobileSubTray: {
         paddingVertical: 6,
@@ -223,10 +221,10 @@ const styles = StyleSheet.create({
         backgroundColor: Colors.surface,
         paddingVertical: 6,
         paddingHorizontal: 12,
-        borderRadius: Radius.full,
+        borderRadius: Radius.control,
         borderWidth: 1,
-        borderColor: Colors.borderDecorative,
-        minHeight: 36,
+        borderColor: Colors.borderControl,
+        minHeight: 44,
         justifyContent: 'center',
     },
     mobileSubChipActive: {
@@ -238,13 +236,13 @@ const styles = StyleSheet.create({
         fontSize: 12,
         color: Colors.primaryGreen,
     },
-    mobileSubChipTextActive: { color: Colors.cream },
+    mobileSubChipTextActive: { color: Colors.textInverse },
 
     // --- Desktop Accordion Sidebar ---
     desktopSidebarWrapper: {
-        width: 212,
-        maxWidth: 212,
-        minWidth: 212,
+        width: 216,
+        maxWidth: 216,
+        minWidth: 216,
         flexShrink: 0,
         flexGrow: 0,
         backgroundColor: Colors.surface,
@@ -273,8 +271,8 @@ const styles = StyleSheet.create({
         paddingVertical: 6,
         paddingHorizontal: 8,
         borderRadius: Radius.sm,
-        minHeight: 36,
-        ...(Platform.OS === 'web' ? { cursor: 'pointer', transitionDuration: '0.15s', transitionProperty: 'backgroundColor' } : {}),
+        minHeight: 44,
+        ...(Platform.OS === 'web' ? { cursor: 'pointer' } : {}),
     },
     desktopNavRowActive: {
         backgroundColor: Colors.selectedBg,
@@ -317,7 +315,7 @@ const styles = StyleSheet.create({
         paddingVertical: 6,
         paddingHorizontal: 8,
         borderRadius: Radius.sm,
-        minHeight: 36,
+        minHeight: 44,
         justifyContent: 'center',
         ...(Platform.OS === 'web' ? { cursor: 'pointer' } : {}),
     },
@@ -326,12 +324,12 @@ const styles = StyleSheet.create({
     },
     desktopSubText: {
         fontFamily: FontFamily.sansMedium,
-        fontSize: 12.5,
+        fontSize: 12,
         color: Colors.textSecondary,
         lineHeight: 16,
     },
     desktopSubTextActive: {
         fontFamily: FontFamily.sansSemiBold,
-        color: Colors.cream,
+        color: Colors.textInverse,
     },
 });

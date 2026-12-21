@@ -1,3 +1,8 @@
+import { PlanType } from '../theme';
+import { Workspace, m } from '../components/ui/Market';
+import { Link, e } from '../components/ui/Entry';
+import { Inspector, FieldDiagram } from '../components/ui/Spatial';
+import ActionButton from '../components/ui/ActionButton';
 /**
  * BlockSetupWizard.js
  * ════════════════════
@@ -16,7 +21,7 @@ import {
     ScrollView, Animated, Platform, Switch, Alert, useWindowDimensions,
 } from 'react-native';
 import {
-    Colors, Typography, FontFamily, TypeScale, Spacing, Radius, Elevation,
+    PlanColors as Colors, Typography, FontFamily, TypeScale, Spacing, Radius, Elevation,
     DURATION, NATIVE_DRIVER, animateTiming, useReducedMotion,
 } from '../theme';
 import { BotanicalIcon, StepProgressRail } from '../components/ui';
@@ -72,7 +77,7 @@ const FieldRow = ({ label, unit, value, onChangeText, onBlur, keyboardType = 'nu
                     keyboardType={keyboardType}
                     inputMode={isNumeric ? 'decimal' : undefined}
                     placeholder={placeholder}
-                    placeholderTextColor={Colors.mutedText}
+                    placeholderTextColor={Colors.textSecondary}
                 />
                 {unit ? <Text style={styles.fieldUnit}>{unit}</Text> : null}
             </View>
@@ -129,7 +134,7 @@ export default function BlockSetupWizard({ route, navigation }) {
 
     // ── Form State — falls back to satellite prefill before using defaults ─────
     const [blockName, setBlockName] = useState(existingBlock?.name ?? prefill?.blockName ?? '');
-    const [familyAssignment, setFamilyAssignment] = useState(existingBlock?.familyAssignment ?? 'Mixed (no restriction)');
+    const [familyAssignment, setFamilyAssignment] = useState(existingBlock?.familyAssignment ?? prefill?.familyAssignment ?? 'Mixed (no restriction)');
     const [gridPos, setGridPos] = useState(existingBlock?.gridPosition ?? defaultGridPos ?? prefill?.gridPosition ?? null);
 
     const [inputMode, setInputMode] = useState(existingBlock?.inputMode ?? prefill?.inputMode ?? 'beds');
@@ -138,12 +143,12 @@ export default function BlockSetupWizard({ route, navigation }) {
     const [blockLenFt, setBlockLenFt] = useState(String(existingBlock?.blockLengthFt ?? prefill?.blockLengthFt ?? ''));
     const [blockWidFt, setBlockWidFt] = useState(String(existingBlock?.blockWidthFt ?? prefill?.blockWidthFt ?? ''));
 
-    const [bedWidthFt, setBedWidthFt] = useState(String(existingBlock?.bedWidthFt ?? '2.5'));
-    const [pathwayFt, setPathwayFt] = useState(String(existingBlock?.pathwayWidthFt ?? '1'));
+    const [bedWidthFt, setBedWidthFt] = useState(String(existingBlock?.bedWidthFt ?? prefill?.bedWidthFt ?? '2.5'));
+    const [pathwayFt, setPathwayFt] = useState(String(existingBlock?.pathwayWidthFt ?? prefill?.pathwayWidthFt ?? '1'));
     // Bisecting road: only restore from saved block — never auto-enable for new/satellite blocks
-    const [bisectEnabled, setBisectEnabled] = useState(existingBlock?.bisectingRoad?.enabled ?? false);
-    const [bisectOrient, setBisectOrient] = useState(existingBlock?.bisectingRoad?.orientation ?? 'NS');
-    const [bisectWidFt, setBisectWidFt] = useState(String(existingBlock?.bisectingRoad?.widthFt ?? '4'));
+    const [bisectEnabled, setBisectEnabled] = useState(existingBlock?.bisectingRoad?.enabled ?? prefill?.bisectingRoad?.enabled ?? false);
+    const [bisectOrient, setBisectOrient] = useState(existingBlock?.bisectingRoad?.orientation ?? prefill?.bisectingRoad?.orientation ?? 'NS');
+    const [bisectWidFt, setBisectWidFt] = useState(String(existingBlock?.bisectingRoad?.widthFt ?? prefill?.bisectingRoad?.widthFt ?? '4'));
 
     // ── Duplicate block state (Step 1) ──────────────────────────────────────
     // Only used when creating new blocks (not editing). Lets the user create
@@ -425,14 +430,14 @@ export default function BlockSetupWizard({ route, navigation }) {
             contentContainerStyle={styles.stepInner}
             showsVerticalScrollIndicator={Platform.OS !== 'web'}
         >
-            <Text style={styles.stepTitle}>Multiple Blocks with the Same Layout?</Text>
+            <Text style={styles.stepTitle}>How many blocks?</Text>
             <Text style={styles.stepSubtitle}>
-                Do you have more than one block with the same bed configuration? Create them all at once.
+                Choose one block or create several with the same bed layout.
             </Text>
 
             {/* Yes / No prominent buttons */}
             <View style={styles.yesNoRow}>
-                {[{ v: false, l: 'No', sub: 'Just this one block' }, { v: true, l: 'Yes', sub: 'Same layout, multiple locations' }].map(({ v, l, sub }) => (
+                {[{ v: false, l: 'One block', sub: 'Single layout' }, { v: true, l: 'Several', sub: 'Shared layout' }].map(({ v, l, sub }) => (
                     <TouchableOpacity
                         key={String(v)}
                         style={[styles.yesNoBtn, isDuplicate === v && styles.yesNoBtnActive]}
@@ -488,7 +493,7 @@ export default function BlockSetupWizard({ route, navigation }) {
                                         value={name}
                                         onChangeText={val => updateDupeName(idx, val)}
                                         placeholder={`e.g. ${blockName.trim() || 'Block'} ${String.fromCharCode(65 + idx)}`}
-                                        placeholderTextColor={Colors.mutedText}
+                                        placeholderTextColor={Colors.textSecondary}
                                         keyboardType="default"
                                     />
                                 </View>
@@ -530,7 +535,7 @@ export default function BlockSetupWizard({ route, navigation }) {
                                                         isSelected && styles.dupeGridCellTextActive,
                                                         isTaken && styles.dupeGridCellTextTaken,
                                                     ]}>
-                                                        {pos.label}{isTakenByFarm ? ' ✕' : ''}
+                                                        {pos.label}{isTakenByFarm ? ' · taken' : ''}
                                                     </Text>
                                                 </TouchableOpacity>
                                             );
@@ -576,7 +581,7 @@ export default function BlockSetupWizard({ route, navigation }) {
             contentContainerStyle={styles.stepInner}
             showsVerticalScrollIndicator={Platform.OS !== 'web'}
         >
-            <Text style={styles.stepTitle}>Name Your Block</Text>
+            <Text style={styles.stepTitle}>Name your block</Text>
             <Text style={styles.stepSubtitle}>What do you call this section of your farm?</Text>
             <TextInput
                 style={[styles.bigInput, !isEditing && blockName.trim() && takenNames.has(blockName.trim().toLowerCase()) && styles.bigInputError]}
@@ -602,7 +607,7 @@ export default function BlockSetupWizard({ route, navigation }) {
             />
             <Text style={[styles.fieldLabel, { marginTop: Spacing.md }]}>Grid Position on Farm Map</Text>
             {takenPositions.size > 0 && (
-                <Text style={styles.fieldHint}>Greyed slots (✕) are already occupied by blocks on this farm.</Text>
+                <Text style={styles.fieldHint}>Greyed slots  are already occupied by blocks on this farm.</Text>
             )}
             <View style={styles.gridPicker}>
                 {buildAllPositions().map(pos => {
@@ -625,7 +630,7 @@ export default function BlockSetupWizard({ route, navigation }) {
                                 isSelected && styles.gridCellTextActive,
                                 isOccupied && styles.gridCellTextOccupied,
                             ]}>
-                                {pos.label}{isOccupied ? ' ✕' : ''}
+                                {pos.label}{isOccupied ? ' · taken' : ''}
                             </Text>
                         </TouchableOpacity>
                     );
@@ -663,7 +668,7 @@ export default function BlockSetupWizard({ route, navigation }) {
             contentContainerStyle={styles.stepInner}
             showsVerticalScrollIndicator={Platform.OS !== 'web'}
         >
-            <Text style={styles.stepTitle}>Bed Configuration</Text>
+            <Text style={styles.stepTitle}>Bed configuration</Text>
             <View style={styles.modeToggle}>
                 {[{ v: 'beds', l: '# Beds' }, { v: 'dimensions', l: 'Block Size' }].map(({ v, l }) => (
                     <TouchableOpacity
@@ -706,8 +711,8 @@ export default function BlockSetupWizard({ route, navigation }) {
                 <Switch
                     value={bisectEnabled}
                     onValueChange={setBisectEnabled}
-                    trackColor={{ false: 'rgba(45,79,30,0.15)', true: Colors.primaryGreen }}
-                    thumbColor={Colors.cream}
+                    trackColor={{ false: Colors.borderControl, true: Colors.primaryGreen }}
+                    thumbColor={Colors.textInverse}
                 />
             </View>
 
@@ -715,8 +720,8 @@ export default function BlockSetupWizard({ route, navigation }) {
                 <>
                     <Text style={styles.fieldLabel}>Orientation</Text>
                     <ChipSelect
-                        options={['NS (runs N↕S, splits E/W)', 'EW (runs E↔W, splits N/S)']}
-                        value={bisectOrient === 'NS' ? 'NS (runs N↕S, splits E/W)' : 'EW (runs E↔W, splits N/S)'}
+                        options={['NS (splits east and west)', 'EW (splits north and south)']}
+                        value={bisectOrient === 'NS' ? 'NS (splits east and west)' : 'EW (splits north and south)'}
                         onSelect={v => setBisectOrient(v.startsWith('NS') ? 'NS' : 'EW')}
                     />
                     <FieldRow label="Road / path width" unit="ft" value={bisectWidFt} onChangeText={setBisectWidFt} placeholder="14" />
@@ -738,7 +743,7 @@ export default function BlockSetupWizard({ route, navigation }) {
             contentContainerStyle={styles.stepInner}
             showsVerticalScrollIndicator={Platform.OS !== 'web'}
         >
-            <Text style={styles.stepTitle}>Review & Save</Text>
+            <Text style={styles.stepTitle}>Review and save</Text>
             <View style={styles.reviewCard}>
                 {isDuplicate && !isEditing ? (
                     <>
@@ -777,8 +782,8 @@ export default function BlockSetupWizard({ route, navigation }) {
             <TouchableOpacity style={styles.saveBlockBtn} onPress={handleSave}>
                 <Text style={styles.saveBlockBtnText}>
                     {isDuplicate && !isEditing
-                        ? `✓ Create ${dupeCountStr} Blocks`
-                        : '✓ Save Block'
+                        ? `Create ${dupeCountStr} Blocks`
+                        : 'Save Block'
                     }
                 </Text>
             </TouchableOpacity>
@@ -792,75 +797,46 @@ export default function BlockSetupWizard({ route, navigation }) {
         false, // step 3: save button handles it
     ][contentIdx] ?? false;
 
-    return (
-        <View style={styles.container}>
-            <GlobalNavBar navigation={navigation} farmProfile={farmProfile} planId={planId} activeRoute="FarmDesigner" />
-            {/* Clean light editorial page header */}
-            <View style={[styles.header, isNarrow && styles.headerNarrow]}>
-                <View style={styles.headerTitleCol}>
-                    <Text style={styles.stepLabel}>FARM DESIGNER</Text>
-                    <Text style={styles.heading}>{existingBlock ? 'Edit Block' : 'New Block'}</Text>
+    const [preview, setPreview] = useState(false);
+    const wide = viewportWidth >= 1000;
+    const batch = !isEditing && isDuplicate;
+    const steps = isEditing ? ['Name','Beds','Review'] : batch ? ['Count','Beds','Review'] : ['Count','Name','Beds','Review'];
+    const progress = batch && step > 0 ? step - 1 : step;
+    const plot = <View style={e.sheet}>
+        <Text style={e.title}>{batch ? 'Shared layout' : blockName || 'Block preview'}</Text>
+        <FieldDiagram height={wide ? 300 : 180} block={{ bedCount:effectiveBedCount, bedLengthFt:effectiveBedLen,
+            bedWidthFt, pathwayWidthFt:pathwayFt, bisectingRoad:{enabled:bisectEnabled,orientation:bisectOrient,widthFt:bisectWidFt},
+            blockLengthFt:inputMode === 'dimensions' ? blockLenFt : null, blockWidthFt:inputMode === 'dimensions' ? blockWidFt : null }} />
+        <Text style={e.label}>{effectiveBedCount} beds · {effectiveBedLen} × {bedWidthFt} ft</Text>
+        <Text style={e.caption}>{pathwayFt} ft paths{bisectEnabled ? ' · '+bisectWidFt+' ft road' : ''}</Text>
+    </View>;
+    return <View style={m.page}>
+        <GlobalNavBar navigation={navigation} farmProfile={farmProfile} planId={planId} activeRoute="FarmDesigner" />
+        <Workspace bottomNav={false} maxWidth={wide ? 1140 : 620}>
+            <View style={m.toolbar}>
+                <View style={e.flex}>
+                    <Text style={e.title}>{isEditing ? 'Edit block' : 'New block'}</Text>
+                    <Text style={e.caption}>{steps[progress]} · Step {progress+1} of {steps.length}</Text>
                 </View>
-                <View style={styles.headerActions}>
-                    {step > 0 && !isNarrow && (
-                        <TouchableOpacity style={styles.stepBackBtn} onPress={goBack}>
-                            <BotanicalIcon name="chevron-left" size={16} color={Colors.primaryGreen} />
-                            <Text style={styles.stepBackBtnText}>Back</Text>
-                        </TouchableOpacity>
-                    )}
-                    {!isNarrow && step < effectiveTotalSteps - 1 && (
-                        <TouchableOpacity
-                            style={[styles.headerNextBtn, !canAdvance && styles.headerNextBtnDisabled]}
-                            onPress={goForward}
-                            disabled={!canAdvance}
-                        >
-                            <Text style={styles.headerNextBtnText}>
-                                {step === TOTAL_STEPS - 2 ? 'Review →' : 'Next →'}
-                            </Text>
-                        </TouchableOpacity>
-                    )}
-                </View>
+                {!wide && <Link label="Preview" icon="grid" onPress={() => setPreview(true)} />}
             </View>
-
-            {/* Step progress rail */}
-            <View style={styles.railWrap}>
-                <StepProgressRail
-                    steps={isEditing ? ['Name', 'Beds', 'Review'] : ['Count', 'Name', 'Beds', 'Review']}
-                    currentStep={step}
-                />
-            </View>
-
-            <Animated.View style={[
-                styles.body,
-                { transform: [{ translateX: slideAnim }] },
-                Platform.OS === 'web' ? { overflow: 'clip', minHeight: 0 } : null,
-            ]}>
-                {stepContent[contentIdx]}
-            </Animated.View>
-
-            {/* Sticky bottom action bar on narrow screens (< 640px) so Next never clips */}
-            {isNarrow && step < effectiveTotalSteps - 1 && (
-                <View style={styles.stickyFooter}>
-                    {step > 0 ? (
-                        <TouchableOpacity style={styles.stickyBackBtn} onPress={goBack}>
-                            <BotanicalIcon name="chevron-left" size={16} color={Colors.primaryGreen} />
-                            <Text style={styles.stickyBackBtnText}>Back</Text>
-                        </TouchableOpacity>
-                    ) : null}
-                    <TouchableOpacity
-                        style={[styles.stickyNextBtn, !canAdvance && styles.nextBtnDisabled]}
-                        onPress={goForward}
-                        disabled={!canAdvance}
-                    >
-                        <Text style={styles.stickyNextBtnText}>
-                            {step === TOTAL_STEPS - 2 ? 'Review →' : 'Next →'}
-                        </Text>
-                    </TouchableOpacity>
+            <View style={[e.flex, wide && styles.split]}>
+                <View style={wide ? styles.inputs : e.flex}>
+                    <Animated.View style={[styles.body, { transform:[{ translateX:slideAnim }] }]}>
+                        {stepContent[contentIdx]}
+                    </Animated.View>
+                    <View style={m.toolbar}>
+                        {step > 0 && <Link icon="chevron-left" label="Back" onPress={goBack} />}
+                        <View style={e.flex} />
+                        {step < effectiveTotalSteps - 1 && <ActionButton variant="plan" disabled={!canAdvance}
+                            label={contentIdx === TOTAL_STEPS-2 ? 'Review' : 'Next'} icon="arrow-right" onPress={goForward} />}
+                    </View>
                 </View>
-            )}
-
-        </View>
-    );
+                {wide && <ScrollView style={e.flex}>{plot}</ScrollView>}
+            </View>
+            {preview && <Inspector title="Preview" close={() => setPreview(false)}>{plot}</Inspector>}
+        </Workspace>
+    </View>;
 }
 
 // Small helper row for review step
@@ -891,13 +867,13 @@ const styles = StyleSheet.create({
     headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
     stepBackBtn: {
         flexDirection: 'row', alignItems: 'center', gap: 4,
-        minHeight: 40, paddingHorizontal: 14, paddingVertical: 8,
-        borderRadius: Radius.full, borderWidth: 1.5, borderColor: Colors.borderDecorative,
+        minHeight: 44, paddingHorizontal: 14, paddingVertical: 8,
+        borderRadius: Radius.full, borderWidth: 1.5, borderColor: Colors.borderControl,
         backgroundColor: Colors.surface,
     },
     stepBackBtnText: { fontFamily: FontFamily.sansSemiBold, fontSize: 13, color: Colors.primaryGreen },
     stepLabel: { ...TypeScale.eyebrow, color: Colors.textSecondary },
-    heading: { ...TypeScale.pageTitleMobile, color: Colors.primaryGreen },
+    heading: { ...PlanType.title, color: Colors.textPrimary },
     railWrap: {
         backgroundColor: Colors.surface,
         paddingHorizontal: Spacing.lg,
@@ -909,7 +885,7 @@ const styles = StyleSheet.create({
     },
 
     feedbackBtn: {
-        backgroundColor: 'rgba(245,245,220,0.16)',
+        backgroundColor: Colors.hudRaised,
         paddingHorizontal: 10,
         paddingVertical: 5,
         borderRadius: Radius.full,
@@ -918,20 +894,22 @@ const styles = StyleSheet.create({
     },
     feedbackBtnText: {
         fontFamily: FontFamily.sansSemiBold,
-        fontSize: 11,
-        color: Colors.cream,
+        fontSize: 12,
+        color: Colors.textInverse,
     },
 
     stepDots: { flexDirection: 'row', gap: 5, marginTop: 3 },
-    dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.3)' },
-    dotActive: { backgroundColor: Colors.cream },
+    dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: Colors.hudMuted },
+    dotActive: { backgroundColor: Colors.textInverse },
 
+    split: { flexDirection:'row', gap:24 },
+    inputs: { width:560, minHeight:0 },
     body: { flex: 1, ...Platform.select({ web: { minHeight: 0 } }) },
     stepContent: { flex: 1, ...Platform.select({ web: { minHeight: 0 } }) },
-    stepInner: { padding: Spacing.lg, gap: Spacing.md, paddingBottom: 60, maxWidth: 820, width: '100%', alignSelf: 'center' },
-    stepTitle: { ...TypeScale.pageTitleMobile, color: Colors.primaryGreen },
+    stepInner: { padding: 12, backgroundColor: Colors.surface, borderRadius:12, gap: Spacing.md, paddingBottom: 20, maxWidth: 820, width: '100%', alignSelf: 'center' },
+    stepTitle: { ...PlanType.title, color: Colors.textPrimary },
     stepSubtitle: { ...TypeScale.body, color: Colors.textSecondary, marginTop: -Spacing.sm },
-    stepHint: { fontFamily: FontFamily.sansRegular, fontSize: Typography.xs, color: Colors.textSecondary },
+    stepHint: { fontFamily: FontFamily.sansRegular, fontSize: 12, color: Colors.textSecondary },
 
     bigInput: {
         borderWidth: 1.5, borderColor: Colors.borderControl, borderRadius: Radius.md,
@@ -940,7 +918,7 @@ const styles = StyleSheet.create({
     },
 
     fieldLabel: { ...TypeScale.eyebrow, color: Colors.primaryGreen, letterSpacing: 0.9 },
-    fieldHint: { fontFamily: FontFamily.sansRegular, fontSize: Typography.xs, color: Colors.textSecondary, marginTop: -Spacing.sm + 2, lineHeight: 17 },
+    fieldHint: { fontFamily: FontFamily.sansRegular, fontSize: 12, color: Colors.textSecondary, marginTop: -Spacing.sm + 2, lineHeight: 17 },
 
     fieldRow: { gap: 4 },
     fieldInputWrap: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
@@ -950,31 +928,31 @@ const styles = StyleSheet.create({
         minHeight: 44,
         fontVariant: ['tabular-nums'],
     },
-    fieldUnit: { fontFamily: FontFamily.sansMedium, fontSize: Typography.xs, color: Colors.textSecondary, width: 28 },
+    fieldUnit: { fontFamily: FontFamily.sansMedium, fontSize: 12, color: Colors.textSecondary, width: 28 },
 
     chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingVertical: 4 },
     chip: {
         paddingVertical: 9, paddingHorizontal: 12,
-        minHeight: 40,
+        minHeight: 44,
         borderRadius: Radius.sm,
         backgroundColor: Colors.surface,
         borderWidth: 1.5,
-        borderColor: Colors.borderDecorative,
+        borderColor: Colors.borderControl,
         alignItems: 'center',
         justifyContent: 'center',
         maxWidth: 180,
     },
     chipActive: { backgroundColor: Colors.primaryGreen, borderColor: Colors.primaryGreen },
     chipText: { fontFamily: FontFamily.sansSemiBold, fontSize: 12, color: Colors.primaryGreen, textAlign: 'center' },
-    chipTextActive: { color: Colors.cream },
+    chipTextActive: { color: Colors.textInverse },
 
     gridPicker: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-    gridCell: { width: '22%', minHeight: 40, paddingVertical: 8, borderRadius: Radius.sm, borderWidth: 1, borderColor: Colors.borderDecorative, alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.inset },
+    gridCell: { width: '22%', minHeight: 44, paddingVertical: 8, borderRadius: Radius.sm, borderWidth: 1, borderColor: Colors.borderControl, alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.inset },
     gridCellActive: { backgroundColor: Colors.primaryGreen, borderColor: Colors.primaryGreen },
     // Occupied by an existing farm block — not selectable
-    gridCellOccupied: { backgroundColor: Colors.dangerBg, borderColor: 'rgba(158,31,31,0.3)', opacity: 0.7 },
+    gridCellOccupied: { backgroundColor: Colors.dangerBg, borderColor: Colors.dangerText, opacity: 0.7 },
     gridCellText: { fontFamily: FontFamily.sansBold, fontSize: 12, color: Colors.primaryGreen },
-    gridCellTextActive: { color: Colors.cream },
+    gridCellTextActive: { color: Colors.textInverse },
     gridCellTextOccupied: { color: Colors.dangerText },
 
     // ── + Add Row / + Add Column buttons row ───────────────────────────────────
@@ -987,7 +965,7 @@ const styles = StyleSheet.create({
     addRowBtn: {
         flex: 1,
         minWidth: 130,
-        minHeight: 40,
+        minHeight: 44,
         paddingVertical: 9,
         paddingHorizontal: 12,
         borderRadius: Radius.md,
@@ -1000,23 +978,23 @@ const styles = StyleSheet.create({
     },
     addRowBtnText: {
         fontFamily: FontFamily.sansSemiBold,
-        fontSize: Typography.xs,
+        fontSize: 12,
         color: Colors.primaryGreen,
         letterSpacing: 0.2,
     },
 
     modeToggle: { flexDirection: 'row', gap: 8, borderRadius: Radius.md, overflow: 'hidden' },
-    modeBtn: { flex: 1, paddingVertical: 11, borderRadius: Radius.sm, borderWidth: 1.5, borderColor: Colors.borderDecorative, backgroundColor: Colors.surface, alignItems: 'center' },
+    modeBtn: { flex: 1, paddingVertical: 11, borderRadius: Radius.sm, borderWidth: 1.5, borderColor: Colors.borderControl, backgroundColor: Colors.surface, alignItems: 'center' },
     modeBtnActive: { backgroundColor: Colors.primaryGreen, borderColor: Colors.primaryGreen },
     modeBtnText: { fontFamily: FontFamily.sansSemiBold, fontSize: Typography.sm, color: Colors.primaryGreen },
-    modeBtnTextActive: { color: Colors.cream },
+    modeBtnTextActive: { color: Colors.textInverse },
 
     // Yes / No big buttons for duplicate layout question
     yesNoRow: { flexDirection: 'row', gap: 12, marginVertical: Spacing.sm },
     yesNoBtn: {
         flex: 1, paddingVertical: 22,
-        borderRadius: Radius.lg,
-        borderWidth: 1.5, borderColor: Colors.borderDecorative,
+        borderRadius: 12,
+        borderWidth: 1.5, borderColor: Colors.borderControl,
         alignItems: 'center', gap: 4,
         backgroundColor: Colors.surface,
         ...Elevation.subtle,
@@ -1026,39 +1004,38 @@ const styles = StyleSheet.create({
         borderColor: Colors.primaryGreen,
     },
     yesNoBtnLabel: {
-        fontFamily: FontFamily.display,
-        fontSize: 28,
+        ...PlanType.section,
         color: Colors.primaryGreen,
     },
-    yesNoBtnLabelActive: { color: Colors.cream },
+    yesNoBtnLabelActive: { color: Colors.textInverse },
     yesNoBtnSub: {
         fontFamily: FontFamily.sansMedium,
-        fontSize: Typography.xs,
+        fontSize: 12,
         color: Colors.textSecondary, textAlign: 'center',
         paddingHorizontal: 8,
     },
-    yesNoBtnSubActive: { color: Colors.textInverseMuted },
+    yesNoBtnSubActive: { color: Colors.hudMuted },
 
     bisectRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
 
-    calcPreview: { marginTop: Spacing.sm, padding: Spacing.md, borderRadius: Radius.md, backgroundColor: Colors.selectedBg, borderWidth: 1, borderColor: Colors.borderDecorative, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    calcPreview: { marginTop: Spacing.sm, padding: Spacing.md, borderRadius: Radius.md, backgroundColor: Colors.selectedBg, borderWidth: 1, borderColor: Colors.borderControl, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     calcLabel: { ...TypeScale.eyebrow, color: Colors.primaryGreen },
     calcValue: { fontFamily: FontFamily.display, fontSize: 24, color: Colors.primaryGreen, fontVariant: ['tabular-nums'] },
 
-    reviewCard: { backgroundColor: Colors.surface, borderRadius: Radius.lg, borderWidth: 1, borderColor: Colors.borderDecorative, padding: Spacing.md, gap: 8, ...Elevation.card },
+    reviewCard: { backgroundColor: Colors.surface, borderRadius: 12, borderWidth: 1, borderColor: Colors.borderControl, padding: Spacing.md, gap: 8, ...Elevation.card },
     reviewRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 3 },
-    reviewLabel: { fontFamily: FontFamily.sansBold, fontSize: 11, color: Colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5 },
+    reviewLabel: { fontFamily: FontFamily.sansBold, fontSize: 12, color: Colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5 },
     reviewValue: { fontFamily: FontFamily.sansSemiBold, fontSize: Typography.sm, color: Colors.primaryGreen, maxWidth: '60%', textAlign: 'right', fontVariant: ['tabular-nums'] },
     reviewDivider: { height: 1, backgroundColor: Colors.borderDecorative, marginVertical: 4 },
 
     saveBlockBtn: { backgroundColor: Colors.primaryGreen, borderRadius: Radius.md, paddingVertical: 16, alignItems: 'center', marginTop: Spacing.md, ...Elevation.subtle },
-    saveBlockBtnText: { color: Colors.cream, fontFamily: FontFamily.sansBold, fontSize: Typography.md },
+    saveBlockBtnText: { color: Colors.textInverse, fontFamily: FontFamily.sansBold, fontSize: Typography.md },
 
     headerNextBtn: {
         backgroundColor: Colors.primaryGreen,
         paddingHorizontal: 18,
         paddingVertical: 10,
-        minHeight: 40,
+        minHeight: 44,
         borderRadius: Radius.full,
         minWidth: 96,
         alignItems: 'center',
@@ -1068,7 +1045,7 @@ const styles = StyleSheet.create({
         opacity: 0.4,
     },
     headerNextBtnText: {
-        color: Colors.cream,
+        color: Colors.textInverse,
         fontFamily: FontFamily.sansBold,
         fontSize: 14,
     },
@@ -1093,7 +1070,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: 16,
         borderRadius: Radius.md,
         borderWidth: 1.5,
-        borderColor: Colors.borderDecorative,
+        borderColor: Colors.borderControl,
         backgroundColor: Colors.canvas,
     },
     stickyBackBtnText: { fontFamily: FontFamily.sansSemiBold, fontSize: 14, color: Colors.primaryGreen },
@@ -1105,7 +1082,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
-    stickyNextBtnText: { fontFamily: FontFamily.sansBold, fontSize: 15, color: Colors.cream },
+    stickyNextBtnText: { fontFamily: FontFamily.sansBold, fontSize: 15, color: Colors.textInverse },
     inlineErrorBanner: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -1114,49 +1091,49 @@ const styles = StyleSheet.create({
         borderRadius: Radius.sm,
         backgroundColor: Colors.dangerBg,
         borderWidth: 1,
-        borderColor: 'rgba(158,31,31,0.35)',
+        borderColor: Colors.dangerText,
         marginTop: Spacing.sm,
     },
     inlineErrorText: { flex: 1, fontFamily: FontFamily.sansSemiBold, fontSize: 13, color: Colors.dangerText },
     footer: { padding: Spacing.lg, paddingBottom: 32 },
     nextBtn: { backgroundColor: Colors.primaryGreen, borderRadius: Radius.md, paddingVertical: 16, alignItems: 'center' },
     nextBtnDisabled: { opacity: 0.4 },
-    nextBtnText: { color: Colors.cream, fontFamily: FontFamily.sansBold, fontSize: Typography.md },
+    nextBtnText: { color: Colors.textInverse, fontFamily: FontFamily.sansBold, fontSize: Typography.md },
 
     // ── Per-block duplicate card styles ──────────────────────────────────────
     dupeBlockCard: {
         backgroundColor: Colors.surface,
         borderRadius: Radius.md, borderWidth: 1,
-        borderColor: Colors.borderDecorative, padding: Spacing.md, gap: 8,
+        borderColor: Colors.borderControl, padding: Spacing.md, gap: 8,
         ...Elevation.subtle,
     },
     dupeBlockHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     dupeBadge: {
         width: 28, height: 28, borderRadius: 14,
         backgroundColor: Colors.primaryGreen, textAlign: 'center',
-        fontFamily: FontFamily.sansBold, fontSize: Typography.sm, color: Colors.cream,
+        fontFamily: FontFamily.sansBold, fontSize: Typography.sm, color: Colors.textInverse,
         lineHeight: 28, overflow: 'hidden',
     },
 
     // Mini 3×3 grid position picker inside each dupe block card
     dupeGridWrap: { gap: 4 },
-    dupeGridLabel: { fontFamily: FontFamily.sansBold, fontSize: 10, color: Colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5 },
+    dupeGridLabel: { fontFamily: FontFamily.sansBold, fontSize: 12, color: Colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5 },
     dupeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
     dupeGridCell: {
         width: '30%', minHeight: 38, paddingVertical: 8,
         borderRadius: Radius.sm, borderWidth: 1,
-        borderColor: Colors.borderDecorative,
+        borderColor: Colors.borderControl,
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: Colors.inset,
     },
     dupeGridCellActive: { backgroundColor: Colors.primaryGreen, borderColor: Colors.primaryGreen },
     // Taken by another card in the same batch
-    dupeGridCellTaken: { backgroundColor: Colors.disabledBg, borderColor: Colors.borderDecorative, opacity: 0.55 },
+    dupeGridCellTaken: { backgroundColor: Colors.disabledBg, borderColor: Colors.borderControl, opacity: 0.55 },
     // Occupied by a pre-existing farm block
-    dupeGridCellOccupied: { backgroundColor: Colors.dangerBg, borderColor: 'rgba(158,31,31,0.3)', opacity: 0.7 },
+    dupeGridCellOccupied: { backgroundColor: Colors.dangerBg, borderColor: Colors.dangerText, opacity: 0.7 },
     dupeGridCellText: { fontFamily: FontFamily.sansBold, fontSize: 12, color: Colors.primaryGreen },
-    dupeGridCellTextActive: { color: Colors.cream },
+    dupeGridCellTextActive: { color: Colors.textInverse },
     dupeGridCellTextTaken: { color: Colors.textSecondary },
 
     // ── Inline duplicate-name warning ────────────────────────────────────────
@@ -1168,7 +1145,7 @@ const styles = StyleSheet.create({
     },
     duplicateWarning: {
         fontFamily: FontFamily.sansSemiBold,
-        fontSize: Typography.xs,
+        fontSize: 12,
         color: Colors.dangerText,
     },
     // Border highlight on conflicting name inputs

@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import { Animated, StyleSheet, TouchableOpacity, View } from 'react-native';
 import {
-    Colors,
+    Colors, PlanColors,
     DURATION,
     Elevation,
     Radius,
@@ -11,6 +11,13 @@ import {
 } from '../../theme';
 
 const SURFACE_VARIANTS = {
+    plan: {
+        backgroundColor: PlanColors.surface,
+        borderColor: PlanColors.borderDecorative,
+        borderRadius: Radius.card,
+        borderWidth: 1,
+        ...Elevation.flat,
+    },
     surface: {
         backgroundColor: Colors.surface,
         borderColor: Colors.borderDecorative,

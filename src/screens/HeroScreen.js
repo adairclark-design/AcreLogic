@@ -1,312 +1,134 @@
-import React, { useEffect, useRef } from 'react';
-import {
-    View,
-    Text,
-    StyleSheet,
-    TouchableOpacity,
-    Animated,
-    Image as RNImage,
-    StatusBar,
-    Platform,
-    ScrollView,
-    useWindowDimensions,
-} from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Animated, Image, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from '../components/LinearGradient';
-import {
-    Colors,
-    DURATION,
-    FontFamily,
-    Radius,
-    Spacing,
-    TypeScale,
-    animateTiming,
-    useReducedMotion,
-} from '../theme';
-import { ActionButton } from '../components/ui';
+import { PlanColors as Colors, PlanType as TypeScale, useReducedMotion, animateTiming, DURATION } from '../theme';
+import { ActionButton, CropPhoto } from '../components/ui';
+import { EntryPage, Link, e } from '../components/ui/Entry';
+import { loadFarmPlans, loadFarmProfile, loadSharedLocation } from '../services/persistence';
 
-// ─── Hero Logo Component ────────────────────────────────────────────────────
-const AcreLogicLogo = () => (
-    <View style={styles.logoContainer}>
-        <View style={styles.logoIconRow}>
-            <View style={styles.leafLeft} />
-            <View style={styles.leafStem} />
-            <View style={styles.leafRight} />
-        </View>
-        <View style={styles.logoTextRow}>
-            <Text style={styles.logoAcre}>ACRE</Text>
-            <Text style={styles.logoLogic}>LOGIC</Text>
-        </View>
-    </View>
-);
+const example = [['Start indoors', 'Jan 31'], ['Transplant', 'Mar 28'], ['Harvest', 'Jul 6–20']];
 
-// ─── Main Screen ─────────────────────────────────────────────────────────────
+function hasSavedFamilyDraft() {
+    if (typeof localStorage === 'undefined') return false;
+    try {
+        if (localStorage.getItem('acrelogic_family_planner_planResult')) return true;
+        if (localStorage.getItem('acrelogic_family_planner_gardenProfile')) return true;
+        const selectedRaw = localStorage.getItem('acrelogic_family_planner_selectedIds');
+        if (selectedRaw) {
+            const parsed = JSON.parse(selectedRaw);
+            if (Array.isArray(parsed) && parsed.length > 0) return true;
+        }
+        const familyRaw = localStorage.getItem('acrelogic_family_planner_familySize');
+        if (familyRaw && parseInt(familyRaw, 10) > 2) return true;
+    } catch {
+        return false;
+    }
+    return false;
+}
+
 export default function HeroScreen({ navigation }) {
-    const { width } = useWindowDimensions();
     const insets = useSafeAreaInsets();
+    const { width } = useWindowDimensions();
+    const compact = width < 800;
     const reducedMotion = useReducedMotion();
-    const isNarrow = width < 520;
+    const opacity = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
+    const [resumeTarget, setResumeTarget] = useState(null);
 
-    const fadeAnim = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
-    const slideAnim = useRef(new Animated.Value(reducedMotion ? 0 : 16)).current;
-
-    useEffect(() => {
-        if (reducedMotion) {
-            fadeAnim.setValue(1);
-            slideAnim.setValue(0);
+    const refreshResumeTarget = useCallback(() => {
+        const savedFarmPlans = loadFarmPlans();
+        if (savedFarmPlans.length === 1) {
+            const profile = loadFarmProfile();
+            if (profile) {
+                setResumeTarget({ type: 'dashboard', farmProfile: profile, planId: savedFarmPlans[0].id });
+                return;
+            }
+            setResumeTarget({ type: 'planList' });
             return;
         }
-        animateTiming(fadeAnim, { toValue: 1, duration: DURATION.hero }, false);
-        animateTiming(slideAnim, { toValue: 0, duration: DURATION.hero }, false);
-    }, [reducedMotion, fadeAnim, slideAnim]);
+        if (savedFarmPlans.length > 1) {
+            setResumeTarget({ type: 'planList' });
+            return;
+        }
+        if (hasSavedFamilyDraft()) {
+            setResumeTarget({ type: 'family' });
+            return;
+        }
+        setResumeTarget(null);
+    }, []);
 
-    const handleStartNewPlan = () => {
-        navigation.navigate('RoleSelector');
+    useFocusEffect(useCallback(() => {
+        refreshResumeTarget();
+    }, [refreshResumeTarget]));
+
+    useEffect(() => {
+        animateTiming(opacity, { toValue: 1, duration: DURATION.screen }, reducedMotion);
+    }, [opacity, reducedMotion]);
+
+    const start = () => navigation.navigate('RoleSelector');
+    const resume = () => {
+        if (!resumeTarget) {
+            start();
+            return;
+        }
+        if (resumeTarget.type === 'dashboard') {
+            navigation.navigate('Dashboard', { farmProfile: resumeTarget.farmProfile, planId: resumeTarget.planId });
+            return;
+        }
+        if (resumeTarget.type === 'planList') {
+            navigation.navigate('FarmPlanList');
+            return;
+        }
+        navigation.navigate('FamilyPlanner', { gardenProfile: loadSharedLocation() || undefined });
     };
 
-    const handleLogIn = () => {
-        navigation.navigate('RoleSelector');
-    };
-
-    return (
-        <View style={styles.container}>
-            <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
-
-            <RNImage
-                source={require('../../assets/hero-garden-v3.png')}
-                style={styles.bg}
-                resizeMode="cover"
-            />
-
-            <LinearGradient
-                colors={['rgba(18,34,11,0.84)', 'rgba(18,34,11,0.0)']}
-                style={styles.vignetteTop}
-            />
-            <LinearGradient
-                colors={['rgba(16,30,10,0.0)', 'rgba(16,30,10,0.72)', 'rgba(16,30,10,0.92)']}
-                locations={[0, 0.45, 1]}
-                style={styles.vignetteBottom}
-            />
-
-            <ScrollView
-                style={styles.scroll}
-                contentContainerStyle={[
-                    styles.content,
-                    {
-                        paddingTop: Math.max(24, insets.top + 16),
-                        paddingBottom: Math.max(32, insets.bottom + 20),
-                        paddingLeft: Math.max(Spacing.lg, insets.left),
-                        paddingRight: Math.max(Spacing.lg, insets.right),
-                    },
-                ]}
-                showsVerticalScrollIndicator={false}
-            >
-                <Animated.View
-                    style={[
-                        styles.contentInner,
-                        {
-                            opacity: fadeAnim,
-                            transform: [{ translateY: slideAnim }],
-                        },
-                    ]}
-                >
-                    {/* Brand Mark */}
-                    <View style={styles.logoArea}>
-                        <AcreLogicLogo />
-                    </View>
-
-                    {/* Editorial Headline & CTA */}
-                    <View style={styles.bottomBlock}>
-                        <View style={styles.headlineBlock}>
-                            <Text style={styles.eyebrow}>BOTANICAL FARM &amp; GARDEN PLANNING</Text>
-                            <Text style={[styles.headline, isNarrow && styles.headlineNarrow]}>
-                                Plan every bed, crop, and season with clarity.
-                            </Text>
-                            <Text style={styles.subtitle}>
-                                From backyard raised beds to revenue-driven market farms — climate-aware schedules, spacing, and layouts grounded in real agronomy.
-                            </Text>
-                        </View>
-
-                        <View style={styles.ctaStack}>
-                            <ActionButton
-                                label="Start New Plan"
-                                variant="primary"
-                                iconRight="arrow-right"
-                                onPress={handleStartNewPlan}
-                                fullWidth
-                                style={styles.primaryCta}
-                            />
-                            <TouchableOpacity
-                                style={styles.loginBtn}
-                                onPress={handleLogIn}
-                                activeOpacity={0.8}
-                                accessibilityRole="button"
-                                accessibilityLabel="Log in to existing plan"
-                            >
-                                <Text style={styles.loginBtnText}>Log In</Text>
-                            </TouchableOpacity>
+    return <EntryPage maxWidth={1120} insets={insets} center={!compact}
+        action={resumeTarget ? <Link label="Resume plan" icon="rotate-ccw" onPress={resume} /> : null}>
+        <Animated.View style={[compact ? e.sections : styles.split, { opacity }]}>
+            <View style={[compact ? e.stack : e.sections, !compact && styles.intro]}>
+                <Text accessibilityRole="header" style={[compact ? styles.mobile : TypeScale.hero, styles.title]}>
+                    Know what to plant{compact && width >= 450 ? ' ' : '\n'}and when.
+                </Text>
+                <Text style={styles.promise}>Choose your crops and growing space. Get a planting calendar, seed quantities and harvest estimates for your local season.</Text>
+                <View style={styles.start}>
+                    <ActionButton label="Start a new plan" iconRight="arrow-right" variant="plan" onPress={start} />
+                </View>
+            </View>
+            <View style={compact ? styles.preview : styles.art}>
+                <Image accessible={false} source={require('../../assets/hero-garden-v3.png')}
+                    resizeMode="cover" style={[styles.photo, { height: compact ? Math.min(width * 0.38, 240) : 340 }]} />
+                <View style={styles.example}>
+                    <View style={e.row}>
+                        <CropPhoto cropId="leek_giant_musselburgh" size={48} />
+                        <View style={e.flex}>
+                            <Text style={e.caption}>Sample schedule</Text>
+                            <Text style={e.label}>Giant Musselburgh leeks</Text>
                         </View>
                     </View>
-                </Animated.View>
-            </ScrollView>
-        </View>
-    );
+                    <View style={styles.dates}>
+                        {example.map(([label, date]) => <View key={label} style={e.flex}>
+                            <Text style={e.caption}>{label}</Text>
+                            <Text style={styles.date}>{date}</Text>
+                        </View>)}
+                    </View>
+                </View>
+            </View>
+        </Animated.View>
+    </EntryPage>;
 }
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: Colors.deepForest,
-        ...Platform.select({ web: { height: '100dvh' } }),
-    },
-    bg: {
-        position: 'absolute',
-        top: 0,
-        bottom: 0,
-        left: 0,
-        right: 0,
-        width: '100%',
-        height: '100%',
-    },
-    vignetteTop: {
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        height: '34%',
-        zIndex: 1,
-    },
-    vignetteBottom: {
-        position: 'absolute',
-        bottom: 0,
-        left: 0,
-        right: 0,
-        height: '66%',
-        zIndex: 1,
-    },
-    scroll: {
-        flex: 1,
-        zIndex: 2,
-    },
-    content: {
-        flexGrow: 1,
-        justifyContent: 'space-between',
-        alignItems: 'center',
-    },
-    contentInner: {
-        flexGrow: 1,
-        width: '100%',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        gap: Spacing.lg,
-    },
-
-    // ── Logo ──────────────────────────────────────────────────────────────────
-    logoArea: {
-        alignItems: 'center',
-        marginTop: Spacing.sm,
-    },
-    logoContainer: { alignItems: 'center' },
-    logoIconRow: { flexDirection: 'row', alignItems: 'flex-end', marginBottom: 6, gap: 3 },
-    leafLeft: {
-        width: 18,
-        height: 26,
-        borderRadius: 18,
-        backgroundColor: Colors.warmTan,
-        transform: [{ rotate: '-20deg' }],
-    },
-    leafStem: {
-        width: 4,
-        height: 30,
-        backgroundColor: Colors.cream,
-        borderRadius: 4,
-        marginBottom: -4,
-    },
-    leafRight: {
-        width: 18,
-        height: 26,
-        borderRadius: 18,
-        backgroundColor: Colors.primaryGreen,
-        borderWidth: 2,
-        borderColor: Colors.warmTan,
-        transform: [{ rotate: '20deg' }],
-    },
-    logoTextRow: { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
-    logoAcre: {
-        fontFamily: FontFamily.sansBold,
-        fontSize: 22,
-        color: Colors.warmTan,
-        letterSpacing: 4,
-    },
-    logoLogic: {
-        fontFamily: FontFamily.sansBold,
-        fontSize: 22,
-        color: Colors.cream,
-        letterSpacing: 4,
-    },
-
-    // ── Lower Editorial Block ─────────────────────────────────────────────────
-    bottomBlock: {
-        width: '100%',
-        maxWidth: 640,
-        alignItems: 'center',
-        gap: Spacing.lg,
-    },
-    headlineBlock: {
-        alignItems: 'center',
-        gap: Spacing.sm + 2,
-    },
-    eyebrow: {
-        ...TypeScale.eyebrow,
-        color: Colors.warmTan,
-        textAlign: 'center',
-    },
-    headline: {
-        fontFamily: FontFamily.display,
-        fontSize: 48,
-        lineHeight: 54,
-        letterSpacing: -0.8,
-        color: Colors.cream,
-        textAlign: 'center',
-    },
-    headlineNarrow: {
-        fontSize: 34,
-        lineHeight: 40,
-        letterSpacing: -0.5,
-    },
-    subtitle: {
-        ...TypeScale.body,
-        color: Colors.textInverseMuted,
-        textAlign: 'center',
-        maxWidth: 520,
-    },
-
-    // ── CTA Stack ────────────────────────────────────────────────────────────
-    ctaStack: {
-        alignItems: 'center',
-        gap: Spacing.sm + 4,
-        width: '100%',
-        maxWidth: 400,
-    },
-    primaryCta: {
-        minHeight: 50,
-        borderColor: 'rgba(245,245,220,0.28)',
-    },
-    loginBtn: {
-        minHeight: 48,
-        width: '100%',
-        borderRadius: Radius.md,
-        borderWidth: 1.5,
-        borderColor: 'rgba(245,245,220,0.45)',
-        backgroundColor: 'rgba(26,46,15,0.48)',
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: Spacing.lg,
-    },
-    loginBtnText: {
-        fontFamily: FontFamily.sansSemiBold,
-        fontSize: 15,
-        color: Colors.cream,
-        letterSpacing: 0.4,
-    },
+    split: { flexDirection: 'row', alignItems: 'center' },
+    intro: { width: '55%', paddingRight: 48 },
+    mobile: { ...TypeScale.metric, fontFamily: TypeScale.hero.fontFamily },
+    title: { color: Colors.deepForest, letterSpacing: -0.8 },
+    promise: { ...TypeScale.field, maxWidth: 420, color: Colors.textSecondary },
+    start: { alignSelf: 'flex-start' },
+    preview: { borderRadius: 12, overflow: 'hidden', backgroundColor: Colors.surface },
+    art: { width: '45%', borderRadius: 12, overflow: 'hidden', backgroundColor: Colors.surface },
+    photo: { width: '100%' },
+    example: { padding: 16, gap: 16, borderWidth: 1, borderTopWidth: 0, borderColor: Colors.borderDecorative,
+        borderBottomLeftRadius: 12, borderBottomRightRadius: 12 },
+    dates: { flexDirection: 'row', gap: 4, paddingTop: 12, borderTopWidth: 1, borderColor: Colors.borderDecorative },
+    date: { ...TypeScale.value, color: Colors.primaryGreen },
 });

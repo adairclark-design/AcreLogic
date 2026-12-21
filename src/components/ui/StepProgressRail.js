@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 import {
-    Colors,
+    Colors, PlanColors, PlanType,
     DURATION,
     Radius,
     Spacing,
@@ -17,6 +17,7 @@ import {
 export default function StepProgressRail({
     steps = [],
     currentStep = 0,
+    compact = false,
     style,
 }) {
     const reducedMotion = useReducedMotion();
@@ -36,6 +37,14 @@ export default function StepProgressRail({
         );
     }, [fraction, trackWidth, reducedMotion, translateX]);
 
+    if (compact) {
+        return (
+            <Text style={styles.compact} accessibilityRole="progressbar"
+                accessibilityValue={{ min: 1, max: total, now: clampedStep + 1 }}>
+                Step {clampedStep + 1} of {total}
+            </Text>
+        );
+    }
     return (
         <View
             style={[styles.wrap, style]}
@@ -88,6 +97,7 @@ export default function StepProgressRail({
 }
 
 const styles = StyleSheet.create({
+    compact: { ...PlanType.caption, color: PlanColors.textMuted },
     wrap: {
         width: '100%',
         gap: Spacing.xs + 2,

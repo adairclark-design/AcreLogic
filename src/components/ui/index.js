@@ -6,3 +6,6 @@ export { default as SurfaceCard } from './SurfaceCard';
 export { default as ResponsiveGrid } from './ResponsiveGrid';
 export { default as StepProgressRail } from './StepProgressRail';
 export { default as ConfirmationModal } from './ConfirmationModal';
+export { default as CropPhoto } from './CropPhoto';
+export { PlanToolbar, ActionMenu } from './PlanToolbar';
+export { CropIdentity, DisclosureRow, Field, LedgerRow, MetricRow, Notice, Operation, ReportBody } from './PlanLayout';

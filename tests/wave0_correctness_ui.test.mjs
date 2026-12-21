@@ -2,6 +2,7 @@
  * Wave 0 — Correctness & UI Regression Contracts
  * Verifies all P0/P1 visual-upgrade-v1 prerequisite fixes landed cleanly.
  */
+import { Colors } from '../src/theme/colors.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -64,14 +65,19 @@ await test('BedWorkspaceScreen destructures onLongPress and fixes filter chip co
 
 await test('SuccessScreen, SharedCropCard, FarmSatelliteScreen, and QuickShopModal fixes', () => {
     const ss = read('src/screens/SuccessScreen.js');
-    assert.ok(ss.includes("tierName === 'Beta' || tierName === 'Premium' ? 'Unlimited acreage'"));
+    assert.ok(ss.includes('BETA_MODE && getActiveTier() === TIER.PREMIUM'));
+    assert.match(ss, /betaAccess\s*\? '[^']*unlimited acreage/i);
+    assert.doesNotMatch(ss, /You're Upgraded|route\.params|setActiveTier\(/i);
+    assert.match(ss, /Payment unconfirmed/);
 
     const scc = read('src/components/SharedCropCard.js');
     assert.equal(scc.includes('❌️ Cool'), false, 'Must not render red X emoji for cool season');
-    assert.ok(scc.includes('❄️ Cool'));
+    assert.match(scc, /crop.season === 'cool'[\s\S]*?<BotanicalIcon name="wind"[\s\S]*?>Cool<\/Text>/);
 
     const sat = read('src/screens/FarmSatelliteScreen.js');
-    assert.equal(sat.includes('Colors.textMuted'), false, 'Must not reference undefined Colors.textMuted');
+    for (const [, name] of sat.matchAll(/\bColors\.(\w+)/g)) {
+        assert.ok(Object.hasOwn(Colors, name), 'Undefined satellite color ' + name);
+    }
     assert.equal(sat.includes("color: 'rgba(255,255,255,0.45)', fontSize: 10"), false);
     assert.equal(sat.includes("drawZIndexLink: { fontSize: 11, color: '#81C784'"), false);
 
@@ -89,7 +95,10 @@ await test('FarmDesignerScreen removes dead Reset/FAB and adds empty-state CTAs'
 
 await test('YieldSummaryScreen, YieldForecast, and SeedOrderScreen UI correctness', () => {
     const ys = read('src/screens/YieldSummaryScreen.js');
-    assert.ok(ys.includes('exportBtnSubtitlePrimary'), 'Primary export button must use light subtitle');
+    assert.ok(ys.includes('<ActionMenu title="Export farm data"') && ys.includes('variant="plan" icon="download"'), 'Export menu must use the primary plan action');
+    for (const action of ['handleExportPDF', 'handleExportExcel', 'handleExportCalendarCSV', 'handleExportYieldCSV']) {
+        assert.ok(ys.includes('action: ' + action), 'Export menu must expose ' + action);
+    }
     assert.ok(ys.includes('paddingBottom: 96'), 'scrollContent must clear floating AI button');
     assert.ok(ys.includes('Object.entries(yieldData?.byBed ?? {}).some(([, list]) => list.length > 0)'), 'Must guard Harvest Plan by Bed header');
 
@@ -118,7 +127,8 @@ await test('BlockDetailScreen flattens nested Modal, FieldJournal consumes prefi
 
     const lg = read('src/components/LinearGradient.web.js');
     assert.ok(lg.includes('locations'), 'LinearGradient web shim must honor locations stops');
-    assert.ok(lg.includes("'rgba(0,0,0,0)'"), 'LinearGradient web shim must convert transparent to rgba(0,0,0,0)');
+    assert.ok(lg.includes("color === 'transparent' ? Colors.transparent : color"));
+    assert.equal(Colors.transparent, 'rgba(0,0,0,0)', 'LinearGradient must normalize transparent stops');
 });
 
 console.log(`\nWave 0 Summary: ${passed} passed, ${failed} failed\n`);

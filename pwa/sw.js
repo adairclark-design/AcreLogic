@@ -83,12 +83,15 @@ self.addEventListener('fetch', (event) => {
     }
 
     // Hashed immutable bundles & self-hosted fonts → cache-first (instant offline boot, zero icon flash)
-    if (url.pathname.startsWith('/_expo/static/') || url.pathname.startsWith('/assets/assets/fonts/')) {
+    const isBundledFont = url.pathname.startsWith('/assets/assets/fonts/');
+    if (url.pathname.startsWith('/_expo/static/') || isBundledFont) {
+        // Expo appends platform and hash parameters to the already fingerprinted font filename.
+        const cacheKey = isBundledFont ? url.pathname : request;
         event.respondWith(
-            caches.match(request).then(cached => {
+            caches.match(cacheKey).then(cached => {
                 if (cached) return cached;
                 return fetch(request).then(res => {
-                    cachePutSafe(event, request, res);
+                    cachePutSafe(event, cacheKey, res);
                     return res;
                 });
             })

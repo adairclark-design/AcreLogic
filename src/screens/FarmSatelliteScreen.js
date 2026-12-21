@@ -1,3 +1,8 @@
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Link, e } from '../components/ui/Entry';
+import { m } from '../components/ui/Market';
+import { PlanColors } from '../theme';
+import { BotanicalIcon } from '../components/ui';
 /**
  * FarmSatelliteScreen.js
  * ═══════════════════════
@@ -22,7 +27,7 @@ import {
 } from 'react-native';
 import * as turf from '@turf/turf';
 import { useFocusEffect } from '@react-navigation/native';
-import { Colors, Elevation, FontFamily, Typography, Spacing, Radius, Shadows } from '../theme';
+import { PlanColors as Colors, Elevation, FontFamily, Typography, Spacing, Radius, Shadows } from '../theme';
 import {
     loadBlocks, loadBlocksForPlan, saveBlock, normalizeBlock, deleteBlock,
     loadBlockBeds, saveBlockBeds, getFarmBoundaryKey,
@@ -72,7 +77,7 @@ const MAPBOX_CSS_CDN = 'https://api.mapbox.com/mapbox-gl-js/v3.4.0/mapbox-gl.css
 const DRAW_CDN = 'https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-draw/v1.4.3/mapbox-gl-draw.js';
 const DRAW_CSS_CDN = 'https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-draw/v1.4.3/mapbox-gl-draw.css';
 
-const BED_COLORS = ['#E91E63', '#2196F3', '#FF9800', '#9C27B0', '#00E5FF', '#FFEB3B', '#F44336'];
+const BED_COLORS = [Colors.dangerText, Colors.infoText, Colors.accentBg, Colors.buy, Colors.infoText, Colors.warningText, Colors.dangerText];
 
 // No bundled default token — user must supply their own via the Token Setup screen.
 
@@ -160,7 +165,7 @@ function TokenSetup({ onSave }) {
 
     return (
         <Animated.View style={[styles.tokenCard, { opacity: fadeAnim }]}>
-            <Text style={styles.tokenTitle}>🗺 Satellite Map Setup</Text>
+            <Text style={styles.tokenTitle}>Satellite Map Setup</Text>
             <Text style={styles.tokenBody}>
                 Phase 3 uses Mapbox GL JS to show a satellite view of your farm. You'll need a free
                 Mapbox public token to activate this feature.
@@ -180,7 +185,7 @@ function TokenSetup({ onSave }) {
                 value={token}
                 onChangeText={setToken}
                 placeholder="pk.eyJ1IjoiYW..."
-                placeholderTextColor={Colors.mutedText}
+                placeholderTextColor={Colors.textSecondary}
                 autoCapitalize="none"
                 autoCorrect={false}
                 multiline
@@ -204,7 +209,7 @@ function TokenSetup({ onSave }) {
 function StampPanel({ widthFt, setWidthFt, lengthFt, setLengthFt, orientation, setOrientation, stampCount, lastStampName, allowOverlap, setAllowOverlap }) {
     return (
         <View style={styles.stampPanel}>
-            <Text style={styles.stampPanelTitle}>📐 Block Stamp</Text>
+            <Text style={styles.stampPanelTitle}>Block Stamp</Text>
             <Text style={styles.stampPanelSub}>
                 {stampCount > 0 ? `${stampCount} block${stampCount > 1 ? 's' : ''} stamped` : 'Click map to stamp a block'}
             </Text>
@@ -260,15 +265,15 @@ function StampPanel({ widthFt, setWidthFt, lengthFt, setLengthFt, orientation, s
                 onPress={() => setAllowOverlap(v => !v)}
             >
                 <Text style={[styles.stampOrientBtnText, allowOverlap && styles.stampOrientBtnTextActive]}>
-                    {allowOverlap ? '☑ Allow Overlapping Boundaries' : '☐ Allow Overlapping Boundaries'}
+                    {allowOverlap ? 'Overlap allowed' : 'Prevent overlap'}
                 </Text>
             </TouchableOpacity>
 
-            <Text style={{ color: '#5A6454', fontSize: 10, marginTop: 4 }}>Esc to exit stamp mode</Text>
+            <Text style={{ color: Colors.textSecondary, fontSize: 12, marginTop: 4 }}>Esc to exit stamp mode</Text>
 
             {lastStampName ? (
                 <View style={styles.stampLastBadge}>
-                    <Text style={styles.stampLastBadgeText}>✓ {lastStampName} saved</Text>
+                    <Text style={styles.stampLastBadgeText}>{lastStampName} saved</Text>
                 </View>
             ) : null}
         </View>
@@ -294,18 +299,18 @@ function DrawingPanel({ sqFt, bedLengthFt, setBedLengthFt, bedWidthFt, setBedWid
             <Text style={styles.drawAreaAcres}>{acres} acres {(isSavedBlock || isDraftBlock) ? `· ${totalLabel}` : ''}</Text>
 
             {!isSavedBlock && (
-                <View style={{ flexDirection: 'row', backgroundColor: 'rgba(45,79,30,0.1)', borderRadius: 6, padding: 4, marginVertical: 8, gap: 4 }}>
-                    <TouchableOpacity 
+                <View style={{ flexDirection: 'row', backgroundColor: Colors.inset, borderRadius: 6, padding: 4, marginVertical: 8, gap: 4 }}>
+                    <TouchableOpacity
                         style={{ flex: 1, padding: 6, alignItems: 'center', backgroundColor: !isDraftBlock ? Colors.primaryGreen : 'transparent', borderRadius: 4 }}
                         onPress={() => setIsDraftBlock(false)}
                     >
-                        <Text style={{ fontSize: 11, fontWeight: '700', color: !isDraftBlock ? '#FFF' : Colors.primaryGreen }}>Boundary</Text>
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: !isDraftBlock ? Colors.surface : Colors.primaryGreen }}>Boundary</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity 
+                    <TouchableOpacity
                         style={{ flex: 1, padding: 6, alignItems: 'center', backgroundColor: isDraftBlock ? Colors.primaryGreen : 'transparent', borderRadius: 4 }}
                         onPress={() => setIsDraftBlock(true)}
                     >
-                        <Text style={{ fontSize: 11, fontWeight: '700', color: isDraftBlock ? '#FFF' : Colors.primaryGreen }}>Block Draft</Text>
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: isDraftBlock ? Colors.surface : Colors.primaryGreen }}>Block Draft</Text>
                     </TouchableOpacity>
                 </View>
             )}
@@ -360,7 +365,7 @@ function DrawingPanel({ sqFt, bedLengthFt, setBedLengthFt, bedWidthFt, setBedWid
                         style={styles.drawCheckRow}
                         onPress={() => setIsPosLocked(v => !v)}
                     >
-                        <Text style={styles.drawCheckBox}>{isPosLocked ? '☑' : '☐'}</Text>
+                        <Text style={styles.drawCheckBox}>{isPosLocked ? 'On' : 'Off'}</Text>
                         <Text style={styles.drawCheckLabel}>Lock Position on Map</Text>
                     </TouchableOpacity>
 
@@ -369,7 +374,7 @@ function DrawingPanel({ sqFt, bedLengthFt, setBedLengthFt, bedWidthFt, setBedWid
                         style={styles.drawCheckRow}
                         onPress={() => setIsManipLocked(v => !v)}
                     >
-                        <Text style={styles.drawCheckBox}>{isManipLocked ? '☑' : '☐'}</Text>
+                        <Text style={styles.drawCheckBox}>{isManipLocked ? 'On' : 'Off'}</Text>
                         <Text style={styles.drawCheckLabel}>No Manipulation of Boundary</Text>
                     </TouchableOpacity>
 
@@ -378,7 +383,7 @@ function DrawingPanel({ sqFt, bedLengthFt, setBedLengthFt, bedWidthFt, setBedWid
                         style={styles.drawCheckRow}
                         onPress={() => setAllowOverlap(v => !v)}
                     >
-                        <Text style={styles.drawCheckBox}>{allowOverlap ? '☑' : '☐'}</Text>
+                        <Text style={styles.drawCheckBox}>{allowOverlap ? 'On' : 'Off'}</Text>
                         <Text style={styles.drawCheckLabel}>Allow Overlapping Boundaries</Text>
                     </TouchableOpacity>
                 </>
@@ -395,12 +400,12 @@ function DrawingPanel({ sqFt, bedLengthFt, setBedLengthFt, bedWidthFt, setBedWid
             </View>
 
             <TouchableOpacity style={styles.drawClearBtn} onPress={onClear}>
-                <Text style={styles.drawClearBtnText}>✕ Clear drawing</Text>
+                <Text style={styles.drawClearBtnText}>Clear drawing</Text>
             </TouchableOpacity>
 
             {isDraftBlock && !isSavedBlock && (
                 <View style={{ gap: 6, marginTop: 12 }}>
-                    <Text style={{ fontSize: 13, color: Colors.mutedText, marginBottom: 4, fontWeight: '500' }}>
+                    <Text style={{ fontSize: 13, color: Colors.textSecondary, marginBottom: 4, fontWeight: '500' }}>
                         What are the preferred bed dimensions, path width and bed orientation for the block?
                     </Text>
                     <TouchableOpacity style={styles.drawCreateBtn} onPress={onCreateBlock}>
@@ -419,7 +424,7 @@ function DrawingPanel({ sqFt, bedLengthFt, setBedLengthFt, bedWidthFt, setBedWid
                     style={styles.drawDeleteBtn}
                     onPress={onDeleteBlock}
                 >
-                    <Text style={styles.drawDeleteBtnText}>🗑 Delete Block</Text>
+                    <Text style={styles.drawDeleteBtnText}>Delete Block</Text>
                 </TouchableOpacity>
             )}
         </View>
@@ -484,6 +489,8 @@ function resolveMapCenter(farmProfile) {
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 export default function FarmSatelliteScreen({ navigation, route }) {
     const { width: viewportWidth, height: viewportHeight } = useWindowDimensions();
+    const safe = useSafeAreaInsets();
+    const [reticleSpace, setReticleSpace] = useState(0);
     const isMobileViewport = viewportWidth < 768;
     const mobilePanelMaxH = Math.max(220, Math.round(viewportHeight * 0.45));
     const mobilePanelWidth = Math.min(320, Math.max(220, viewportWidth - 24));
@@ -1077,13 +1084,13 @@ export default function FarmSatelliteScreen({ navigation, route }) {
         const promise = new Promise((resolve, reject) => {
             if (existing) {
                 existing.addEventListener('load', () => { existing.dataset.loaded = 'true'; resolve(); }, { once: true });
-                existing.addEventListener('error', (err) => { _scriptPromises.delete(src); reject(err); }, { once: true });
+                existing.addEventListener('error', (err) => { existing.remove(); _scriptPromises.delete(src); reject(err); }, { once: true });
                 return;
             }
             const s = document.createElement('script');
             s.src = src;
             s.onload = () => { s.dataset.loaded = 'true'; resolve(); };
-            s.onerror = (err) => { _scriptPromises.delete(src); reject(err); };
+            s.onerror = (err) => { s.remove(); _scriptPromises.delete(src); reject(err); };
             document.head.appendChild(s);
         });
         _scriptPromises.set(src, promise);
@@ -1128,13 +1135,13 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 id: STAMP_PREVIEW_FILL,
                 type: 'fill',
                 source: STAMP_PREVIEW_SOURCE,
-                paint: { 'fill-color': '#F9A825', 'fill-opacity': 0.35 },
+                paint: { 'fill-color': Colors.hudFocus, 'fill-opacity': 0.35 },
             });
             map.addLayer({
                 id: STAMP_PREVIEW_LINE,
                 type: 'line',
                 source: STAMP_PREVIEW_SOURCE,
-                paint: { 'line-color': '#F9A825', 'line-width': 2, 'line-dasharray': [4, 2] },
+                paint: { 'line-color': Colors.hudFocus, 'line-width': 2, 'line-dasharray': [4, 2] },
             });
         }
         // Placed (permanent stamps)
@@ -1147,13 +1154,13 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 id: STAMP_PLACED_FILL,
                 type: 'fill',
                 source: STAMP_PLACED_SOURCE,
-                paint: { 'fill-color': '#388E3C', 'fill-opacity': 0.45 },
+                paint: { 'fill-color': Colors.hudActive, 'fill-opacity': 0.45 },
             });
             map.addLayer({
                 id: STAMP_PLACED_LINE,
                 type: 'line',
                 source: STAMP_PLACED_SOURCE,
-                paint: { 'line-color': '#1B5E20', 'line-width': 2 },
+                paint: { 'line-color': Colors.hudActive, 'line-width': 2 },
             });
         }
         // Alignment guide lines
@@ -1166,7 +1173,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 id: STAMP_ALIGN_LAYER,
                 type: 'line',
                 source: STAMP_ALIGN_SOURCE,
-                paint: { 'line-color': '#E53935', 'line-width': 1.5, 'line-dasharray': [6, 3] },
+                paint: { 'line-color': Colors.hudDanger, 'line-width': 1.5, 'line-dasharray': [6, 3] },
             });
         }
     }
@@ -1179,18 +1186,9 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             features: polygon ? [{ type: 'Feature', properties: {}, geometry: polygon }] : [],
         });
         // Update fill/line color based on validity
-        const color = (isValid === false) ? '#B71C1C' : '#F9A825';
+        const color = (isValid === false) ? Colors.hudDanger : Colors.hudFocus;
         if (map.getLayer(STAMP_PREVIEW_FILL)) map.setPaintProperty(STAMP_PREVIEW_FILL, 'fill-color', color);
         if (map.getLayer(STAMP_PREVIEW_LINE)) map.setPaintProperty(STAMP_PREVIEW_LINE, 'line-color', color);
-    }
-
-    function updatePlacedStamps(map) {
-        const src = map.getSource(STAMP_PLACED_SOURCE);
-        if (!src) return;
-        src.setData({
-            type: 'FeatureCollection',
-            features: placedStampFeatures.current,
-        });
     }
 
     // ── Initialize map ────────────────────────────────────────────────────────
@@ -1199,20 +1197,6 @@ export default function FarmSatelliteScreen({ navigation, route }) {
         try {
             loadCSS(MAPBOX_CSS_CDN);
             loadCSS(DRAW_CSS_CDN);
-            if (typeof document !== 'undefined' && !document.getElementById('acrelogic-mapbox-touch-css')) {
-                const styleEl = document.createElement('style');
-                styleEl.id = 'acrelogic-mapbox-touch-css';
-                styleEl.textContent = `
-                    .mapboxgl-ctrl-group button {
-                        min-width: 38px !important;
-                        min-height: 38px !important;
-                    }
-                    .mapboxgl-ctrl-group button .mapboxgl-ctrl-icon {
-                        background-size: 20px 20px;
-                    }
-                `;
-                document.head.appendChild(styleEl);
-            }
             await loadScript(MAPBOX_CDN);
             await loadScript(DRAW_CDN);
 
@@ -1220,13 +1204,14 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             const MapboxDraw = window.MapboxDraw;
             if (!mapboxgl || !MapboxDraw) throw new Error('Mapbox failed to load');
 
+            if (mapboxgl.supported && !mapboxgl.supported()) throw new Error('WebGL unavailable');
             mapboxgl.accessToken = accessToken;
 
             // Destroy existing map if re-initializing
             if (mapRef.current) { mapRef.current.remove(); mapRef.current = null; }
 
             let mapCenter = [lon, lat];
-            
+
             // If resolveMapCenter couldn't find real GPS coordinates (needsGeocode=true),
             // use the Mapbox Geocoding API on the address string to find the farm's location.
             // This handles full addresses like "13390 SW Morgan St, Sherwood, OR 97140"
@@ -1287,12 +1272,12 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                             'fill-color': [
                                 'case',
                                 // Block polygons → orange palette
-                                ['all', ['==', ['get', 'user_isBlock'], 'true'], ['==', ['get', 'user_containment'], 'outside']], '#B71C1C',
-                                ['==', ['get', 'user_isBlock'], 'true'], '#FF8F00',
+                                ['all', ['==', ['get', 'user_isBlock'], 'true'], ['==', ['get', 'user_containment'], 'outside']], Colors.hudDanger,
+                                ['==', ['get', 'user_isBlock'], 'true'], Colors.hudDanger,
                                 // Farm boundary → green palette
-                                ['==', ['get', 'user_containment'], 'inside'],  '#1B5E20',
-                                ['==', ['get', 'user_containment'], 'outside'], '#B71C1C',
-                                '#2D4F1E',
+                                ['==', ['get', 'user_containment'], 'inside'],  Colors.hudActive,
+                                ['==', ['get', 'user_containment'], 'outside'], Colors.hudDanger,
+                                Colors.hudActive,
                             ],
                             'fill-opacity': [
                                 'case',
@@ -1301,7 +1286,12 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                             ],
                         },
                     },
-                    // Stroke: farm boundary (solid green) vs block (black dashed)
+                    {
+                        id:'gl-draw-boundary-casing', type:'line',
+                        filter: ['all', ['==', '$type', 'Polygon'], ['!=', 'mode', 'static'], ['!=', 'user_isBlock', 'true']],
+                        paint:{ 'line-color': Colors.hudCasing, 'line-width': 6 },
+                    },
+                    // Dashed strokes for individual blocks.
                     {
                         id: 'gl-draw-polygon-stroke',
                         type: 'line',
@@ -1310,11 +1300,11 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                             'line-color': [
                                 'case',
                                 // Block polygons → black stroke
-                                ['==', ['get', 'user_isBlock'], 'true'], '#111111',
+                                ['==', ['get', 'user_isBlock'], 'true'], Colors.textPrimary,
                                 // Farm boundary → green/red stroke
-                                ['==', ['get', 'user_containment'], 'inside'],  '#43A047',
-                                ['==', ['get', 'user_containment'], 'outside'], '#E53935',
-                                '#2D4F1E',
+                                ['==', ['get', 'user_containment'], 'inside'],  Colors.hudActive,
+                                ['==', ['get', 'user_containment'], 'outside'], Colors.hudDanger,
+                                Colors.hudActive,
                             ],
                             'line-width': [
                                 'case',
@@ -1332,25 +1322,25 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         paint: {
                             'line-color': [
                                 'case',
-                                ['==', ['get', 'user_containment'], 'inside'],  '#43A047',
-                                ['==', ['get', 'user_containment'], 'outside'], '#E53935',
-                                '#2D4F1E',
+                                ['==', ['get', 'user_containment'], 'inside'],  Colors.hudActive,
+                                ['==', ['get', 'user_containment'], 'outside'], Colors.hudDanger,
+                                Colors.hudActive,
                             ],
-                            'line-width': 2.5,
+                            'line-width': 3,
                         },
                     },
                     {
                         id: 'gl-draw-vertex',
                         type: 'circle',
                         filter: ['all', ['==', '$type', 'Point']],
-                        paint: { 'circle-radius': 9, 'circle-color': '#F5F0E1', 'circle-stroke-color': '#2D4F1E', 'circle-stroke-width': 2 },
+                        paint: { 'circle-radius': 9, 'circle-color': Colors.warningBg, 'circle-stroke-color': Colors.hudActive, 'circle-stroke-width': 2 },
                     },
                     // Midpoints (draggable midpoint handles)
                     {
                         id: 'gl-draw-polygon-midpoint',
                         type: 'circle',
                         filter: ['all', ['==', '$type', 'Point'], ['==', 'meta', 'midpoint']],
-                        paint: { 'circle-radius': 6, 'circle-color': '#F5F0E1', 'circle-stroke-color': '#2D4F1E', 'circle-stroke-width': 1.5 },
+                        paint: { 'circle-radius': 6, 'circle-color': Colors.warningBg, 'circle-stroke-color': Colors.hudActive, 'circle-stroke-width': 1.5 },
                     },
                 ],
             });
@@ -1425,7 +1415,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     const ft = haversineFt(last, cursorPt);
                     features.push({
                         type: 'Feature',
-                        properties: { label: ft >= 10 ? `${Math.round(ft)} ft ↗` : `${ft.toFixed(1)} ft ↗` },
+                        properties: { label: ft >= 10 ? `${Math.round(ft)} ft` : `${ft.toFixed(1)} ft` },
                         geometry: { type: 'Point', coordinates: mid },
                     });
                 }
@@ -1499,17 +1489,17 @@ export default function FarmSatelliteScreen({ navigation, route }) {
 
                 const hud = { lastSegFt, totalPerimFt, totalAreaSqFt, angleDeg, vertexCount, mouseX, mouseY };
                 drawHudRef.current = hud;
-                
+
                 // Directly update DOM to avoid React re-renders on every mouse move
                 const el = document.getElementById('draw-hud-tooltip');
                 if (el) {
                     if (el.style.display === 'none') el.style.display = 'block';
                     el.style.left = `${hud.mouseX}px`;
                     el.style.top = `${hud.mouseY}px`;
-                    
+
                     const segEl = document.getElementById('draw-hud-seg');
                     if (segEl) segEl.innerText = hud.lastSegFt >= 10 ? `${Math.round(hud.lastSegFt)} ft` : `${hud.lastSegFt.toFixed(1)} ft`;
-                    
+
                     const angleContainer = document.getElementById('draw-hud-angle-container');
                     const angleEl = document.getElementById('draw-hud-angle');
                     if (hud.angleDeg !== null) {
@@ -1518,10 +1508,10 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     } else {
                         if (angleContainer) angleContainer.style.display = 'none';
                     }
-                    
+
                     const perimEl = document.getElementById('draw-hud-perim');
                     if (perimEl) perimEl.innerText = hud.totalPerimFt >= 5280 ? `${(hud.totalPerimFt / 5280).toFixed(2)} mi` : `${Math.round(hud.totalPerimFt)} ft`;
-                    
+
                     const areaContainer = document.getElementById('draw-hud-area-container');
                     const areaEl = document.getElementById('draw-hud-area');
                     if (hud.totalAreaSqFt > 100) {
@@ -1530,7 +1520,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     } else {
                         if (areaContainer) areaContainer.style.display = 'none';
                     }
-                    
+
                     const vertexEl = document.getElementById('draw-hud-vertex');
                     if (vertexEl) vertexEl.innerText = `${hud.vertexCount} ${hud.vertexCount === 1 ? 'vertex' : 'vertices'} placed · click to add · dbl-click to close`;
                 }
@@ -2008,6 +1998,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             // Load existing block polygons + stamp layers
             map.on('load', () => {
                 mapLoadedOnce = true;
+                setLoadError(null);
                 setMapReady(true);
                 // Capture pre-mutation snapshot on every mousedown
                 const canvasEl = map.getCanvas();
@@ -2123,13 +2114,13 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     id: 'existing-blocks-fill',
                     type: 'fill',
                     source: 'existing-blocks',
-                    paint: { 'fill-color': '#FFB300', 'fill-opacity': 0.50 },
+                    paint: { 'fill-color': Colors.hudFocus, 'fill-opacity': 0.50 },
                 });
                 map.addLayer({
                     id: 'existing-blocks-outline',
                     type: 'line',
                     source: 'existing-blocks',
-                    paint: { 'line-color': '#1B5E20', 'line-width': 2, 'line-dasharray': [3, 2] },
+                    paint: { 'line-color': Colors.hudActive, 'line-width': 2, 'line-dasharray': [3, 2] },
                 });
 
                 // Initialize existing-beds source
@@ -2142,7 +2133,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     type: 'fill',
                     source: 'existing-beds',
                     paint: {
-                        'fill-color': '#00BCD4',
+                        'fill-color': Colors.hudInk,
                         'fill-opacity': 0.35,
                     },
                 });
@@ -2150,7 +2141,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     id: 'existing-beds-line',
                     type: 'line',
                     source: 'existing-beds',
-                    paint: { 'line-color': '#0097A7', 'line-width': 1.5, 'line-dasharray': [3, 1] },
+                    paint: { 'line-color': Colors.hudInk, 'line-width': 1.5, 'line-dasharray': [3, 1] },
                 });
 
                 // Click existing blocks to port into auto-fill / draw editor
@@ -2244,13 +2235,25 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         id: 'obstacle-fill',
                         type: 'fill',
                         source: 'obstacle-source',
-                        paint: { 'fill-color': '#C62828', 'fill-opacity': 0.30 },
+                        paint: { 'fill-color': Colors.hudDanger, 'fill-opacity': 0.30 },
                     });
+                    const hatch = document.createElement('canvas');
+                    hatch.width = hatch.height = 12;
+                    const ink = hatch.getContext('2d');
+                    if (ink && !map.hasImage('exclusion-hatch')) {
+                        ink.strokeStyle = Colors.hudCasing;
+                        ink.lineWidth = 2;
+                        ink.beginPath();
+                        ink.moveTo(0, 12); ink.lineTo(12, 0); ink.stroke();
+                        map.addImage('exclusion-hatch', ink.getImageData(0,0,12,12));
+                        map.addLayer({ id:'obstacle-pattern', type:'fill', source:'obstacle-source',
+                            paint:{ 'fill-pattern':'exclusion-hatch' } });
+                    }
                     map.addLayer({
                         id: 'obstacle-line',
                         type: 'line',
                         source: 'obstacle-source',
-                        paint: { 'line-color': '#B71C1C', 'line-width': 2, 'line-dasharray': [4, 2] },
+                        paint: { 'line-color': Colors.hudDanger, 'line-width': 2, 'line-dasharray': [4, 2] },
                     });
                 }
                 if (!map.getSource('measure-source')) {
@@ -2263,14 +2266,14 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         type: 'line',
                         source: 'measure-source',
                         filter: ['==', '$type', 'LineString'],
-                        paint: { 'line-color': '#0288D1', 'line-width': 3, 'line-dasharray': [3, 2] },
+                        paint: { 'line-color': Colors.hudInk, 'line-width': 3, 'line-dasharray': [3, 2] },
                     });
                     map.addLayer({
                         id: 'measure-pts',
                         type: 'circle',
                         source: 'measure-source',
                         filter: ['==', '$type', 'Point'],
-                        paint: { 'circle-radius': 5, 'circle-color': '#0288D1', 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 2 },
+                        paint: { 'circle-radius': 5, 'circle-color': Colors.hudInk, 'circle-stroke-color': Colors.surface, 'circle-stroke-width': 2 },
                     });
                 }
                 if (!map.getSource('gps-track-source')) {
@@ -2283,14 +2286,14 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         type: 'line',
                         source: 'gps-track-source',
                         filter: ['==', '$type', 'LineString'],
-                        paint: { 'line-color': '#7B1FA2', 'line-width': 3 },
+                        paint: { 'line-color': Colors.hudInk, 'line-width': 3 },
                     });
                     map.addLayer({
                         id: 'gps-track-pts',
                         type: 'circle',
                         source: 'gps-track-source',
                         filter: ['==', '$type', 'Point'],
-                        paint: { 'circle-radius': 5, 'circle-color': '#AB47BC', 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 2 },
+                        paint: { 'circle-radius': 5, 'circle-color': Colors.hudInk, 'circle-stroke-color': Colors.surface, 'circle-stroke-width': 2 },
                     });
                 }
                 if (!map.getSource('gps-live-pos')) {
@@ -2303,21 +2306,21 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         type: 'fill',
                         source: 'gps-live-pos',
                         filter: ['==', '$type', 'Polygon'],
-                        paint: { 'fill-color': '#1E88E5', 'fill-opacity': 0.18 },
+                        paint: { 'fill-color': Colors.hudInk, 'fill-opacity': 0.18 },
                     });
                     map.addLayer({
                         id: 'gps-live-accuracy-ring',
                         type: 'line',
                         source: 'gps-live-pos',
                         filter: ['==', '$type', 'Polygon'],
-                        paint: { 'line-color': '#1E88E5', 'line-width': 1.5, 'line-opacity': 0.55 },
+                        paint: { 'line-color': Colors.hudInk, 'line-width': 1.5, 'line-opacity': 0.55 },
                     });
                     map.addLayer({
                         id: 'gps-live-dot',
                         type: 'circle',
                         source: 'gps-live-pos',
                         filter: ['==', '$type', 'Point'],
-                        paint: { 'circle-radius': 7, 'circle-color': '#1565C0', 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 2.5 },
+                        paint: { 'circle-radius': 7, 'circle-color': Colors.hudInk, 'circle-stroke-color': Colors.surface, 'circle-stroke-width': 2.5 },
                     });
                 }
                 if (!map.getSource('crosshair-preview')) {
@@ -2330,21 +2333,21 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         type: 'fill',
                         source: 'crosshair-preview',
                         filter: ['==', '$type', 'Polygon'],
-                        paint: { 'fill-color': '#43A047', 'fill-opacity': 0.22 },
+                        paint: { 'fill-color': Colors.hudActive, 'fill-opacity': 0.22 },
                     });
                     map.addLayer({
                         id: 'crosshair-preview-line',
                         type: 'line',
                         source: 'crosshair-preview',
                         filter: ['==', '$type', 'LineString'],
-                        paint: { 'line-color': '#F5F5DC', 'line-width': 2.5, 'line-dasharray': [4, 3] },
+                        paint: { 'line-color': Colors.textInverse, 'line-width': 2.5, 'line-dasharray': [4, 3] },
                     });
                     map.addLayer({
                         id: 'crosshair-preview-pts',
                         type: 'circle',
                         source: 'crosshair-preview',
                         filter: ['==', '$type', 'Point'],
-                        paint: { 'circle-radius': 6, 'circle-color': '#F5F5DC', 'circle-stroke-color': '#2D4F1E', 'circle-stroke-width': 2 },
+                        paint: { 'circle-radius': 6, 'circle-color': Colors.textInverse, 'circle-stroke-color': Colors.hudActive, 'circle-stroke-width': 2 },
                     });
                 }
                 // Always prepare stamp layers (hidden until mode activated)
@@ -2360,7 +2363,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     type: 'fill',
                     source: AUTOFILL_SOURCE,
                     paint: {
-                        'fill-color': ['coalesce', ['get', 'fillColor'], '#00BCD4'],
+                        'fill-color': ['coalesce', ['get', 'fillColor'], Colors.hudInk],
                         'fill-opacity': 0.50,
                     },
                 });
@@ -2368,7 +2371,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     id: AUTOFILL_LINE,
                     type: 'line',
                     source: AUTOFILL_SOURCE,
-                    paint: { 'line-color': '#0097A7', 'line-width': 1.5, 'line-dasharray': [3, 1] },
+                    paint: { 'line-color': Colors.hudInk, 'line-width': 1.5, 'line-dasharray': [3, 1] },
                 });
 
                 // ── Dynamic Dimensioning: on-map segment label layer ──────────────
@@ -2391,8 +2394,8 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         'text-offset': [0, 0],
                     },
                     paint: {
-                        'text-color': '#FFFFFF',
-                        'text-halo-color': 'rgba(0,0,0,0.85)',
+                        'text-color': Colors.surface,
+                        'text-halo-color': Colors.hudCasing,
                         'text-halo-width': 2.5,
                         'text-halo-blur': 0.5,
                     },
@@ -2410,15 +2413,18 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         'text-anchor': 'center',
                     },
                     paint: {
-                        'text-color': '#E8F5E9',
-                        'text-halo-color': 'rgba(15,50,10,0.92)',
+                        'text-color': Colors.successBg,
+                        'text-halo-color': Colors.hudCasing,
                         'text-halo-width': 1.5,
                     },
                 });
             });
 
         } catch (err) {
-            setLoadError(`Failed to load Mapbox: ${err.message}`);
+            setLoadError(typeof navigator !== 'undefined' && navigator.onLine === false
+                ? 'Satellite imagery needs an internet connection. You can still plan blocks by dimensions.'
+                : /webgl/i.test(err?.message ?? '') ? 'WebGL is unavailable. Enable graphics acceleration or use the block planner.'
+                : 'Satellite tools could not load. Check your connection and retry, or enter block dimensions.');
         }
     }, [lat, lon]);
 
@@ -2659,7 +2665,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     return stampDrawIdsRef.current && !!stampDrawIdsRef.current[drawId];
                 });
                 if (isEditingDraw) return;
-                
+
                 // Use magnetically snapped coordinates on mouse hover, or direct tap coords on touch
                 const { lng, lt } = (!e.isTouch && stampSnappedCoordsRef.current)
                     ? stampSnappedCoordsRef.current
@@ -3211,7 +3217,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 id: globalIdOffset + i,
                 properties: {
                     ...bed.properties,
-                    fillColor: lengthColorMap[bedLengthMap[i]] ?? '#00BCD4',
+                    fillColor: lengthColorMap[bedLengthMap[i]] ?? Colors.infoText,
                     bedLengthFt: bedLengthMap[i],
                 },
             }));
@@ -3680,9 +3686,24 @@ export default function FarmSatelliteScreen({ navigation, route }) {
     useEffect(() => {
         syncCrosshairPreview(crosshairActive ? crosshairPoints : []);
     }, [crosshairActive, crosshairPoints, syncCrosshairPreview]);
+    useEffect(() => {
+        if (mapMode !== 'draw' && crosshairActive) {
+            setCrosshairActive(false);
+            setCrosshairPoints([]);
+        }
+    }, [mapMode, crosshairActive]);
+    useEffect(() => {
+        if (!mapReady) return;
+        const id = requestAnimationFrame(() => mapRef.current?.resize());
+        return () => cancelAnimationFrame(id);
+    }, [viewportWidth, viewportHeight, mapReady, loadError]);
 
     const addCrosshairCorner = () => {
-        const c = mapRef.current?.getCenter?.();
+        const map = mapRef.current;
+        const viewport = mapContainerRef.current;
+        const c = map && viewport && reticleSpace
+            ? map.unproject([viewport.clientWidth/2, (viewport.clientHeight-reticleSpace)/2])
+            : map?.getCenter?.();
         if (!c) return;
         setCrosshairPoints((prev) => [...prev, [c.lng, c.lat]]);
     };
@@ -3780,7 +3801,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     <Text style={styles.heading}>Satellite Map</Text>
                 </View>
                 <View style={styles.nonWebNote}>
-                    <Text style={styles.nonWebIcon}>🗺</Text>
+                    <Text style={styles.nonWebIcon}></Text>
                     <Text style={styles.nonWebText}>
                         The satellite drawing tool is available in the web app (acrelogic-preview.pages.dev).
                         Open the app in a browser to draw your block outlines on a real satellite image of your farm.
@@ -3811,7 +3832,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     key={len}
                     style={[
                         { flexDirection: 'row', alignItems: 'center', marginBottom: 3, paddingVertical: 4, paddingHorizontal: 6, borderRadius: 4 },
-                        isHovered && { backgroundColor: 'rgba(45,79,30,0.08)' }
+                        isHovered && { backgroundColor: Colors.inset }
                     ]}
                     // React Native Web bindings
                     onMouseEnter={() => setHoveredAfBedLength(Number(len))}
@@ -3838,7 +3859,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
     );
 
     return (
-        <View style={styles.container}>
+        <View style={[m.page, { paddingBottom:safe.bottom }]}>
             {/* Global Tab Bar — replaces bespoke header so tabs are always reachable */}
             <GlobalNavBar
                 navigation={navigation}
@@ -3846,27 +3867,27 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 planId={planId}
                 activeRoute="FarmSatellite"
                 rightAction={
-                    token ? (
+                    token && !isMobileViewport ? (
                         <View style={styles.headerActions}>
                             <TouchableOpacity
                                 style={[styles.headerBtn, !canUndo && { opacity: 0.35 }]}
-                                onPress={handleUndo}
+                                accessibilityRole="button" accessibilityLabel="Undo" onPress={handleUndo}
                                 disabled={!canUndo}
                             >
-                                <Text style={styles.headerBtnText}>↩ Undo</Text>
+                                <BotanicalIcon name="rotate-ccw" color={PlanColors.primaryGreen} />
                             </TouchableOpacity>
                             <TouchableOpacity
                                 style={[styles.headerBtn, !canRedo && { opacity: 0.35 }]}
-                                onPress={handleRedo}
+                                accessibilityRole="button" accessibilityLabel="Redo" onPress={handleRedo}
                                 disabled={!canRedo}
                             >
-                                <Text style={styles.headerBtnText}>↪ Redo</Text>
+                                <BotanicalIcon name="rotate-cw" color={PlanColors.primaryGreen} />
                             </TouchableOpacity>
-                            <TouchableOpacity style={styles.headerBtn} onPress={zoomToFarm}>
-                                <Text style={styles.headerBtnText}>⌖ Farm</Text>
+                            <TouchableOpacity style={styles.headerBtn} accessibilityRole="button" accessibilityLabel="Farm" onPress={zoomToFarm}>
+                                <BotanicalIcon name="crosshair" color={PlanColors.primaryGreen} />
                             </TouchableOpacity>
-                            <TouchableOpacity style={styles.headerBtnAlt} onPress={() => setToken('')}>
-                                <Text style={styles.headerBtnAltText}>Token</Text>
+                            <TouchableOpacity style={styles.headerBtn} accessibilityRole="button" accessibilityLabel="Token" onPress={() => setToken('')}>
+                                <BotanicalIcon name="key" color={PlanColors.primaryGreen} />
                             </TouchableOpacity>
                         </View>
                     ) : <View />
@@ -3874,11 +3895,11 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             />
 
             {/* Mode Toggle Bar — single-row horizontal scroll so pills never squeeze or overlap */}
-            {token && (
+            {token && !loadError && (
                 <ScrollView
                     horizontal
                     showsHorizontalScrollIndicator={false}
-                    style={styles.modeToggleBar}
+                    style={[styles.modeToggleBar,{marginLeft:safe.left,marginRight:safe.right}]}
                     contentContainerStyle={styles.modeToggleBarContent}
                     keyboardShouldPersistTaps="handled"
                 >
@@ -3888,13 +3909,13 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         onPress={() => { setCrosshairActive(false); setMapMode('draw'); }}
                     >
                         <Text style={[styles.modeToggleBtnText, mapMode === 'draw' && !crosshairActive && styles.modeToggleBtnTextActive]} numberOfLines={1}>
-                            ✏️ Draw
+                            Draw
                         </Text>
                     </TouchableOpacity>
                     {isMobileViewport && (
                         <TouchableOpacity
                             id="mode-crosshair-draw"
-                            style={[styles.modeToggleBtn, crosshairActive && { backgroundColor: '#2D4F1E', borderColor: '#2D4F1E' }]}
+                            style={[styles.modeToggleBtn, crosshairActive && { backgroundColor: Colors.primaryGreen, borderColor: Colors.primaryGreen }]}
                             onPress={() => {
                                 if (crosshairActive) {
                                     cancelCrosshairDraw();
@@ -3906,7 +3927,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                             }}
                         >
                             <Text style={[styles.modeToggleBtnText, crosshairActive && styles.modeToggleBtnTextActive]} numberOfLines={1}>
-                                ⊕ Crosshair
+                                Crosshair
                             </Text>
                         </TouchableOpacity>
                     )}
@@ -3916,34 +3937,34 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         onPress={() => setMapMode('stamp')}
                     >
                         <Text style={[styles.modeToggleBtnText, mapMode === 'stamp' && styles.modeToggleBtnTextActive]} numberOfLines={1}>
-                            📐 Stamp
+                            Stamp
                         </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                         id="mode-obstacle-zones"
-                        style={[styles.modeToggleBtn, mapMode === 'obstacle' && { backgroundColor: '#B71C1C', borderColor: '#B71C1C' }]}
+                        style={[styles.modeToggleBtn, mapMode === 'obstacle' && { backgroundColor: Colors.dangerText, borderColor: Colors.dangerText }]}
                         onPress={() => setMapMode(mapMode === 'obstacle' ? 'draw' : 'obstacle')}
                     >
                         <Text style={[styles.modeToggleBtnText, mapMode === 'obstacle' && styles.modeToggleBtnTextActive]} numberOfLines={1}>
-                            🚧 Exclusions{obstacles.length > 0 ? ` (${obstacles.length})` : ''}
+                            Exclusions{obstacles.length > 0 ? ` (${obstacles.length})` : ''}
                         </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                         id="mode-measure-ruler"
-                        style={[styles.modeToggleBtn, mapMode === 'measure' && { backgroundColor: '#0288D1', borderColor: '#0288D1' }]}
+                        style={[styles.modeToggleBtn, mapMode === 'measure' && { backgroundColor: Colors.infoText, borderColor: Colors.infoText }]}
                         onPress={() => setMapMode(mapMode === 'measure' ? 'draw' : 'measure')}
                     >
                         <Text style={[styles.modeToggleBtnText, mapMode === 'measure' && styles.modeToggleBtnTextActive]} numberOfLines={1}>
-                            📏 Measure
+                            Measure
                         </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                         id="mode-gps-walk"
-                        style={[styles.modeToggleBtn, mapMode === 'gps_walk' && { backgroundColor: '#7B1FA2', borderColor: '#7B1FA2' }]}
+                        style={[styles.modeToggleBtn, mapMode === 'gps_walk' && { backgroundColor: Colors.buy, borderColor: Colors.buy }]}
                         onPress={() => setMapMode(mapMode === 'gps_walk' ? 'draw' : 'gps_walk')}
                     >
                         <Text style={[styles.modeToggleBtnText, mapMode === 'gps_walk' && styles.modeToggleBtnTextActive]} numberOfLines={1}>
-                            🛰 GPS Walk
+                            GPS Walk
                         </Text>
                     </TouchableOpacity>
                     {/* Auto-Fill mode toggle */}
@@ -3960,7 +3981,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                             styles.modeToggleBtnText,
                             mapMode === 'auto_fill' && styles.modeToggleBtnTextActive,
                         ]} numberOfLines={1}>
-                            🌱 Auto-Fill
+                            Auto-Fill
                         </Text>
                     </TouchableOpacity>
                     {isMobileViewport && (
@@ -3971,7 +3992,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                 disabled={!canUndo}
                                 accessibilityLabel="Undo"
                             >
-                                <Text style={styles.modeToggleBtnText} numberOfLines={1}>↩ Undo</Text>
+                                <Text style={styles.modeToggleBtnText} numberOfLines={1}>Undo</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
                                 style={[styles.modeToggleBtn, !canRedo && { opacity: 0.4 }]}
@@ -3979,14 +4000,14 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                 disabled={!canRedo}
                                 accessibilityLabel="Redo"
                             >
-                                <Text style={styles.modeToggleBtnText} numberOfLines={1}>↪ Redo</Text>
+                                <Text style={styles.modeToggleBtnText} numberOfLines={1}>Redo</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
                                 style={styles.modeToggleBtn}
                                 onPress={zoomToFarm}
                                 accessibilityLabel="Locate farm"
                             >
-                                <Text style={styles.modeToggleBtnText} numberOfLines={1}>⌖ Farm</Text>
+                                <Text style={styles.modeToggleBtnText} numberOfLines={1}>Farm</Text>
                             </TouchableOpacity>
                         </>
                     )}
@@ -3999,7 +4020,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                             setMapReady(false);
                         }}
                     >
-                        <Text style={styles.manageTokenBtnText} numberOfLines={1}>🔑 Token</Text>
+                        <Text style={styles.manageTokenBtnText} numberOfLines={1}>Token</Text>
                     </TouchableOpacity>
                 </ScrollView>
             )}
@@ -4010,12 +4031,12 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     <TokenSetup onSave={handleTokenSave} />
                 </ScrollView>
             ) : (
-                <View style={{ flex: 1, minHeight: 280, zIndex: 20 }}>
+                <View style={{ flex: 1, minHeight: 0, zIndex: 20 }}>
                     {/* Mapbox map container */}
                     <div
                         ref={mapContainerRef}
                         id="mapbox-satellite-container"
-                        style={{ flex: 1, width: '100%', height: '100%', minHeight: 280 }}
+                        style={{ flex: 1, width: '100%', height: '100%', minHeight: 0 }}
                     />
 
                     {/* Stamp Mode Cursor Overlay - pointer-events:none so controls panel remains interactive */}
@@ -4036,7 +4057,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                     value={pendingBlockName}
                                     onChangeText={setPendingBlockName}
                                     placeholder={pendingBlockName}
-                                    placeholderTextColor="rgba(45,79,30,0.35)"
+                                    placeholderTextColor={Colors.textMuted}
                                     autoFocus
                                     selectTextOnFocus
                                     onSubmitEditing={() => confirmBlockName(pendingBlockName)}
@@ -4069,19 +4090,24 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     {/* Error overlay */}
                     {loadError && (
                         <View style={styles.errorOverlay}>
+                            <Text style={e.title}>Satellite unavailable</Text>
                             <Text style={styles.errorText}>{loadError}</Text>
-                            <TouchableOpacity style={styles.errorBtn} onPress={() => { setLoadError(null); initMap(token); }}>
+                            <TouchableOpacity style={styles.errorBtn} onPress={() => { setLoadError(null); setMapReady(false); initMap(token); }}>
                                 <Text style={styles.errorBtnText}>Retry</Text>
                             </TouchableOpacity>
+                            <View style={m.wrap}>
+                                <Link icon="grid" label="Plan by dimensions" onPress={() => navigation.navigate('BlockSetupWizard',{planId,farmProfile})} />
+                                <Link label="Token" onPress={() => {setLoadError(null);setMapReady(false);setToken('');}} />
+                            </View>
                         </View>
                     )}
 
                     {/* Drawing instructions (shown when map ready, no active drawing, draw mode) */}
-                    {mapReady && !showPanel && mapMode === 'draw' && (
+                    {mapReady && !loadError && !crosshairActive && !showPanel && mapMode === 'draw' && (
                         <View pointerEvents="none" style={styles.instructionBannerWrapper}>
                             <View style={styles.instructionBanner}>
                                 <Text style={styles.instructionText}>
-                                    ✏️ Use the polygon tool (top-left) to draw a farm boundary, or the stamp tool to place blocks
+                                    Use the polygon tool (top-left) to draw a farm boundary, or the stamp tool to place blocks
                                 </Text>
                             </View>
                         </View>
@@ -4092,7 +4118,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         <View pointerEvents="none" style={styles.instructionBannerWrapper}>
                             <View style={styles.instructionBanner}>
                                 <Text style={styles.instructionText}>
-                                    📐 Click to stamp · drag vertices to resize
+                                    Click to stamp · drag vertices to resize
                                 </Text>
                             </View>
                         </View>
@@ -4128,49 +4154,49 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                             }}
                         >
                             <div style={{
-                                background: '#182A11',
+                                background: Colors.hudSurface,
                                 borderRadius: 10,
                                 padding: '8px 13px',
-                                boxShadow: '0 4px 20px rgba(0,0,0,0.45), 0 0 0 1px rgba(210,180,140,0.32)',
+                                boxShadow: '0 4px 20px '+Colors.shadow+', 0 0 0 1px '+Colors.hudBorder,
                                 minWidth: 155,
                                 fontFamily: "'PlusJakartaSans_500Medium', -apple-system, sans-serif",
                             }}>
                                 {/* Live segment length — largest, most prominent */}
                                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 4, marginBottom: 4 }}>
-                                    <span id="draw-hud-seg" style={{ fontSize: 18, fontWeight: 800, color: '#A5D6A7', letterSpacing: -0.5, lineHeight: '1' }}>
+                                    <span id="draw-hud-seg" style={{ fontSize: 18, fontWeight: 800, color: Colors.successBg, letterSpacing: -0.5, lineHeight: '1' }}>
                                         0 ft
                                     </span>
-                                    <span style={{ fontSize: 10, fontWeight: 600, color: 'rgba(165,214,167,0.6)', letterSpacing: 0.5 }}>EDGE</span>
+                                    <span style={{ fontSize: 12, fontWeight: 600, color: Colors.hudMuted, letterSpacing: 0.5 }}>EDGE</span>
                                 </div>
 
                                 {/* Divider */}
-                                <div style={{ height: 1, background: 'rgba(100,200,100,0.18)', marginBottom: 5 }} />
+                                <div style={{ height: 1, background: Colors.hudBorder, marginBottom: 5 }} />
 
                                 {/* Interior angle at last vertex */}
                                 <div id="draw-hud-angle-container" style={{ display: 'none', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3 }}>
-                                    <span style={{ fontSize: 10, color: 'rgba(200,230,200,0.55)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.6 }}>Angle</span>
-                                    <span id="draw-hud-angle" style={{ fontSize: 13, fontWeight: 700, color: '#FFE082' }}>0°</span>
+                                    <span style={{ fontSize: 12, color: Colors.hudMuted, fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.6 }}>Angle</span>
+                                    <span id="draw-hud-angle" style={{ fontSize: 13, fontWeight: 700, color: Colors.warningBg }}>0°</span>
                                 </div>
 
                                 {/* Total perimeter so far */}
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3 }}>
-                                    <span style={{ fontSize: 10, color: 'rgba(200,230,200,0.55)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.6 }}>Perimeter</span>
-                                    <span id="draw-hud-perim" style={{ fontSize: 12, fontWeight: 700, color: '#E0E0E0' }}>
+                                    <span style={{ fontSize: 12, color: Colors.hudMuted, fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.6 }}>Perimeter</span>
+                                    <span id="draw-hud-perim" style={{ fontSize: 12, fontWeight: 700, color: Colors.borderDecorative }}>
                                         0 ft
                                     </span>
                                 </div>
 
                                 {/* Area so far */}
                                 <div id="draw-hud-area-container" style={{ display: 'none', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3 }}>
-                                    <span style={{ fontSize: 10, color: 'rgba(200,230,200,0.55)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.6 }}>Area</span>
-                                    <span id="draw-hud-area" style={{ fontSize: 12, fontWeight: 700, color: '#E0E0E0' }}>
+                                    <span style={{ fontSize: 12, color: Colors.hudMuted, fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.6 }}>Area</span>
+                                    <span id="draw-hud-area" style={{ fontSize: 12, fontWeight: 700, color: Colors.borderDecorative }}>
                                         0 ft²
                                     </span>
                                 </div>
 
                                 {/* Vertex count */}
-                                <div style={{ marginTop: 4, borderTop: '1px solid rgba(100,200,100,0.12)', paddingTop: 4 }}>
-                                    <span id="draw-hud-vertex" style={{ fontSize: 9, color: 'rgba(165,214,167,0.4)', fontWeight: 600 }}>
+                                <div style={{ marginTop: 4, borderTop: '1px solid '+Colors.hudBorder, paddingTop: 4 }}>
+                                    <span id="draw-hud-vertex" style={{ fontSize: 12, color: Colors.hudMuted, fontWeight: 600 }}>
                                         0 vertices placed · click to add · dbl-click to close
                                     </span>
                                 </div>
@@ -4192,7 +4218,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                             },
                         ]}>
                             <ScrollView showsVerticalScrollIndicator nestedScrollEnabled keyboardShouldPersistTaps="handled">
-                            <Text style={styles.autofillSettingsTitle}>🌱 Auto-Fill Settings</Text>
+                            <Text style={styles.autofillSettingsTitle}>Auto-Fill Settings</Text>
                             <Text style={styles.autofillSettingsSub}>Configure before or during drawing</Text>
 
                             <View style={styles.autofillSettingsRow}>
@@ -4230,7 +4256,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                     onChangeText={setAfTargetBedWidthFt}
                                     keyboardType="numeric"
                                     placeholder="2.5"
-                                    placeholderTextColor="rgba(45,79,30,0.35)"
+                                    placeholderTextColor={Colors.textMuted}
                                     selectTextOnFocus
                                 />
                                 <Text style={styles.autofillSettingsUnit}>ft</Text>
@@ -4242,7 +4268,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                 onPress={() => setAfMaximize(m => !m)}
                             >
                                 <Text style={[styles.autofillMaximizeBtnText, afMaximize && styles.autofillMaximizeBtnTextActive]}>
-                                    {afMaximize ? '✓ Maximize Bed Count' : '○ Maximize Bed Count'}
+                                    {afMaximize ? 'Maximize Bed Count' : '○ Maximize Bed Count'}
                                 </Text>
                             </TouchableOpacity>
 
@@ -4287,16 +4313,16 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                         </ScrollView>
                                     ) : null}
                                     {isAfNameDuplicate && (
-                                        <Text style={{ color: '#E53935', fontSize: 13, marginBottom: 8, textAlign: 'right' }}>⚠️ Block name already in use</Text>
+                                        <Text style={{ color: Colors.dangerText, fontSize: 13, marginBottom: 8, textAlign: 'right' }}>Block name already in use</Text>
                                     )}
                                     <View style={styles.autofillNameRow}>
                                         <TextInput
                                             id="autofill-block-name-input"
-                                            style={[styles.autofillNameInput, isAfNameDuplicate && { borderColor: '#E53935', color: '#E53935' }]}
+                                            style={[styles.autofillNameInput, isAfNameDuplicate && { borderColor: Colors.dangerText, color: Colors.dangerText }]}
                                             value={autofillBlockName}
                                             onChangeText={setAutofillBlockName}
                                             placeholder={`Block ${blocks.length + 1}`}
-                                            placeholderTextColor="rgba(45,79,30,0.4)"
+                                            placeholderTextColor={Colors.textMuted}
                                             autoCapitalize="words"
                                             autoCorrect={false}
                                             returnKeyType="done"
@@ -4307,7 +4333,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                             onPress={handleGenerateAutofillBlock}
                                             disabled={isAfNameDuplicate}
                                         >
-                                            <Text style={styles.autofillGenerateBtnText}>✓ Save Block</Text>
+                                            <Text style={styles.autofillGenerateBtnText}>Save Block</Text>
                                         </TouchableOpacity>
                                     </View>
                                     <TouchableOpacity onPress={handleClearAutofill}>
@@ -4322,7 +4348,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                     disabled={autofillRunning}
                                 >
                                     <Text style={styles.autofillRunBtnText}>
-                                        {autofillRunning ? '⏳ Packing beds…' : '▶ Run Auto-Fill'}
+                                        {autofillRunning ? 'Packing beds…' : 'Run Auto-Fill'}
                                     </Text>
                                 </TouchableOpacity>
                             )}
@@ -4331,22 +4357,22 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     )}
 
                     {/* Drawing results panel (responsive collapsible sheet on <768px) */}
-                    {showPanel && mapMode === 'draw' && (
-                        <View style={[styles.panelContainer, isMobileViewport && { left: 12, right: 12, bottom: 12, maxWidth: '92%', alignSelf: 'center' }]}>
+                    {showPanel && !loadError && !crosshairActive && mapMode === 'draw' && (
+                        <View style={[styles.panelContainer, isMobileViewport && { left: 12, right: 12, bottom: 40, maxWidth: '92%', alignSelf: 'center' }]}>
                             {isMobileViewport && (
                                 <TouchableOpacity
-                                    style={{ alignItems: 'center', paddingVertical: 8, backgroundColor: '#FAF8F4', borderTopLeftRadius: 12, borderTopRightRadius: 12, minHeight: 40, justifyContent: 'center' }}
+                                    style={{ alignItems: 'center', paddingVertical: 8, backgroundColor: Colors.warningBg, borderTopLeftRadius: 12, borderTopRightRadius: 12, minHeight: 44, justifyContent: 'center' }}
                                     onPress={() => setDrawerExpanded(e => !e)}
                                 >
-                                    <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: '#C5BEAF', marginBottom: 2 }} />
-                                    <Text style={{ fontSize: 12, fontWeight: '700', color: '#2D4F1E' }}>
+                                    <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: Colors.borderDecorative, marginBottom: 2 }} />
+                                    <Text style={{ fontSize: 12, fontWeight: '700', color: Colors.primaryGreen }}>
                                         {drawerExpanded ? 'Hide Details' : `Show Details (${drawnSqFt.toLocaleString()} sq ft)`}
                                     </Text>
                                 </TouchableOpacity>
                             )}
                             {drawnSqFt > 0 && obstacles.length > 0 && (
-                                <View style={{ backgroundColor: '#FFF3E0', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6, marginBottom: 6 }}>
-                                    <Text style={{ fontSize: 12, color: '#8D3A00', fontWeight: '700' }}>
+                                <View style={{ backgroundColor: Colors.warningBg, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6, marginBottom: 6 }}>
+                                    <Text style={{ fontSize: 12, color: Colors.accentText, fontWeight: '700' }}>
                                         Gross: {drawnSqFt.toLocaleString()} sq ft · Net Tillable: {netTillableSqFt.toLocaleString()} sq ft ({obstacles.length} exclusion{obstacles.length === 1 ? '' : 's'})
                                     </Text>
                                 </View>
@@ -4441,44 +4467,44 @@ export default function FarmSatelliteScreen({ navigation, route }) {
 
                     {/* P2 Obstacle / Exclusion Zones Panel */}
                     {mapMode === 'obstacle' && (
-                        <View style={{ position: 'absolute', bottom: 12, right: 12, width: isMobileViewport ? mobilePanelWidth : 300, maxWidth: '92%', maxHeight: isMobileViewport ? mobilePanelMaxH : '70%', backgroundColor: '#FAF8F4', borderRadius: 12, padding: 14, zIndex: 45, borderWidth: 1, borderColor: '#E5DFD3' }}>
+                        <View style={{ position: 'absolute', bottom: 40, right: 16, width: isMobileViewport ? mobilePanelWidth : 320, maxWidth: '92%', maxHeight: isMobileViewport ? mobilePanelMaxH : '70%', backgroundColor: Colors.surface, borderRadius: 12, padding: 14, zIndex: 45, borderWidth: 1, borderColor: Colors.warningBg }}>
                             <ScrollView showsVerticalScrollIndicator nestedScrollEnabled keyboardShouldPersistTaps="handled">
-                            <Text style={{ fontWeight: '800', fontSize: 14, color: '#B71C1C', marginBottom: 4 }}>🚧 Exclusion Zones</Text>
-                            <Text style={{ fontSize: 12, color: '#5D5A52', marginBottom: 8 }}>Tap 3+ corners on the map to exclude ponds, trees, buildings, or driveways from Auto-Fill.</Text>
+                            <Text style={{ fontWeight: '800', fontSize: 14, color: Colors.dangerText, marginBottom: 4 }}>Exclusion Zones</Text>
+                            <Text style={{ fontSize: 12, color: Colors.textSecondary, marginBottom: 8 }}>Tap 3+ corners on the map to exclude ponds, trees, buildings, or driveways from Auto-Fill.</Text>
                             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
                                 {OBSTACLE_TYPES.map(t => (
                                     <TouchableOpacity
                                         key={t}
                                         onPress={() => setObstacleType(t)}
-                                        style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6, borderWidth: 1, borderColor: obstacleType === t ? '#B71C1C' : '#D0C8B8', backgroundColor: obstacleType === t ? '#FFEBEE' : '#FFFFFF' }}
+                                        style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6, borderWidth: 1, borderColor: obstacleType === t ? Colors.dangerText : Colors.warningBg, backgroundColor: obstacleType === t ? Colors.dangerBg : Colors.surface }}
                                     >
-                                        <Text style={{ fontSize: 12, fontWeight: '700', color: obstacleType === t ? '#B71C1C' : '#3E3B35' }}>{t}</Text>
+                                        <Text style={{ fontSize: 12, fontWeight: '700', color: obstacleType === t ? Colors.dangerText : Colors.textPrimary }}>{t}</Text>
                                     </TouchableOpacity>
                                 ))}
                             </View>
                             <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 8 }}>
-                                <Text style={{ fontSize: 12, color: '#3E3B35', fontWeight: '600' }}>Buffer (ft):</Text>
+                                <Text style={{ fontSize: 12, color: Colors.textPrimary, fontWeight: '600' }}>Buffer (ft):</Text>
                                 <TextInput
-                                    value={obstacleBufferFt}
+                                    accessibilityLabel="Exclusion buffer in feet" value={obstacleBufferFt}
                                     onChangeText={setObstacleBufferFt}
                                     keyboardType="numeric"
-                                    style={{ width: 64, borderWidth: 1, borderColor: '#C5BEAF', borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4, backgroundColor: '#FFFFFF', fontSize: 13 }}
+                                    style={{ minHeight: 44, width: 64, borderWidth: 1, borderColor: Colors.borderControl, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4, backgroundColor: Colors.surface, fontSize: 16 }}
                                 />
-                                <Text style={{ fontSize: 12, color: '#7A7467' }}>{obstaclePoints.length} pts</Text>
+                                <Text style={{ fontSize: 12, color: Colors.textSecondary }}>{obstaclePoints.length} pts</Text>
                             </View>
                             <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
-                                <TouchableOpacity onPress={commitDraftObstacle} style={{ flex: 1, backgroundColor: '#B71C1C', paddingVertical: 10, borderRadius: 8, alignItems: 'center' }}>
-                                    <Text style={{ color: '#FFF', fontWeight: '700', fontSize: 13 }}>Save Zone</Text>
+                                <TouchableOpacity onPress={commitDraftObstacle} style={{ minHeight: 44, justifyContent: "center", flex: 1, backgroundColor: Colors.dangerText, paddingVertical: 10, borderRadius: 8, alignItems: 'center' }}>
+                                    <Text style={{ color: Colors.surface, fontWeight: '700', fontSize: 13 }}>Save Zone</Text>
                                 </TouchableOpacity>
-                                <TouchableOpacity onPress={() => setObstaclePoints([])} style={{ paddingHorizontal: 12, paddingVertical: 10, borderRadius: 8, borderWidth: 1, borderColor: '#C5BEAF', alignItems: 'center' }}>
-                                    <Text style={{ color: '#5D5A52', fontWeight: '600', fontSize: 13 }}>Clear</Text>
+                                <TouchableOpacity onPress={() => setObstaclePoints([])} style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 12, paddingVertical: 10, borderRadius: 8, borderWidth: 1, borderColor: Colors.borderDecorative, alignItems: 'center' }}>
+                                    <Text style={{ color: Colors.textSecondary, fontWeight: '600', fontSize: 13 }}>Clear</Text>
                                 </TouchableOpacity>
                             </View>
                             {obstacles.map(obs => (
-                                <View key={obs.id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4, borderTopWidth: 1, borderTopColor: '#ECE7DC' }}>
-                                    <Text style={{ fontSize: 12, color: '#3E3B35' }}>{obs.type} (+{obs.bufferFt} ft)</Text>
-                                    <TouchableOpacity onPress={() => deleteObstacleById(obs.id)}>
-                                        <Text style={{ fontSize: 12, color: '#B71C1C', fontWeight: '700' }}>Remove</Text>
+                                <View key={obs.id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4, borderTopWidth: 1, borderTopColor: Colors.warningBg }}>
+                                    <Text style={{ fontSize: 12, color: Colors.textPrimary }}>{obs.type} (+{obs.bufferFt} ft)</Text>
+                                    <TouchableOpacity style={{minHeight:44,justifyContent:"center"}} onPress={() => deleteObstacleById(obs.id)}>
+                                        <Text style={{ fontSize: 12, color: Colors.dangerText, fontWeight: '700' }}>Remove</Text>
                                     </TouchableOpacity>
                                 </View>
                             ))}
@@ -4488,20 +4514,20 @@ export default function FarmSatelliteScreen({ navigation, route }) {
 
                     {/* P4a Measurement Ruler Panel */}
                     {mapMode === 'measure' && (
-                        <View style={{ position: 'absolute', bottom: 12, right: 12, width: isMobileViewport ? mobilePanelWidth : 270, maxWidth: '92%', maxHeight: isMobileViewport ? mobilePanelMaxH : '60%', backgroundColor: '#FAF8F4', borderRadius: 12, padding: 14, zIndex: 45, borderWidth: 1, borderColor: '#B3E5FC' }}>
+                        <View style={{ position: 'absolute', bottom: 40, right: 16, width: isMobileViewport ? mobilePanelWidth : 320, maxWidth: '92%', maxHeight: isMobileViewport ? mobilePanelMaxH : '60%', backgroundColor: Colors.surface, borderRadius: 12, padding: 14, zIndex: 45, borderWidth: 1, borderColor: Colors.infoBg }}>
                             <ScrollView showsVerticalScrollIndicator nestedScrollEnabled keyboardShouldPersistTaps="handled">
-                            <Text style={{ fontWeight: '800', fontSize: 14, color: '#0277BD', marginBottom: 4 }}>📏 Measure Distance & Area</Text>
-                            <Text style={{ fontSize: 12, color: '#5D5A52', marginBottom: 8 }}>Tap points on the map to measure run length and enclosed area.</Text>
-                            <Text style={{ fontSize: 15, fontWeight: '800', color: '#01579B' }}>Total: {measureTotalFt.toLocaleString()} ft</Text>
+                            <Text style={{ fontWeight: '800', fontSize: 14, color: Colors.infoText, marginBottom: 4 }}>Measure Distance & Area</Text>
+                            <Text style={{ fontSize: 12, color: Colors.textSecondary, marginBottom: 8 }}>Tap points on the map to measure run length and enclosed area.</Text>
+                            <Text style={{ fontSize: 15, fontWeight: '800', color: Colors.infoText }}>Total: {measureTotalFt.toLocaleString()} ft</Text>
                             {measurePoints.length >= 3 && (
-                                <Text style={{ fontSize: 13, fontWeight: '700', color: '#0277BD', marginTop: 2 }}>Enclosed: {measureAreaSqFt.toLocaleString()} sq ft</Text>
+                                <Text style={{ fontSize: 13, fontWeight: '700', color: Colors.infoText, marginTop: 2 }}>Enclosed: {measureAreaSqFt.toLocaleString()} sq ft</Text>
                             )}
                             <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-                                <TouchableOpacity onPress={() => setMeasurePoints(p => p.slice(0, -1))} style={{ flex: 1, paddingVertical: 9, borderRadius: 8, borderWidth: 1, borderColor: '#0288D1', alignItems: 'center' }}>
-                                    <Text style={{ color: '#0288D1', fontWeight: '700', fontSize: 12 }}>Undo Pt</Text>
+                                <TouchableOpacity onPress={() => setMeasurePoints(p => p.slice(0, -1))} style={{ minHeight:44, justifyContent:"center", flex: 1, paddingVertical: 9, borderRadius: 8, borderWidth: 1, borderColor: Colors.infoText, alignItems: 'center' }}>
+                                    <Text style={{ color: Colors.infoText, fontWeight: '700', fontSize: 12 }}>Undo Pt</Text>
                                 </TouchableOpacity>
-                                <TouchableOpacity onPress={() => setMeasurePoints([])} style={{ flex: 1, paddingVertical: 9, borderRadius: 8, backgroundColor: '#0288D1', alignItems: 'center' }}>
-                                    <Text style={{ color: '#FFF', fontWeight: '700', fontSize: 12 }}>Clear</Text>
+                                <TouchableOpacity onPress={() => setMeasurePoints([])} style={{ minHeight: 44, justifyContent: "center", flex: 1, paddingVertical: 9, borderRadius: 8, backgroundColor: Colors.infoText, alignItems: 'center' }}>
+                                    <Text style={{ color: Colors.surface, fontWeight: '700', fontSize: 12 }}>Clear</Text>
                                 </TouchableOpacity>
                             </View>
                             </ScrollView>
@@ -4510,45 +4536,45 @@ export default function FarmSatelliteScreen({ navigation, route }) {
 
                     {/* P3 Approximate GPS Field Walk / Pin-Drop Panel */}
                     {mapMode === 'gps_walk' && (
-                        <View style={{ position: 'absolute', bottom: 12, right: 12, width: isMobileViewport ? mobilePanelWidth : 320, maxWidth: '92%', maxHeight: isMobileViewport ? mobilePanelMaxH : '65%', backgroundColor: '#FAF8F4', borderRadius: 12, padding: 14, zIndex: 45, borderWidth: 1, borderColor: '#CE93D8' }}>
+                        <View style={{ position: 'absolute', bottom: 40, right: 16, width: isMobileViewport ? mobilePanelWidth : 320, maxWidth: '92%', maxHeight: isMobileViewport ? mobilePanelMaxH : '65%', backgroundColor: Colors.surface, borderRadius: 12, padding: 14, zIndex: 45, borderWidth: 1, borderColor: Colors.infoBg }}>
                             <ScrollView showsVerticalScrollIndicator nestedScrollEnabled keyboardShouldPersistTaps="handled">
-                            <Text style={{ fontWeight: '800', fontSize: 14, color: '#6A1B9A', marginBottom: 2 }}>🛰 Approximate GPS Walk</Text>
-                            <Text style={{ fontSize: 11, color: '#7B1FA2', marginBottom: 8 }}>For approximate field boundaries only — refine corners manually before placing beds.</Text>
+                            <Text style={{ fontWeight: '800', fontSize: 14, color: Colors.buy, marginBottom: 2 }}>Approximate GPS Walk</Text>
+                            <Text style={{ fontSize: 12, color: Colors.buy, marginBottom: 8 }}>For approximate field boundaries only — refine corners manually before placing beds.</Text>
                             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8, alignItems: 'center' }}>
-                                <Text style={{ fontSize: 12, fontWeight: '700', color: gpsAccuracyM === null ? '#7A7467' : gpsAccuracyM <= 8 ? '#2E7D32' : gpsAccuracyM <= 15 ? '#EF6C00' : '#C62828' }}>
-                                    {gpsAccuracyM === null ? 'Waiting for GPS…' : `Accuracy: ±${gpsAccuracyM} m (${Math.round(gpsAccuracyM * 3.28084)} ft)`}
+                                <Text style={{ fontSize: 12, fontWeight: '700', color: gpsAccuracyM === null ? Colors.textSecondary : gpsAccuracyM <= 8 ? Colors.successText : gpsAccuracyM <= 15 ? Colors.accentText : Colors.dangerText }}>
+                                    {gpsAccuracyM === null ? (gpsActive ? 'Waiting for GPS…' : 'GPS inactive') : `Accuracy: ±${gpsAccuracyM} m (${Math.round(gpsAccuracyM * 3.28084)} ft)`}
                                 </Text>
-                                <Text style={{ fontSize: 12, fontWeight: '700', color: '#3E3B35' }}>{gpsPointCount} pts</Text>
+                                <Text style={{ fontSize: 12, fontWeight: '700', color: Colors.textPrimary }}>{gpsPointCount} pts</Text>
                             </View>
-                            {gpsWarning && <Text style={{ fontSize: 11, color: '#C62828', marginBottom: 6 }}>{gpsWarning}</Text>}
+                            {gpsWarning && <Text style={{ fontSize: 12, color: Colors.dangerText, marginBottom: 6 }}>{gpsWarning}</Text>}
                             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                                 {!gpsActive ? (
-                                    <TouchableOpacity onPress={startGpsWalk} style={{ flex: 1, backgroundColor: '#7B1FA2', paddingVertical: 10, borderRadius: 8, alignItems: 'center' }}>
-                                        <Text style={{ color: '#FFF', fontWeight: '700', fontSize: 13 }}>Start Walk</Text>
+                                    <TouchableOpacity onPress={startGpsWalk} style={{ minHeight: 44, justifyContent: "center", flex: 1, backgroundColor: Colors.buy, paddingVertical: 10, borderRadius: 8, alignItems: 'center' }}>
+                                        <Text style={{ color: Colors.surface, fontWeight: '700', fontSize: 13 }}>Start Walk</Text>
                                     </TouchableOpacity>
                                 ) : (
                                     <>
-                                        <TouchableOpacity onPress={toggleGpsPause} style={{ flex: 1, minHeight: 40, borderWidth: 1, borderColor: '#7B1FA2', paddingVertical: 10, borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
-                                            <Text style={{ color: '#7B1FA2', fontWeight: '700', fontSize: 12 }}>{gpsPaused ? 'Resume' : 'Pause'}</Text>
+                                        <TouchableOpacity onPress={toggleGpsPause} style={{ flex: 1, minHeight: 44, borderWidth: 1, borderColor: Colors.buy, paddingVertical: 10, borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
+                                            <Text style={{ color: Colors.buy, fontWeight: '700', fontSize: 12 }}>{gpsPaused ? 'Resume' : 'Pause'}</Text>
                                         </TouchableOpacity>
-                                        <TouchableOpacity onPress={dropGpsCornerPin} style={{ flex: 1, minHeight: 40, backgroundColor: '#4A148C', paddingVertical: 10, borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
-                                            <Text style={{ color: '#FFF', fontWeight: '700', fontSize: 12 }}>Drop Pin</Text>
+                                        <TouchableOpacity onPress={dropGpsCornerPin} style={{ flex: 1, minHeight: 44, backgroundColor: Colors.buy, paddingVertical: 10, borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
+                                            <Text style={{ color: Colors.surface, fontWeight: '700', fontSize: 12 }}>Drop Pin</Text>
                                         </TouchableOpacity>
-                                        <TouchableOpacity onPress={undoGpsPoint} style={{ flex: 1, minHeight: 40, borderWidth: 1, borderColor: '#6A1B9A', paddingVertical: 10, borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
-                                            <Text style={{ color: '#6A1B9A', fontWeight: '700', fontSize: 12 }}>Undo Pt</Text>
+                                        <TouchableOpacity onPress={undoGpsPoint} style={{ flex: 1, minHeight: 44, borderWidth: 1, borderColor: Colors.buy, paddingVertical: 10, borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
+                                            <Text style={{ color: Colors.buy, fontWeight: '700', fontSize: 12 }}>Undo Pt</Text>
                                         </TouchableOpacity>
                                         <TouchableOpacity
                                             onPress={() => setGpsAutoFollow((v) => !v)}
-                                            style={{ flexBasis: '100%', minHeight: 38, borderRadius: 8, borderWidth: 1, borderColor: gpsAutoFollow ? '#1565C0' : '#B8B0A0', backgroundColor: gpsAutoFollow ? '#E3F2FD' : '#FFFFFF', alignItems: 'center', justifyContent: 'center', marginTop: 2 }}
+                                            style={{ flexBasis: '100%', minHeight: 44, borderRadius: 8, borderWidth: 1, borderColor: gpsAutoFollow ? Colors.infoText : Colors.borderControl, backgroundColor: gpsAutoFollow ? Colors.infoBg : Colors.surface, alignItems: 'center', justifyContent: 'center', marginTop: 2 }}
                                         >
-                                            <Text style={{ color: gpsAutoFollow ? '#1565C0' : '#5A6454', fontWeight: '700', fontSize: 12 }}>
+                                            <Text style={{ color: gpsAutoFollow ? Colors.infoText : Colors.textSecondary, fontWeight: '700', fontSize: 12 }}>
                                                 {gpsAutoFollow ? 'Auto-Follow: ON' : 'Auto-Follow: OFF'}
                                             </Text>
                                         </TouchableOpacity>
                                     </>
                                 )}
-                                <TouchableOpacity onPress={finishGpsWalk} style={{ flexBasis: '100%', minHeight: 42, backgroundColor: '#2E7D32', paddingVertical: 10, borderRadius: 8, alignItems: 'center', justifyContent: 'center', marginTop: 4 }}>
-                                    <Text style={{ color: '#FFF', fontWeight: '700', fontSize: 13 }}>Finish Boundary</Text>
+                                <TouchableOpacity onPress={finishGpsWalk} style={{ flexBasis: '100%', minHeight: 44, backgroundColor: Colors.successText, paddingVertical: 10, borderRadius: 8, alignItems: 'center', justifyContent: 'center', marginTop: 4 }}>
+                                    <Text style={{ color: Colors.surface, fontWeight: '700', fontSize: 13 }}>Finish Boundary</Text>
                                 </TouchableOpacity>
                             </View>
                             </ScrollView>
@@ -4556,29 +4582,30 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     )}
 
                     {/* M3 Crosshair "Drop Pin at Center" mobile drawing reticle & thumb bar */}
-                    {crosshairActive && (
+                    {crosshairActive && mapReady && !loadError && (
                         <>
-                            <View pointerEvents="none" style={{ position: 'absolute', top: '50%', left: '50%', marginLeft: -22, marginTop: -22, width: 44, height: 44, alignItems: 'center', justifyContent: 'center', zIndex: 42 }}>
-                                <View style={{ position: 'absolute', width: 28, height: 2, backgroundColor: '#F5F5DC', borderWidth: 0.5, borderColor: '#1A2E0F' }} />
-                                <View style={{ position: 'absolute', width: 2, height: 28, backgroundColor: '#F5F5DC', borderWidth: 0.5, borderColor: '#1A2E0F' }} />
-                                <View style={{ width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: '#2D4F1E', backgroundColor: 'rgba(245,245,220,0.45)' }} />
+                            <View pointerEvents="none" style={{ position: 'absolute', top: '50%', left: '50%', marginLeft: -22, marginTop: -22 - reticleSpace/2, width: 44, height: 44, alignItems: 'center', justifyContent: 'center', zIndex: 42 }}>
+                                <View style={{ position: 'absolute', width: 28, height: 2, backgroundColor: Colors.textInverse, borderWidth: 0.5, borderColor: Colors.deepForest }} />
+                                <View style={{ position: 'absolute', width: 2, height: 28, backgroundColor: Colors.textInverse, borderWidth: 0.5, borderColor: Colors.deepForest }} />
+                                <View style={{ width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: Colors.primaryGreen, backgroundColor: Colors.hudActive }} />
                             </View>
-                            <View style={{ position: 'absolute', left: 10, right: 10, bottom: 12, backgroundColor: '#182A11', borderRadius: 12, padding: 10, zIndex: 46, borderWidth: 1, borderColor: 'rgba(245,245,220,0.22)', gap: 8 }}>
-                                <Text style={{ color: '#F5F5DC', fontSize: 12, fontWeight: '600', textAlign: 'center' }}>
+                            <View onLayout={event => setReticleSpace(event.nativeEvent.layout.height + 36)}
+                                style={{ position: 'absolute', left: safe.left+10, right: safe.right+10, bottom: 36, backgroundColor: Colors.hudSurface, borderRadius: 12, padding: 10, zIndex: 46, borderWidth: 1, borderColor: Colors.hudBorder, gap: 8 }}>
+                                <Text style={{ color: Colors.textInverse, fontSize: 12, fontWeight: '600', textAlign: 'center' }}>
                                     Pan map to place corner · {crosshairPoints.length} {crosshairPoints.length === 1 ? 'point' : 'points'}
                                 </Text>
                                 <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
-                                    <TouchableOpacity onPress={addCrosshairCorner} style={{ flex: 1, minWidth: 96, minHeight: 44, backgroundColor: '#2D4F1E', borderRadius: 8, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(245,245,220,0.28)' }}>
-                                        <Text style={{ color: '#F5F5DC', fontSize: 12, fontWeight: '700' }}>+ Add Corner</Text>
+                                    <TouchableOpacity onPress={addCrosshairCorner} style={{ flex: 1, minWidth: 108, minHeight: 48, backgroundColor: Colors.primaryGreen, borderRadius: 8, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Colors.hudBorder }}>
+                                        <Text style={{ color: Colors.textInverse, fontSize: 12, fontWeight: '700' }}>Add point</Text>
                                     </TouchableOpacity>
-                                    <TouchableOpacity onPress={undoCrosshairCorner} disabled={crosshairPoints.length === 0} style={{ minWidth: 74, minHeight: 44, paddingHorizontal: 10, backgroundColor: 'rgba(245,245,220,0.12)', borderRadius: 8, alignItems: 'center', justifyContent: 'center', opacity: crosshairPoints.length === 0 ? 0.45 : 1 }}>
-                                        <Text style={{ color: '#F5F5DC', fontSize: 12, fontWeight: '700' }}>Undo</Text>
+                                    <TouchableOpacity onPress={undoCrosshairCorner} disabled={crosshairPoints.length === 0} style={{ flex:1, minWidth:108, minHeight: 48, paddingHorizontal: 10, backgroundColor: Colors.hudRaised, borderRadius: 8, alignItems: 'center', justifyContent: 'center', opacity: crosshairPoints.length === 0 ? 0.45 : 1 }}>
+                                        <Text style={{ color: Colors.textInverse, fontSize: 12, fontWeight: '700' }}>Undo</Text>
                                     </TouchableOpacity>
-                                    <TouchableOpacity onPress={closeCrosshairShape} disabled={crosshairPoints.length < 3} style={{ flex: 1, minWidth: 96, minHeight: 44, backgroundColor: '#994000', borderRadius: 8, alignItems: 'center', justifyContent: 'center', opacity: crosshairPoints.length < 3 ? 0.45 : 1 }}>
-                                        <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>Close Shape</Text>
+                                    <TouchableOpacity onPress={closeCrosshairShape} disabled={crosshairPoints.length < 3} style={{ flex: 1, minWidth: 108, minHeight: 48, backgroundColor: Colors.accentText, borderRadius: 8, alignItems: 'center', justifyContent: 'center', opacity: crosshairPoints.length < 3 ? 0.45 : 1 }}>
+                                        <Text style={{ color: Colors.surface, fontSize: 12, fontWeight: '700' }}>Finish</Text>
                                     </TouchableOpacity>
-                                    <TouchableOpacity onPress={cancelCrosshairDraw} style={{ minWidth: 64, minHeight: 44, paddingHorizontal: 10, borderRadius: 8, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(245,245,220,0.25)' }}>
-                                        <Text style={{ color: '#D2B48C', fontSize: 12, fontWeight: '600' }}>Cancel</Text>
+                                    <TouchableOpacity onPress={cancelCrosshairDraw} style={{ flex:1, minWidth:108, minHeight: 48, paddingHorizontal: 10, borderRadius: 8, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Colors.hudBorder }}>
+                                        <Text style={{ color: Colors.hudInk, fontSize: 12, fontWeight: '600' }}>Cancel</Text>
                                     </TouchableOpacity>
                                 </View>
                             </View>
@@ -4591,12 +4618,12 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                             <View style={styles.modalCard}>
                                 <Text style={styles.modalTitle}>Confirm Approximate Boundary</Text>
                                 <Text style={styles.modalSubtext}>{gpsPendingResult.accuracyDisclosure}</Text>
-                                <Text style={{ fontSize: 13, fontWeight: '700', color: '#2D4F1E', marginBottom: 6 }}>
+                                <Text style={{ fontSize: 13, fontWeight: '700', color: Colors.primaryGreen, marginBottom: 6 }}>
                                     Area: ~{gpsPendingResult.areaSqFt.toLocaleString()} sq ft · {gpsPendingResult.pointCount} vertices
                                 </Text>
                                 {gpsPendingResult.hasSelfIntersection && (
-                                    <Text style={{ fontSize: 12, color: '#C62828', marginBottom: 8 }}>
-                                        ⚠️ Track self-intersects — consider adjusting vertices manually after saving.
+                                    <Text style={{ fontSize: 12, color: Colors.dangerText, marginBottom: 8 }}>
+                                        Track self-intersects — consider adjusting vertices manually after saving.
                                     </Text>
                                 )}
                                 <View style={styles.modalButtonRow}>
@@ -4622,7 +4649,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                         <Text style={styles.modalCancelBtnText}>Cancel</Text>
                                     </TouchableOpacity>
                                     <TouchableOpacity
-                                        style={[styles.modalSaveBtn, { backgroundColor: '#B71C1C' }]}
+                                        style={[styles.modalSaveBtn, { backgroundColor: Colors.dangerText }]}
                                         onPress={() => { const fn = confirmModal.onConfirm; setConfirmModal(null); fn?.(); }}
                                     >
                                         <Text style={styles.modalSaveBtnText}>{confirmModal.confirmLabel || 'Confirm'}</Text>
@@ -4683,7 +4710,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                 backgroundColor: toast.type === 'error' ? Colors.dangerText : toast.type === 'warn' ? Colors.accentBg : toast.type === 'success' ? Colors.primaryGreen : Colors.hudSurface,
                             }}
                         >
-                            <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '700', textAlign: 'center' }}>{toast.message}</Text>
+                            <Text style={{ color: Colors.surface, fontSize: 13, fontWeight: '700', textAlign: 'center' }}>{toast.message}</Text>
                         </View>
                     )}
 
@@ -4695,12 +4722,12 @@ export default function FarmSatelliteScreen({ navigation, route }) {
 
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F0EDE6' },
+    container: { flex: 1, backgroundColor: Colors.warningBg },
 
     // ── Block Name Modal ──────────────────────────────────────────────────────
     modalOverlay: {
         position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
-        zIndex: 100, backgroundColor: 'rgba(45, 79, 30, 0.50)',
+        zIndex: 100, backgroundColor: Colors.scrim,
         justifyContent: 'center', alignItems: 'center',
     },
     modalCard: {
@@ -4725,17 +4752,17 @@ const styles = StyleSheet.create({
         color: Colors.textPrimary, fontSize: 15, marginBottom: 18,
     },
     modalButtonRow: { flexDirection: 'row', gap: 10 },
-    modalCancelBtn: {
+    modalCancelBtn: { minHeight:44, justifyContent:"center",
         flex: 1, backgroundColor: 'transparent',
         borderRadius: 8, paddingVertical: 11, alignItems: 'center',
-        borderWidth: 1.5, borderColor: 'rgba(45,79,30,0.18)',
+        borderWidth: 1.5, borderColor: Colors.borderControl,
     },
-    modalCancelBtnText: { color: Colors.mutedText, fontSize: 14 },
-    modalSaveBtn: {
+    modalCancelBtnText: { color: Colors.textSecondary, fontSize: 14 },
+    modalSaveBtn: { minHeight:44, justifyContent:"center",
         flex: 2, backgroundColor: Colors.primaryGreen,
         borderRadius: 8, paddingVertical: 11, alignItems: 'center',
     },
-    modalSaveBtnText: { color: Colors.cream, fontSize: 14, fontWeight: '700' },
+    modalSaveBtnText: { color: Colors.textInverse, fontSize: 14, fontWeight: '700' },
 
     // Auto-fill settings card (opaque floating panel)
     autofillSettingsCard: {
@@ -4751,62 +4778,62 @@ const styles = StyleSheet.create({
     // autofillSettingsSub is reused for bed breakdown rows — bumped to 14pt per design request
     autofillSettingsSub: { fontFamily: FontFamily.sansRegular, color: Colors.textSecondary, fontSize: 14, marginBottom: 12 },
     autofillSettingsRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 10, gap: 6 },
-    autofillSettingsLabel: { color: Colors.darkText, fontSize: 12, flex: 1 },
+    autofillSettingsLabel: { color: Colors.textPrimary, fontSize: 12, flex: 1 },
     autofillSettingsInput: {
-        backgroundColor: '#FFF', borderRadius: 6,
+        backgroundColor: Colors.surface, borderRadius: 6,
         paddingHorizontal: 8, paddingVertical: 4,
-        color: Colors.darkText, fontSize: 13, fontWeight: '700',
+        color: Colors.textPrimary, fontSize: 13, fontWeight: '700',
         width: 52, textAlign: 'center',
-        borderWidth: 1.5, borderColor: 'rgba(45,79,30,0.18)',
+        borderWidth: 1.5, borderColor: Colors.borderControl,
     },
-    autofillSettingsUnit: { color: Colors.mutedText, fontSize: 11, width: 14 },
+    autofillSettingsUnit: { color: Colors.textSecondary, fontSize: 12, width: 14 },
     autofillMaximizeBtn: {
         borderRadius: 8, paddingVertical: 7, paddingHorizontal: 10,
-        borderWidth: 1, borderColor: 'rgba(45,79,30,0.25)',
+        borderWidth: 1, borderColor: Colors.borderControl,
         marginBottom: 12, alignItems: 'center',
     },
-    autofillMaximizeBtnActive: { backgroundColor: 'rgba(45,79,30,0.1)', borderColor: Colors.primaryGreen },
-    autofillMaximizeBtnText: { color: Colors.mutedText, fontSize: 12 },
+    autofillMaximizeBtnActive: { backgroundColor: Colors.inset, borderColor: Colors.primaryGreen },
+    autofillMaximizeBtnText: { color: Colors.textSecondary, fontSize: 12 },
     autofillMaximizeBtnTextActive: { color: Colors.primaryGreen, fontWeight: '700' },
     autofillRunBtn: {
         backgroundColor: Colors.primaryGreen, borderRadius: 8,
         paddingVertical: 10, alignItems: 'center',
     },
     autofillRunBtnDisabled: { opacity: 0.5 },
-    autofillRunBtnText: { color: Colors.cream, fontWeight: '800', fontSize: 13 },
-    autofillResultSection: { marginTop: 10, borderTopWidth: 1, borderTopColor: 'rgba(45,79,30,0.15)', paddingTop: 10 },
+    autofillRunBtnText: { color: Colors.textInverse, fontWeight: '800', fontSize: 13 },
+    autofillResultSection: { marginTop: 10, borderTopWidth: 1, borderTopColor: Colors.borderDecorative, paddingTop: 10 },
     autofillResultTitle: { color: Colors.primaryGreen, fontSize: 12, fontWeight: '700', marginBottom: 8 },
     // Auto-fill panel (legacy bottom panel — kept for non-auto_fill mode fallback)
     autofillPanel: {
         position: 'absolute', bottom: 100, left: 12, right: 12,
-        backgroundColor: '#FAFAF7', borderRadius: 12,
+        backgroundColor: Colors.warningBg, borderRadius: 12,
         paddingVertical: 10, paddingHorizontal: 14,
         zIndex: 20, ...Shadows.card,
     },
-    autofillPanelTitle: { color: Colors.darkText, fontWeight: '700', fontSize: 14, marginBottom: 2 },
-    autofillPanelSub: { color: Colors.mutedText, fontSize: 11, marginBottom: 8 },
+    autofillPanelTitle: { color: Colors.textPrimary, fontWeight: '700', fontSize: 14, marginBottom: 2 },
+    autofillPanelSub: { color: Colors.textSecondary, fontSize: 12, marginBottom: 8 },
     autofillNameRow: { flexDirection: 'row', gap: 6, alignItems: 'center' },
     autofillNameInput: {
-        flex: 1, backgroundColor: '#FFF',
+        flex: 1, backgroundColor: Colors.surface,
         borderRadius: 7, paddingVertical: 7, paddingHorizontal: 10,
-        color: Colors.darkText, fontSize: 13, borderWidth: 1.5, borderColor: 'rgba(45,79,30,0.18)',
+        color: Colors.textPrimary, fontSize: 13, borderWidth: 1.5, borderColor: Colors.borderControl,
     },
     autofillGenerateBtn: {
         backgroundColor: Colors.primaryGreen, borderRadius: 7,
         paddingVertical: 7, paddingHorizontal: 12,
     },
-    autofillGenerateBtnText: { color: Colors.cream, fontWeight: '800', fontSize: 12 },
-    autofillClearLink: { color: Colors.mutedText, fontSize: 11, marginTop: 8, textAlign: 'center' },
+    autofillGenerateBtnText: { color: Colors.textInverse, fontWeight: '800', fontSize: 12 },
+    autofillClearLink: { color: Colors.textSecondary, fontSize: 12, marginTop: 8, textAlign: 'center' },
     // Legacy badge styles
     autofillBadge: {
         position: 'absolute', bottom: 130, left: 12, right: 12,
-        backgroundColor: '#FAFAF7', borderRadius: 10,
+        backgroundColor: Colors.warningBg, borderRadius: 10,
         paddingVertical: 8, paddingHorizontal: 14,
         flexDirection: 'column', alignItems: 'center',
         zIndex: 20, ...Shadows.card,
     },
-    autofillBadgeTitle: { color: Colors.darkText, fontWeight: '700', fontSize: 13 },
-    autofillBadgeSub: { color: Colors.mutedText, fontSize: 11, marginTop: 2 },
+    autofillBadgeTitle: { color: Colors.textPrimary, fontWeight: '700', fontSize: 13 },
+    autofillBadgeSub: { color: Colors.textSecondary, fontSize: 12, marginTop: 2 },
     modeToggleBtnAutofill: { borderColor: Colors.primaryGreen, borderWidth: 1.5 },
     modeToggleBtnAutofillActive: { backgroundColor: Colors.primaryGreen },
 
@@ -4816,113 +4843,110 @@ const styles = StyleSheet.create({
         backgroundColor: Colors.primaryGreen, zIndex: 10,
     },
     backBtn: { padding: 4 },
-    backArrow: { fontSize: 28, color: Colors.cream, lineHeight: 30 },
-    stepLabel: { fontSize: Typography.xs, fontWeight: Typography.bold, color: Colors.warmTan, letterSpacing: 2 },
-    heading: { fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.cream },
-    headerActions: { flexDirection: 'row', gap: 6 },
-    headerBtn: { backgroundColor: 'rgba(255,255,255,0.2)', paddingVertical: 6, paddingHorizontal: 11, borderRadius: Radius.full, borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' },
-    headerBtnText: { color: Colors.cream, fontWeight: Typography.bold, fontSize: Typography.xs },
-    headerBtnAlt: { paddingVertical: 6, paddingHorizontal: 11, borderRadius: Radius.full, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
-    headerBtnAltText: { color: 'rgba(255,255,255,0.6)', fontSize: Typography.xs },
+    backArrow: { fontSize: 28, color: Colors.textInverse, lineHeight: 30 },
+    stepLabel: { fontSize: Typography.xs, fontWeight: Typography.bold, color: Colors.hudFocus, letterSpacing: 2 },
+    heading: { fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.textInverse },
+    headerActions: { flexDirection: 'row' },
+    headerBtn: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
 
     // Token setup
     tokenCard: { backgroundColor: Colors.surface, borderRadius: Radius.lg, padding: Spacing.lg, gap: Spacing.sm, borderWidth: 1, borderColor: Colors.borderDecorative, ...Elevation.card },
     tokenTitle: { fontFamily: FontFamily.display, fontSize: 22, color: Colors.primaryGreen },
-    tokenBody: { fontSize: Typography.sm, color: Colors.mutedText, lineHeight: 20 },
-    tokenStep: { fontSize: Typography.sm, color: Colors.darkText, lineHeight: 20 },
+    tokenBody: { fontSize: Typography.sm, color: Colors.textSecondary, lineHeight: 20 },
+    tokenStep: { fontSize: Typography.sm, color: Colors.textPrimary, lineHeight: 20 },
     tokenLink: { color: Colors.primaryGreen, fontWeight: '700', textDecorationLine: 'underline' },
-    tokenMono: { fontFamily: Platform.select({ web: 'monospace', default: 'Courier' }), fontSize: 12, backgroundColor: 'rgba(45,79,30,0.08)', paddingHorizontal: 4, borderRadius: 3 },
-    tokenInput: { borderWidth: 1.5, borderColor: 'rgba(45,79,30,0.25)', borderRadius: Radius.sm, padding: 12, fontSize: 12, fontFamily: Platform.select({ web: 'monospace', default: 'Courier' }), color: Colors.primaryGreen, backgroundColor: '#FFF', minHeight: 60 },
+    tokenMono: { fontFamily: Platform.select({ web: 'monospace', default: 'Courier' }), fontSize: 12, backgroundColor: Colors.inset, paddingHorizontal: 4, borderRadius: 3 },
+    tokenInput: { borderWidth: 1.5, borderColor: Colors.borderControl, borderRadius: Radius.sm, padding: 12, fontSize: 16, fontFamily: Platform.select({ web: 'monospace', default: 'Courier' }), color: Colors.primaryGreen, backgroundColor: Colors.surface, minHeight: 60 },
     tokenSaveBtn: { backgroundColor: Colors.primaryGreen, borderRadius: Radius.md, paddingVertical: 14, alignItems: 'center' },
     tokenSaveBtnDisabled: { opacity: 0.35 },
-    tokenSaveBtnText: { color: Colors.cream, fontWeight: '800', fontSize: Typography.sm },
-    tokenNote: { fontSize: 10, color: Colors.mutedText, lineHeight: 14, fontStyle: 'italic' },
+    tokenSaveBtnText: { color: Colors.textInverse, fontWeight: '800', fontSize: Typography.sm },
+    tokenNote: { fontSize: 12, color: Colors.textSecondary, lineHeight: 14, fontStyle: 'italic' },
 
     // Map overlays
-    loadingOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(45,79,30,0.5)' },
-    loadingText: { color: '#FFF', fontWeight: '700', fontSize: Typography.md },
-    errorOverlay: { position: 'absolute', top: 80, left: 20, right: 20, backgroundColor: '#FFCCBC', borderRadius: Radius.md, padding: Spacing.md, gap: 8 },
-    errorText: { fontSize: Typography.sm, color: '#BF360C' },
-    errorBtn: { backgroundColor: '#BF360C', borderRadius: Radius.sm, paddingVertical: 8, alignItems: 'center' },
-    errorBtnText: { color: '#FFF', fontWeight: '700' },
+    loadingOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.scrim },
+    loadingText: { color: Colors.surface, fontWeight: '700', fontSize: Typography.md },
+    errorOverlay: { position:'absolute', zIndex:100, top:32, alignSelf:'center', width:'92%', maxWidth:440, backgroundColor:Colors.surface, borderWidth:1,borderColor:Colors.borderDecorative, borderRadius: Radius.md, padding: Spacing.md, gap: 8 },
+    errorText: { fontSize: Typography.sm, color: Colors.accentText },
+    errorBtn: { minHeight:44, justifyContent:"center", backgroundColor: Colors.primaryGreen, borderRadius: Radius.sm, paddingVertical: 8, alignItems: 'center' },
+    errorBtnText: { color: Colors.surface, fontWeight: '700' },
 
     // Mode toggle — single-row horizontal ScrollView bar
     modeToggleBar: { flexGrow: 0, flexShrink: 0, backgroundColor: Colors.surface, borderBottomWidth: 1, borderBottomColor: Colors.borderDecorative, zIndex: 9 },
     modeToggleBarContent: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, paddingHorizontal: 12, gap: 8 },
-    modeToggleBtn: { flexShrink: 0, minHeight: 40, paddingVertical: 8, paddingHorizontal: 14, borderRadius: Radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.inset, borderWidth: 1, borderColor: Colors.borderDecorative },
+    modeToggleBtn: { flexShrink: 0, minHeight: 48, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.inset, borderWidth: 1, borderColor: Colors.borderDecorative },
     modeToggleBtnActive: { backgroundColor: Colors.primaryGreen, borderColor: Colors.primaryGreen },
-    modeToggleBtnText: { fontFamily: FontFamily.sansSemiBold, fontSize: Typography.xs, color: Colors.primaryGreen },
-    modeToggleBtnTextActive: { color: Colors.cream },
-    manageTokenBtn: { flexShrink: 0, minHeight: 40, paddingVertical: 8, paddingHorizontal: 14, borderRadius: Radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.dangerBg, borderWidth: 1, borderColor: Colors.dangerText },
+    modeToggleBtnText: { fontFamily: FontFamily.sansSemiBold, fontSize: 14, color: Colors.primaryGreen },
+    modeToggleBtnTextActive: { color: Colors.textInverse },
+    manageTokenBtn: { flexShrink: 0, minHeight: 48, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.dangerBg, borderWidth: 1, borderColor: Colors.dangerText },
     manageTokenBtnText: { fontFamily: FontFamily.sansSemiBold, fontSize: Typography.xs, color: Colors.dangerText },
 
     instructionBannerWrapper: { position: 'absolute', top: 12, left: 0, right: 0, alignItems: 'center', pointerEvents: 'none', zIndex: 10 },
-    instructionBanner: { backgroundColor: Colors.hudSurface, borderRadius: Radius.full, borderWidth: 1, borderColor: 'rgba(210,180,140,0.32)', paddingVertical: 8, paddingHorizontal: 16, maxWidth: '80%', ...Elevation.card },
-    instructionText: { fontFamily: FontFamily.sansSemiBold, color: Colors.cream, fontSize: Typography.xs, textAlign: 'center' },
+    instructionBanner: { backgroundColor: Colors.hudSurface, borderRadius: 8, borderWidth: 1, borderColor: Colors.hudBorder, paddingVertical: 8, paddingHorizontal: 16, maxWidth: '80%', ...Elevation.card },
+    instructionText: { fontFamily: FontFamily.sansSemiBold, color: Colors.textInverse, fontSize: Typography.xs, textAlign: 'center' },
     dimLabelBadgeWrapper: { position: 'absolute', top: 48, left: 0, right: 0, alignItems: 'center', pointerEvents: 'none', zIndex: 10 },
-    dimLabelBadge: { backgroundColor: Colors.hudSurface, borderRadius: Radius.md, borderWidth: 1, borderColor: 'rgba(210,180,140,0.32)', paddingVertical: 6, paddingHorizontal: 14, alignItems: 'center', gap: 2, ...Elevation.card },
-    dimLabelText: { fontFamily: FontFamily.sansBold, color: Colors.cream, fontSize: Typography.sm, letterSpacing: 0.4, fontVariant: ['tabular-nums'] },
-    dimLabelSub: { fontFamily: FontFamily.sansMedium, color: Colors.warmTan, fontSize: 10 },
+    dimLabelBadge: { backgroundColor: Colors.hudSurface, borderRadius: Radius.md, borderWidth: 1, borderColor: Colors.hudBorder, paddingVertical: 6, paddingHorizontal: 14, alignItems: 'center', gap: 2, ...Elevation.card },
+    dimLabelText: { fontFamily: FontFamily.sansBold, color: Colors.textInverse, fontSize: Typography.sm, letterSpacing: 0.4, fontVariant: ['tabular-nums'] },
+    dimLabelSub: { fontFamily: FontFamily.sansMedium, color: Colors.hudFocus, fontSize: 12 },
 
-    // Stamp panel (opaque surface, WCAG-safe accent #994000)
+    // Stamp panel (opaque surface)
     stampPanelContainer: { position: 'absolute', bottom: 80, right: 12, maxWidth: '92%' },
-    stampPanel: { backgroundColor: Colors.surface, borderRadius: Radius.lg, borderWidth: 1, borderColor: Colors.borderDecorative, padding: Spacing.md, gap: 8, width: 220, maxWidth: '100%', ...Elevation.lifted },
+    stampPanel: { backgroundColor: Colors.surface, borderRadius: Radius.lg, borderWidth: 1, borderColor: Colors.borderDecorative, padding: Spacing.md, gap: 8, width: 320, maxWidth: '100%', ...Elevation.lifted },
     stampPanelTitle: { fontFamily: FontFamily.sansBold, fontSize: Typography.xs, color: Colors.accentText, textTransform: 'uppercase', letterSpacing: 1 },
     stampPanelSub: { fontFamily: FontFamily.sansRegular, fontSize: 10.5, color: Colors.textSecondary, marginTop: -4 },
     stampRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     stampLabel: { fontFamily: FontFamily.sansMedium, fontSize: Typography.xs, color: Colors.textSecondary, flex: 1 },
-    stampInput: { width: 56, borderWidth: 1.5, borderColor: Colors.borderControl, borderRadius: 6, padding: 6, fontFamily: FontFamily.sansSemiBold, fontSize: Typography.sm, color: Colors.accentText, textAlign: 'right', backgroundColor: '#FFF', fontVariant: ['tabular-nums'] },
+    stampInput: { width: 56, borderWidth: 1.5, borderColor: Colors.borderControl, borderRadius: 6, padding: 6, fontFamily: FontFamily.sansSemiBold, fontSize: Typography.sm, color: Colors.accentText, textAlign: 'right', backgroundColor: Colors.surface, fontVariant: ['tabular-nums'] },
     stampUnit: { fontFamily: FontFamily.sansMedium, fontSize: Typography.xs, color: Colors.textSecondary },
     stampOrientRow: { flexDirection: 'row', gap: 6 },
-    stampOrientBtn: { flex: 1, paddingVertical: 7, borderRadius: Radius.sm, alignItems: 'center', backgroundColor: Colors.accentSoft, borderWidth: 1, borderColor: 'rgba(153,64,0,0.28)' },
+    stampOrientBtn: { flex: 1, paddingVertical: 7, borderRadius: Radius.sm, alignItems: 'center', backgroundColor: Colors.accentSoft, borderWidth: 1, borderColor: Colors.accentText },
     stampOrientBtnActive: { backgroundColor: Colors.accentBg, borderColor: Colors.accentBg },
-    stampOrientBtnText: { fontFamily: FontFamily.sansBold, fontSize: 11, color: Colors.accentText },
+    stampOrientBtnText: { fontFamily: FontFamily.sansBold, fontSize: 12, color: Colors.accentText },
     stampOrientBtnTextActive: { color: Colors.textInverse },
     stampLastBadge: { backgroundColor: Colors.successBg, borderRadius: Radius.sm, paddingVertical: 5, paddingHorizontal: 8, alignItems: 'center' },
-    stampLastBadgeText: { fontFamily: FontFamily.sansBold, fontSize: 10, color: Colors.successText },
+    stampLastBadgeText: { fontFamily: FontFamily.sansBold, fontSize: 12, color: Colors.successText },
 
     panelContainer: { position: 'absolute', bottom: 80, right: 12, maxWidth: '92%' },
-    drawPanel: { backgroundColor: Colors.surface, borderRadius: Radius.lg, borderWidth: 1, borderColor: Colors.borderDecorative, padding: Spacing.md, gap: 8, width: 240, maxWidth: '100%', ...Elevation.lifted },
+    drawPanel: { backgroundColor: Colors.surface, borderRadius: Radius.lg, borderWidth: 1, borderColor: Colors.borderDecorative, padding: Spacing.md, gap: 8, width: 320, maxWidth: '100%', ...Elevation.lifted },
     drawPanelTitle: { fontFamily: FontFamily.sansBold, fontSize: Typography.xs, color: Colors.primaryGreen, textTransform: 'uppercase', letterSpacing: 1 },
     drawAreaNum: { fontFamily: FontFamily.sansBold, fontSize: 22, color: Colors.primaryGreen, fontVariant: ['tabular-nums'] },
     drawAreaAcres: { fontFamily: FontFamily.sansMedium, fontSize: Typography.xs, color: Colors.textSecondary, marginTop: -4, fontVariant: ['tabular-nums'] },
     drawOrientationCounts: { fontFamily: FontFamily.sansSemiBold, fontSize: 10.5, color: Colors.primaryGreen, marginTop: -2, letterSpacing: 0.2, fontVariant: ['tabular-nums'] },
     drawRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     drawLabel: { fontFamily: FontFamily.sansMedium, fontSize: Typography.xs, color: Colors.textSecondary, flex: 1 },
-    drawInput: { width: 52, borderWidth: 1.5, borderColor: Colors.borderControl, borderRadius: 6, padding: 6, fontFamily: FontFamily.sansSemiBold, fontSize: Typography.sm, color: Colors.primaryGreen, textAlign: 'right', backgroundColor: '#FFF', fontVariant: ['tabular-nums'] },
+    drawInput: { width: 52, borderWidth: 1.5, borderColor: Colors.borderControl, borderRadius: 6, padding: 6, fontFamily: FontFamily.sansSemiBold, fontSize: Typography.sm, color: Colors.primaryGreen, textAlign: 'right', backgroundColor: Colors.surface, fontVariant: ['tabular-nums'] },
     drawUnit: { fontFamily: FontFamily.sansMedium, fontSize: Typography.xs, color: Colors.textSecondary },
     drawSuggestion: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: Colors.selectedBg, borderRadius: Radius.sm, padding: 8 },
     drawSuggestLabel: { fontFamily: FontFamily.sansBold, fontSize: Typography.xs, color: Colors.primaryGreen },
     drawSuggestNum: { fontFamily: FontFamily.sansBold, fontSize: 20, color: Colors.primaryGreen, fontVariant: ['tabular-nums'] },
     drawCreateBtn: { backgroundColor: Colors.primaryGreen, borderRadius: Radius.sm, paddingVertical: 10, alignItems: 'center' },
-    drawCreateBtnText: { color: Colors.cream, fontWeight: '800', fontSize: 11 },
+    drawCreateBtnText: { color: Colors.textInverse, fontWeight: '800', fontSize: 12 },
     drawQuickSaveBtn: { backgroundColor: Colors.primaryGreen, borderRadius: Radius.sm, paddingVertical: 10, paddingHorizontal: 8, alignItems: 'center', gap: 2 },
-    drawQuickSaveBtnText: { color: Colors.cream, fontWeight: '800', fontSize: 12 },
-    drawQuickSaveBtnSub: { color: 'rgba(255,255,255,0.75)', fontSize: 9, textAlign: 'center' },
+    drawQuickSaveBtnText: { color: Colors.textInverse, fontWeight: '800', fontSize: 12 },
+    drawQuickSaveBtnSub: { color: Colors.textInverse, fontSize: 12, textAlign: 'center' },
     drawCustomiseBtn: { paddingVertical: 6, alignItems: 'center' },
-    drawCustomiseBtnText: { fontSize: 11, color: Colors.primaryGreen, fontWeight: '700', textDecorationLine: 'underline' },
+    drawCustomiseBtnText: { fontSize: 12, color: Colors.primaryGreen, fontWeight: '700', textDecorationLine: 'underline' },
     drawClearBtn: { paddingVertical: 6, alignItems: 'center' },
-    drawClearBtnText: { fontSize: 11, color: Colors.mutedText },
-    drawDeleteBtn: { marginTop: 6, paddingVertical: 8, alignItems: 'center', backgroundColor: 'rgba(183,28,28,0.12)', borderRadius: 8, borderWidth: 1, borderColor: 'rgba(183,28,28,0.3)' },
-    drawDeleteBtnText: { fontSize: 12, fontWeight: '800', color: '#C62828' },
+    drawClearBtnText: { fontSize: 12, color: Colors.textSecondary },
+    drawDeleteBtn: { marginTop: 6, paddingVertical: 8, alignItems: 'center', backgroundColor: Colors.dangerBg, borderRadius: 8, borderWidth: 1, borderColor: Colors.dangerText },
+    drawDeleteBtnText: { fontSize: 12, fontWeight: '800', color: Colors.dangerText },
     drawCheckRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 5, gap: 6 },
-    drawCheckBox: { fontSize: 14, color: Colors.darkText },
-    drawCheckLabel: { fontSize: 12, color: Colors.darkText, flex: 1 },
-    drawZIndexRow: { flexDirection: 'column', gap: 6, paddingVertical: 6, borderTopWidth: 1, borderTopColor: 'rgba(45,79,30,0.16)', marginTop: 4 },
-    drawZIndexLink: { fontSize: 11, color: '#2D4F1E', textDecorationLine: 'underline' },
+    drawCheckBox: { fontSize: 14, color: Colors.textPrimary },
+    drawCheckLabel: { fontSize: 12, color: Colors.textPrimary, flex: 1 },
+    drawZIndexRow: { flexDirection: 'column', gap: 6, paddingVertical: 6, borderTopWidth: 1, borderTopColor: Colors.borderDecorative, marginTop: 4 },
+    drawZIndexLink: { fontSize: 12, color: Colors.primaryGreen, textDecorationLine: 'underline' },
 
 
     undoRedoBtn: {
         width: 29,
         height: 29,
-        backgroundColor: '#fff',
+        backgroundColor: Colors.surface,
         borderRadius: 4,
         borderWidth: 1,
-        borderColor: '#D2B48C',
+        borderColor: Colors.accentText,
         alignItems: 'center',
         justifyContent: 'center',
         // Subtle drop shadow to match Mapbox control style
-        shadowColor: '#000',
+        shadowColor: Colors.hudCasing,
         shadowOffset: { width: 0, height: 1 },
         shadowOpacity: 0.15,
         shadowRadius: 2,
@@ -4932,11 +4956,11 @@ const styles = StyleSheet.create({
     },
     undoRedoBtnText: {
         fontSize: 15,
-        color: '#333',
+        color: Colors.textPrimary,
         lineHeight: 18,
     },
 
     nonWebNote: { flex: 1, padding: 32, alignItems: 'center', justifyContent: 'center', gap: 12 },
     nonWebIcon: { fontSize: 52 },
-    nonWebText: { fontSize: Typography.sm, color: Colors.mutedText, textAlign: 'center', lineHeight: 22 },
+    nonWebText: { fontSize: Typography.sm, color: Colors.textSecondary, textAlign: 'center', lineHeight: 22 },
 });

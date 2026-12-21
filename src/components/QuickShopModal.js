@@ -6,9 +6,9 @@ import { BotanicalIcon } from './ui';
 import { buildCartUrl } from '../services/seedCostOptimizer';
 
 const VENDOR_COLORS = {
-    Johnnys: '#C49A00',
-    BakerCreek: '#9E1F1F',
-    Territorial: '#2D4F1E',
+    Johnnys: Colors.sun,
+    BakerCreek: Colors.buy,
+    Territorial: Colors.primaryGreen,
 };
 
 const VENDOR_NAMES = {
@@ -35,7 +35,7 @@ export default function QuickShopModal({ visible, cropName, priceData, onClose }
         <Modal
             visible={visible}
             transparent={true}
-            animationType="fade"
+            animationType="none"
             onRequestClose={onClose}
         >
             <View style={styles.overlay}>
@@ -123,9 +123,9 @@ const styles = StyleSheet.create({
     },
     backdrop: {
         ...StyleSheet.absoluteFillObject,
-        backgroundColor: 'rgba(26,46,15,0.52)',
+        backgroundColor: Colors.scrim,
     },
-    panel: {
+    panel: { width:"100%", maxWidth:540, alignSelf:"center",
         backgroundColor: Colors.surface,
         borderTopLeftRadius: Radius.xl,
         borderTopRightRadius: Radius.xl,
@@ -209,7 +209,7 @@ const styles = StyleSheet.create({
         fontStyle: 'italic',
         paddingVertical: 8,
     },
-    buyBtn: {
+    buyBtn: { minHeight:44, justifyContent:"center",
         paddingVertical: 8,
         paddingHorizontal: 16,
         borderRadius: Radius.full,
@@ -220,7 +220,7 @@ const styles = StyleSheet.create({
         fontSize: 13,
         fontVariant: ['tabular-nums'],
     },
-    closeBtn: {
+    closeBtn: { minHeight:44, justifyContent:"center",
         paddingVertical: 10,
         paddingHorizontal: 24,
     },

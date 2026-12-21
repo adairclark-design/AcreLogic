@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { APPROVED_CONTRAST_PAIRS as planPairs } from '../src/theme/planColors.js';
 import { Colors, APPROVED_CONTRAST_PAIRS } from '../src/theme/colors.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -52,21 +53,26 @@ console.log('\nWave A — Design Foundation');
 
 await test('WCAG 2.1 contrast: every APPROVED_CONTRAST_PAIRS entry meets its minRatio', () => {
     assert.ok(APPROVED_CONTRAST_PAIRS.length >= 20, 'Expected comprehensive contrast pair list');
-    for (const pair of APPROVED_CONTRAST_PAIRS) {
+    assert.ok(planPairs.filter(p => p.minRatio === 4.5).length >= 119);
+    assert.ok(planPairs.filter(p => p.minRatio === 3).length >= 29);
+    for (const pair of [...APPROVED_CONTRAST_PAIRS, ...planPairs]) {
         const ratio = contrastRatio(pair.fg, pair.bg);
         assert.ok(
             ratio >= pair.minRatio,
             `${pair.name} (${pair.fg} on ${pair.bg}) contrast ${ratio.toFixed(2)}:1 < ${pair.minRatio}:1`
         );
     }
-    // Verify legacy keys remain unchanged
-    assert.equal(Colors.primaryGreen, '#2D4F1E');
-    assert.equal(Colors.warmTan, '#D2B48C');
-    assert.equal(Colors.burntOrange, '#CC5500');
-    assert.equal(Colors.backgroundGrey, '#E5E4E2');
-    assert.equal(Colors.cardBg, '#FAF6F0');
-    assert.equal(Colors.darkText, '#1A1A1A');
-    assert.equal(Colors.mutedText, '#6B6B6B');
+    // Approved 2026 values, independent of the token definitions.
+    const snapshot = {
+        primaryGreen:'#00654F', warmTan:'#F2B448', burntOrange:'#944312',
+        backgroundGrey:'#EDF1EE', cardBg:'#FFFFFF', darkText:'#152C26', mutedText:'#50635D',
+        cream:'#FFFFFF', canvas:'#F5F7F5', focusRing:'#245AC4', softLavender:'#674697',
+    };
+    for (const [name, expected] of Object.entries(snapshot)) assert.equal(Colors[name], expected, name);
+    for (const pair of APPROVED_CONTRAST_PAIRS) {
+        assert.match(pair.fg, /^#[0-9a-f]{6}$/i);
+        assert.match(pair.bg, /^#[0-9a-f]{6}$/i);
+    }
 });
 
 await test('All 5 local static TTF font files exist, >10KB, and have valid SFNT magic bytes', () => {
@@ -198,7 +204,12 @@ await test('scripts/pwa-inject.js injects focus-visible and reduced-motion basel
     assert.ok(pwa.includes('AcreLogic Web Baseline'));
     assert.ok(pwa.includes(':focus-visible'));
     assert.ok(pwa.includes('prefers-reduced-motion: reduce'));
-    assert.ok(pwa.includes('#F6F3EB'));
+    assert.ok(pwa.includes('background-color: ${Colors.canvas}'));
+    assert.ok(pwa.includes('outline: 2px solid ${Colors.focus}'));
+    const manifest = JSON.parse(read('pwa/manifest.json'));
+    assert.equal(manifest.theme_color, '#F5F7F5');
+    assert.equal(manifest.background_color, '#F5F7F5');
+    for (const icon of manifest.icons) assert.ok(fs.existsSync(path.join(ROOT, 'pwa', icon.src)));
 });
 
 console.log(`\nWave A Summary: ${passed} passed, ${failed} failed\n`);

@@ -1,9 +1,11 @@
 import 'react-native-gesture-handler';
+import '@expo/metro-runtime';
 import React, { useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { View, Text, TouchableOpacity, Platform, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
+import { Colors, PlanType } from './src/theme';
 import AppNavigator from './src/navigation/AppNavigator';
 import { getActiveTier, resetTierForTesting, setActiveTier, TIER } from './src/services/tierLimits';
 import ErrorBoundary from './src/components/ErrorBoundary';
@@ -34,12 +36,12 @@ function DevResetBanner() {
 
     return (
         <View style={devStyles.banner}>
-            <Text style={devStyles.label}>🛠 DEV  |  tier: <Text style={devStyles.tier}>{tier}</Text></Text>
+            <Text style={devStyles.label}>DEV · tier <Text style={devStyles.tier}>{tier}</Text></Text>
             <View style={devStyles.btnRow}>
                 <TouchableOpacity style={devStyles.btn} onPress={handleReset}>
                     <Text style={devStyles.btnText}>Reset → FREE</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={[devStyles.btn, { backgroundColor: '#1a6b2f' }]} onPress={handleSetPremium}>
+                <TouchableOpacity style={[devStyles.btn, { backgroundColor: Colors.primaryGreen }]} onPress={handleSetPremium}>
                     <Text style={devStyles.btnText}>Set PREMIUM</Text>
                 </TouchableOpacity>
             </View>
@@ -49,7 +51,7 @@ function DevResetBanner() {
 
 const devStyles = StyleSheet.create({
     banner: {
-        backgroundColor: '#1a1a1a',
+        backgroundColor: Colors.hudSurface,
         paddingTop: Platform.OS === 'web' ? 6 : 44,
         paddingBottom: 6,
         paddingHorizontal: 12,
@@ -59,11 +61,11 @@ const devStyles = StyleSheet.create({
         zIndex: 9999,
         gap: 8,
     },
-    label:   { color: '#aaa', fontSize: 11, fontFamily: 'monospace' },
-    tier:    { color: '#7fff7f', fontWeight: '700' },
+    label:   { color: Colors.hudMuted, fontSize: 11, fontFamily: 'monospace' },
+    tier:    { color: Colors.hudActive, fontWeight: '700' },
     btnRow:  { flexDirection: 'row', gap: 6 },
-    btn:     { backgroundColor: '#c0392b', borderRadius: 4, paddingHorizontal: 8, paddingVertical: 3 },
-    btnText: { color: '#fff', fontSize: 11, fontWeight: '700' },
+    btn:     { backgroundColor: Colors.dangerText, borderRadius: 4, paddingHorizontal: 8, paddingVertical: 3 },
+    btnText: { color: Colors.textInverse, fontSize: 11, fontWeight: '700' },
 });
 
 function OfflineBanner() {
@@ -86,14 +88,14 @@ function OfflineBanner() {
     if (!offline) return null;
     return (
         <View style={offlineStyles.banner} accessibilityRole="alert">
-            <Text style={offlineStyles.text}>Offline mode — cached plans remain available</Text>
+            <Text style={offlineStyles.text}>Offline · Saved plans are available on this device.</Text>
         </View>
     );
 }
 
 const offlineStyles = StyleSheet.create({
     banner: {
-        backgroundColor: '#5C3A00',
+        backgroundColor: Colors.warningBg,
         paddingVertical: 5,
         paddingHorizontal: 12,
         alignItems: 'center',
@@ -101,9 +103,7 @@ const offlineStyles = StyleSheet.create({
         zIndex: 9998,
     },
     text: {
-        color: '#FFF8E1',
-        fontSize: 12,
-        fontWeight: '600',
+        ...PlanType.caption, color: Colors.warningText,
     },
 });
 
@@ -129,7 +129,7 @@ export default function App() {
     return (
         <ErrorBoundary>
             <SafeAreaProvider>
-                <StatusBar style="light" />
+                <StatusBar style="dark" />
                 <DevResetBanner />
                 <OfflineBanner />
                 <AppNavigator />

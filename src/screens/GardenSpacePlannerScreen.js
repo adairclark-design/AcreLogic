@@ -11,7 +11,7 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import {
     View, Text, StyleSheet, TouchableOpacity, ScrollView,
-    TextInput, Image as RNImage, Switch, Animated,
+    TextInput, Animated,
     Platform, Alert, ActivityIndicator, Linking, useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -31,11 +31,8 @@ import {
     calculateBedsInSpace, calculateTotalSoilVolume,
     calculateGardenPlan,
 } from '../services/homeGardenCalculator';
+import PlantingPlan from '../components/PlantingPlan';
 import UpgradeModal from '../components/UpgradeModal';
-import ActionCalendar from '../components/ActionCalendar';
-import SeedShoppingList from '../components/SeedShoppingList';
-import YieldForecast from '../components/YieldForecast';
-import CROP_IMAGES from '../data/cropImages';
 import CROPS_DATA from '../data/crops.json';
 import { exportGardenPlan } from '../services/planExporter';
 import { loadSavedPlan, loadSharedLocation, saveSharedLocation } from '../services/persistence';
@@ -45,172 +42,16 @@ import {
     getProfileFromZone,
     formatDateDisplay,
 } from '../services/climateService';
-import { formatVarietyLabel } from '../utils/cropDisplay';
 import MegaMenuBar from '../components/MegaMenuBar';
 import SharedCropCard from '../components/SharedCropCard';
 import LocationStep from '../components/LocationStep';
-import HomeLogoButton from '../components/HomeLogoButton';
+import { Link, Brand, e } from '../components/ui/Entry';
 
 const ALL_CROPS = CROPS_DATA.crops ?? [];
 const PLANTABLE_CROPS = ALL_CROPS;
 const MAX_GARDEN_FAMILY = 4;
 
 const CropCard = SharedCropCard;
-
-// ─── Report card ─────────────────────────────────────────────────────────────
-function ReportCard({ item }) {
-    if (!item.isSupported) return null;
-    const isFlower = item.isFlower;
-    return (
-        <View style={styles.reportCard}>
-            <View style={styles.reportCardHeader}>
-                {CROP_IMAGES[item.cropId] ? (
-                    <RNImage
-                        source={CROP_IMAGES[item.cropId]}
-                        style={styles.reportCropImg}
-                        resizeMode="cover"
-                    />
-                ) : (
-                    <Text style={styles.reportEmoji}>{item.emoji ?? '🌿'}</Text>
-                )}
-                <View style={{ flex: 1 }}>
-                    <Text style={styles.reportCropName} numberOfLines={1}>{item.cropName}</Text>
-                    {formatVarietyLabel(item.variety) ? (
-                        <Text style={styles.reportVariety} numberOfLines={1}>{formatVarietyLabel(item.variety)}</Text>
-                    ) : null}
-                </View>
-            </View>
-
-            <View style={styles.reportMetrics}>
-                {isFlower ? (
-                    <>
-                        <MetricPill icon="sun" label="Stems/wk" value={`${item.stemsPerWeek}`} />
-                        <MetricPill icon="calendar" label="Season" value={`${item.weeksSeason} wks`} />
-                        <MetricPill icon="layers" label="Plants" value={`${item.seedsToStart}`} />
-                    </>
-                ) : (
-                    <>
-                        <MetricPill icon="target" label="Season goal" value={`${item.targetLbs} lbs`} />
-                        <MetricPill icon="layers" label={item.seedType === 'TP' ? 'Transplants' : 'Plants'} value={`${item.plantsNeeded ?? item.seedsToStart}`} />
-                    </>
-                )}
-            </View>
-
-            <View style={styles.reportDivider} />
-
-            <View style={styles.reportFacts}>
-                {item.dtm ? <FactRow icon="clock" label="Days to maturity" value={`${item.dtm} days`} /> : null}
-                {item.inGroundDays && item.inGroundDays > item.dtm ? (
-                    <FactRow icon="calendar" label="In-ground window" value={`${item.inGroundDays} days total`} />
-                ) : null}
-                {item.seedType ? (
-                    <FactRow
-                        icon="sun"
-                        label="Starting method"
-                        value={item.recommendBuyStarts ? 'Buy Starts' : (item.seedType === 'DS' ? 'Direct Sow' : 'Start Indoors')}
-                    />
-                ) : null}
-                {item.indoorSeedDate ? (
-                    <>
-                        <FactRow
-                            icon="calendar"
-                            label="Start seeds indoors"
-                            value={
-                                item.todayIndoorDate && item.todayIndoorDate !== item.indoorSeedDate
-                                    ? `${item.indoorSeedDate} · (${item.todayIndoorDate})`
-                                    : item.indoorSeedDate
-                            }
-                            highlight
-                        />
-                        {item.transplantDate ? (
-                            <FactRow
-                                icon="sun"
-                                label="Transplant date"
-                                value={
-                                    item.todayTransplantDate && item.todayTransplantDate !== item.transplantDate
-                                        ? `${item.transplantDate} · (${item.todayTransplantDate})`
-                                        : item.transplantDate
-                                }
-                                highlight={!item.isLateStart}
-                            />
-                        ) : null}
-                        {item.lateStartCaveat ? <FactRow icon="clock" label="Note" value={item.lateStartCaveat} /> : null}
-                    </>
-                ) : item.seedType === 'TP' && item.seedStartWeeks ? (
-                    <FactRow icon="calendar" label="Start seeds indoors" value={`${item.seedStartWeeks} wks before last frost`} />
-                ) : null}
-                {item.directSowDate ? (
-                    <FactRow
-                        icon="calendar"
-                        label="Direct sow date"
-                        value={
-                            item.todayDirectSowDate && item.todayDirectSowDate !== item.directSowDate
-                                ? `${item.directSowDate} · (${item.todayDirectSowDate})`
-                                : item.directSowDate
-                        }
-                        highlight={!item.isLateStart}
-                    />
-                ) : null}
-                {item.lateStartCaveat && !item.indoorSeedDate && item.directSowDate ? (
-                    <FactRow icon="clock" label="Note" value={item.lateStartCaveat} />
-                ) : null}
-                {item.inRowSpacingIn ? <FactRow icon="maximize-2" label="In-row spacing" value={`${item.inRowSpacingIn}"`} /> : null}
-                {item.rowSpacingIn ? <FactRow icon="minimize-2" label="Row spacing" value={`${item.rowSpacingIn}"`} /> : null}
-                {item.harvestStyle ? (
-                    <FactRow icon="scissors" label="Harvest" value={item.harvestStyle} />
-                ) : item.harvestMethod ? (
-                    <FactRow icon="scissors" label="Harvest method" value={item.harvestMethod} />
-                ) : null}
-                {item.yieldLow != null && item.yieldHigh != null ? (
-                    <FactRow
-                        icon="bar-chart-2"
-                        label="Expected yield"
-                        value={
-                            item.headCountLow != null
-                                ? `${item.yieldLow}–${item.yieldHigh} lbs · ${item.headCountLow}–${item.headCountHigh} heads (${item.headWeightLb} lb avg)`
-                                : `${item.yieldLow}–${item.yieldHigh} lbs`
-                        }
-                    />
-                ) : null}
-                {item.season ? <FactRow icon="calendar" label="Season" value={item.season} /> : null}
-            </View>
-
-            {item.needsSuccession && item.successionNote ? (
-                <View style={styles.successionCallout}>
-                    <BotanicalIcon name="zap" size={13} color={Colors.accentText} style={{ marginTop: 2 }} />
-                    <Text style={styles.successionText}>{item.successionNote}</Text>
-                </View>
-            ) : null}
-
-            {item.consumptionNotes ? (
-                <View style={styles.reportNoteRow}>
-                    <BotanicalIcon name="info" size={11} color={Colors.textSecondary} style={{ marginTop: 2 }} />
-                    <Text style={styles.reportNote}>{item.consumptionNotes}</Text>
-                </View>
-            ) : null}
-        </View>
-    );
-}
-
-function MetricPill({ icon, label, value }) {
-    return (
-        <View style={styles.metricPill}>
-            <BotanicalIcon name={icon} size={14} color={Colors.primaryGreen} />
-            <Text style={styles.metricValue}>{value}</Text>
-            <Text style={styles.metricLabel}>{label}</Text>
-        </View>
-    );
-}
-
-function FactRow({ icon, label, value, highlight }) {
-    return (
-        <View style={styles.factRow}>
-            <BotanicalIcon name={icon} size={11} color={highlight ? Colors.primaryGreen : Colors.textSecondary} style={{ marginTop: 2 }} />
-            <Text style={styles.factLabel}>{label}</Text>
-            <Text style={[styles.factValue, highlight && styles.factValueHighlight]}>{value}</Text>
-        </View>
-    );
-}
 
 // ─── Labelled number input ────────────────────────────────────────────────────
 function DimInput({ label, hint, value, onChangeText, suffix = 'ft', keyboardType = 'decimal-pad', stacked = false }) {
@@ -222,7 +63,7 @@ function DimInput({ label, hint, value, onChangeText, suffix = 'ft', keyboardTyp
             </View>
             <View style={[styles.dimField, stacked && styles.dimFieldStacked]}>
                 <TextInput
-                    style={[styles.dimInput, stacked && styles.dimInputStacked]}
+                    accessibilityLabel={label + " in " + suffix} style={[styles.dimInput, stacked && styles.dimInputStacked]}
                     value={value}
                     onChangeText={onChangeText}
                     keyboardType={keyboardType}
@@ -542,74 +383,32 @@ export default function GardenSpacePlannerScreen({ navigation, route }) {
         );
     };
 
-    const HEADINGS = {
-        0: { step: 'STEP 1 OF 4', title: 'Your Location' },
-        1: { step: 'STEP 2 OF 4', title: 'Your Garden Space' },
-        2: { step: 'STEP 3 OF 4', title: 'Space Results' },
-        3: { step: 'STEP 4 OF 4', title: showReport ? 'Your Planting Plan' : 'Crops & Family' },
-    };
+    const steps = ['Location', 'Garden space', 'Space results', 'Crops and family'];
 
     const areaSqFt = (parseFloat(lengthFt) || 0) * (parseFloat(widthFt) || 0);
 
+    if (step === 3 && showReport && planResult) {
+        return (
+            <PlantingPlan crops={planResult.supported} plan={planResult} calendarProfile={gardenFarmProfile}
+                beds={spaceResult?.totalBeds ?? 0} view={viewMode} onView={setViewMode}
+                onBack={handleBack} onHome={() => navigation.popToTop()}
+                onLocation={() => { setShowReport(false); goBackward(0); }}
+                exports={[{ label: 'Export PDF', icon: 'download', action: handleExport }]} />
+        );
+    }
+
     return (
         <View style={styles.container}>
-            {/* ── Header ── */}
-            <View style={[styles.header, { paddingTop: Math.max(insets.top, 14) + Spacing.sm, flexWrap: 'wrap' }]}>
-                <TouchableOpacity
-                    style={styles.backBtn}
-                    onPress={handleBack}
-                    activeOpacity={0.75}
-                    accessibilityRole="button"
-                    accessibilityLabel="Go back"
-                >
-                    <BotanicalIcon name="chevron-left" size={22} color={Colors.cream} />
-                </TouchableOpacity>
-                <HomeLogoButton navigation={navigation} />
-                {isNarrowHeader ? (
-                    <>
-                        <View style={{ flex: 1 }} />
-                        {step === 3 && selectedIds.size > 0 && !showReport && (
-                            <View style={styles.countBadge}>
-                                <Text style={styles.countBadgeText}>{selectedIds.size}</Text>
-                            </View>
-                        )}
-                        <TouchableOpacity
-                            style={styles.feedbackBtn}
-                            onPress={() => Linking.openURL('https://tally.so/r/68WBDA')}
-                            activeOpacity={0.75}
-                        >
-                            <Text style={styles.feedbackBtnText}>Feedback</Text>
-                        </TouchableOpacity>
-                        <View style={{ width: '100%', paddingTop: Spacing.xs }}>
-                            <Text style={styles.stepLabel}>{HEADINGS[step].step}</Text>
-                            <Text style={styles.heading}>{HEADINGS[step].title}</Text>
-                        </View>
-                    </>
-                ) : (
-                    <>
-                        <View style={{ flex: 1, minWidth: 0 }}>
-                            <Text style={styles.stepLabel}>{HEADINGS[step].step}</Text>
-                            <Text style={styles.heading}>{HEADINGS[step].title}</Text>
-                        </View>
-                        {step === 3 && selectedIds.size > 0 && !showReport && (
-                            <View style={styles.countBadge}>
-                                <Text style={styles.countBadgeText}>{selectedIds.size}</Text>
-                            </View>
-                        )}
-                        <TouchableOpacity
-                            style={styles.feedbackBtn}
-                            onPress={() => Linking.openURL('https://tally.so/r/68WBDA')}
-                            activeOpacity={0.75}
-                        >
-                            <Text style={styles.feedbackBtnText}>Beta Feedback</Text>
-                        </TouchableOpacity>
-                    </>
-                )}
-            </View>
-
-            {/* ── Progress rail ── */}
-            <View style={styles.progressWrap}>
-                <StepProgressRail steps={['Location', 'Space', 'Results', 'Crops']} currentStep={step} />
+            <View style={[styles.header, { paddingTop: insets.top, paddingLeft: insets.left + 8, paddingRight: insets.right + 8 }]}>
+                <Link icon="arrow-left" label="Go back" iconOnly onPress={handleBack} />
+                <Brand navigation={navigation} small={isCompactChrome} />
+                <View style={e.flex}>
+                    <StepProgressRail compact steps={steps} currentStep={step} />
+                    <Text accessibilityRole="header" style={e.label}>{steps[step]}</Text>
+                </View>
+                {step === 3 && selectedIds.size > 0 && <Text style={e.label}>{selectedIds.size}</Text>}
+                <Link label="Feedback" icon="message-square" iconOnly={isCompactChrome}
+                    onPress={() => Linking.openURL('https://tally.so/r/68WBDA')} />
             </View>
 
             {/* ── Animated body ── */}
@@ -649,7 +448,7 @@ export default function GardenSpacePlannerScreen({ navigation, route }) {
                                     styles.presetChip,
                                     { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
                                 ]}
-                                onPress={() => goBack(0)}
+                                onPress={() => goBackward(0)}
                                 activeOpacity={0.8}
                                 accessibilityRole="button"
                                 accessibilityLabel="Add or change garden location"
@@ -704,18 +503,19 @@ export default function GardenSpacePlannerScreen({ navigation, route }) {
                             <View style={styles.divider} />
                             <Text style={styles.sectionTitle}>Bed Configuration</Text>
 
-                            <View style={styles.toggleRow}>
+                            <TouchableOpacity style={styles.toggleRow} accessibilityRole="switch"
+                                accessibilityLabel="Raised beds" accessibilityState={{checked:isRaisedBed}}
+                                aria-checked={isRaisedBed} onPress={() => setIsRaisedBed(value => !value)}>
                                 <View style={styles.dimLabel}>
-                                    <Text style={styles.dimLabelText}>Raised Beds?</Text>
-                                    <Text style={styles.dimHint}>Toggle on if using raised bed frames</Text>
+                                    <Text style={styles.dimLabelText}>Raised beds</Text>
+                                    <Text style={styles.dimHint}>Include the soil needed to fill bed frames.</Text>
                                 </View>
-                                <Switch
-                                    value={isRaisedBed}
-                                    onValueChange={setIsRaisedBed}
-                                    trackColor={{ true: Colors.primaryGreen, false: Colors.disabledBg }}
-                                    thumbColor={isRaisedBed ? Colors.cream : Colors.surface}
-                                />
-                            </View>
+                                <View style={e.line}>
+                                    <Text style={e.label}>{isRaisedBed ? 'On' : 'Off'}</Text>
+                                    <BotanicalIcon name={isRaisedBed ? 'toggle-right' : 'toggle-left'} size={24}
+                                        color={isRaisedBed ? Colors.primaryGreen : Colors.textSecondary} />
+                                </View>
+                            </TouchableOpacity>
 
                             {isRaisedBed && (
                                 <DimInput
@@ -774,11 +574,11 @@ export default function GardenSpacePlannerScreen({ navigation, route }) {
                                     <Text style={styles.dimHint}>Vertical strips running north to south</Text>
                                 </View>
                                 <View style={styles.stepper}>
-                                    <TouchableOpacity style={styles.stepperBtn} onPress={() => setNsPathCount(c => Math.max(0, c - 1))}>
+                                    <TouchableOpacity accessibilityRole="button" accessibilityLabel="Decrease north–south paths" style={styles.stepperBtn} onPress={() => setNsPathCount(c => Math.max(0, c - 1))}>
                                         <BotanicalIcon name="minus" size={14} color={Colors.cream} />
                                     </TouchableOpacity>
                                     <Text style={styles.stepperVal}>{nsPathCount}</Text>
-                                    <TouchableOpacity style={styles.stepperBtn} onPress={() => setNsPathCount(c => Math.min(6, c + 1))}>
+                                    <TouchableOpacity accessibilityRole="button" accessibilityLabel="Increase north–south paths" style={styles.stepperBtn} onPress={() => setNsPathCount(c => Math.min(6, c + 1))}>
                                         <BotanicalIcon name="plus" size={14} color={Colors.cream} />
                                     </TouchableOpacity>
                                 </View>
@@ -790,11 +590,11 @@ export default function GardenSpacePlannerScreen({ navigation, route }) {
                                     <Text style={styles.dimHint}>Horizontal strips running east to west</Text>
                                 </View>
                                 <View style={styles.stepper}>
-                                    <TouchableOpacity style={styles.stepperBtn} onPress={() => setEwPathCount(c => Math.max(0, c - 1))}>
+                                    <TouchableOpacity accessibilityRole="button" accessibilityLabel="Decrease east–west paths" style={styles.stepperBtn} onPress={() => setEwPathCount(c => Math.max(0, c - 1))}>
                                         <BotanicalIcon name="minus" size={14} color={Colors.cream} />
                                     </TouchableOpacity>
                                     <Text style={styles.stepperVal}>{ewPathCount}</Text>
-                                    <TouchableOpacity style={styles.stepperBtn} onPress={() => setEwPathCount(c => Math.min(6, c + 1))}>
+                                    <TouchableOpacity accessibilityRole="button" accessibilityLabel="Increase east–west paths" style={styles.stepperBtn} onPress={() => setEwPathCount(c => Math.min(6, c + 1))}>
                                         <BotanicalIcon name="plus" size={14} color={Colors.cream} />
                                     </TouchableOpacity>
                                 </View>
@@ -852,7 +652,7 @@ export default function GardenSpacePlannerScreen({ navigation, route }) {
                                 Add your location so planting dates (transplant &amp; seed-start) appear on your crop plan.
                             </Text>
 
-                            <View style={[styles.locationInput, locationError && { borderColor: Colors.dangerText }]}>
+                            <View dataSet={{ inputFrame: true }} style={[styles.locationInput, locationError && { borderColor: Colors.dangerText }]}>
                                 <BotanicalIcon name="map-pin" size={15} color={Colors.textSecondary} />
                                 <TextInput
                                     style={styles.locationTextInput}
@@ -1108,13 +908,13 @@ export default function GardenSpacePlannerScreen({ navigation, route }) {
                                         <Text style={styles.familyHint}>Quantities are sized to feed everyone.</Text>
                                     </View>
                                     <View style={styles.stepper}>
-                                        <TouchableOpacity style={styles.stepperBtn} onPress={() => adjustFamily(-1)}>
+                                        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Decrease family size" style={styles.stepperBtn} onPress={() => adjustFamily(-1)}>
                                             <BotanicalIcon name="minus" size={15} color={Colors.cream} />
                                         </TouchableOpacity>
                                         <Text style={styles.stepperValue}>
                                             {familySize >= MAX_GARDEN_FAMILY ? `${MAX_GARDEN_FAMILY}+` : familySize}
                                         </Text>
-                                        <TouchableOpacity style={styles.stepperBtn} onPress={() => adjustFamily(+1)}>
+                                        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Increase family size" style={styles.stepperBtn} onPress={() => adjustFamily(+1)}>
                                             <BotanicalIcon name="plus" size={15} color={Colors.cream} />
                                         </TouchableOpacity>
                                     </View>
@@ -1158,7 +958,7 @@ export default function GardenSpacePlannerScreen({ navigation, route }) {
                             }
                         />
 
-                        <View style={styles.searchRow}>
+                        <View dataSet={{ inputFrame: true }} style={styles.searchRow}>
                             <BotanicalIcon name="search" size={16} color={Colors.textSecondary} style={{ marginLeft: 12 }} />
                             <TextInput
                                 style={styles.searchInput}
@@ -1217,121 +1017,6 @@ export default function GardenSpacePlannerScreen({ navigation, route }) {
                     </View>
                 )}
 
-                {/* ══════ STEP 3 REPORT ══════ */}
-                {step === 3 && showReport && planResult && (
-                    <View style={{ flex: 1 }}>
-                        <View style={styles.summaryBar}>
-                            <SummaryCell label="Crops" value={planResult.supported.length} />
-                            <View style={styles.sumDiv} />
-                            <SummaryCell label="Family" value={familySize} />
-                        </View>
-
-                        <View style={styles.compatNote}>
-                            <Text style={styles.compatNoteText}>
-                                You have <Text style={{ fontFamily: FontFamily.sansBold, color: Colors.textPrimary }}>{spaceResult?.totalBeds ?? 0} beds</Text> available.
-                                The plan below tells you how much to grow — organizing what fits in each bed is up to you.
-                            </Text>
-                        </View>
-
-                        <ScrollView
-                            horizontal
-                            showsHorizontalScrollIndicator={false}
-                            style={styles.viewTabBarScroll}
-                            contentContainerStyle={styles.viewTabBar}
-                        >
-                            {[
-                                { id: 'cards',    label: 'Cards',    icon: 'list' },
-                                { id: 'calendar', label: 'Calendar', icon: 'calendar' },
-                                { id: 'seeds',    label: 'Seeds',    icon: 'shopping-cart' },
-                                { id: 'yield',    label: 'Yield',    icon: 'bar-chart-2' },
-                            ].map(tab => {
-                                const active = viewMode === tab.id;
-                                return (
-                                    <TouchableOpacity
-                                        key={tab.id}
-                                        style={[styles.viewTab, active && styles.viewTabActive]}
-                                        onPress={() => setViewMode(tab.id)}
-                                        activeOpacity={0.8}
-                                        accessibilityRole="tab"
-                                        accessibilityState={{ selected: active }}
-                                    >
-                                        <BotanicalIcon
-                                            name={tab.icon}
-                                            size={13}
-                                            color={active ? Colors.cream : Colors.primaryGreen}
-                                        />
-                                        <Text style={[styles.viewTabText, active && styles.viewTabTextActive]} numberOfLines={1}>
-                                            {tab.label}
-                                        </Text>
-                                    </TouchableOpacity>
-                                );
-                            })}
-                        </ScrollView>
-
-                        {viewMode === 'calendar' ? (
-                            <ActionCalendar crops={planResult.supported} gardenProfile={gardenFarmProfile} />
-                        ) : viewMode === 'seeds' ? (
-                            <SeedShoppingList crops={planResult.supported} />
-                        ) : viewMode === 'yield' ? (
-                            <YieldForecast crops={planResult.supported} />
-                        ) : (
-                            <ScrollView
-                                showsVerticalScrollIndicator={false}
-                                contentContainerStyle={{ padding: Spacing.lg, paddingBottom: 140 + insets.bottom }}
-                                style={Platform.OS === 'web' ? { overflowY: 'auto', flex: 1 } : { flex: 1 }}
-                            >
-                                <ResponsiveGrid
-                                    items={planResult.supported}
-                                    keyExtractor={(item) => item.cropId}
-                                    minItemWidth={270}
-                                    minColumns={1}
-                                    maxColumns={4}
-                                    gap={Spacing.md}
-                                    renderItem={(item) => <ReportCard item={item} />}
-                                />
-
-                                <View style={styles.disclaimer}>
-                                    <BotanicalIcon name="info" size={15} color={Colors.primaryGreen} style={{ marginTop: 2 }} />
-                                    <Text style={styles.disclaimerText}>
-                                        <Text style={{ fontFamily: FontFamily.sansBold, color: Colors.textPrimary }}>Estimates, not guarantees.</Text> Quantities are based on average household consumption and typical backyard yields. Your results will vary based on sun exposure, soil quality, seed age, climate, and how your family eats.
-                                    </Text>
-                                </View>
-
-                                <View style={styles.goodLuck}>
-                                    <View style={styles.goodLuckIcon}>
-                                        <BotanicalIcon name="sun" size={26} color={Colors.primaryGreen} />
-                                    </View>
-                                    <Text style={styles.goodLuckTitle}>Good Luck Gardening!</Text>
-                                    <Text style={styles.goodLuckSub}>Happy planting this season.</Text>
-                                </View>
-                            </ScrollView>
-                        )}
-
-                        <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, Spacing.md) }]}>
-                            <View style={{ flexDirection: 'row', gap: Spacing.sm }}>
-                                <View style={{ flex: 1 }}>
-                                    <ActionButton
-                                        label="Edit"
-                                        icon="edit-2"
-                                        variant="secondary"
-                                        onPress={() => setShowReport(false)}
-                                        fullWidth
-                                    />
-                                </View>
-                                <View style={{ flex: 2 }}>
-                                    <ActionButton
-                                        label="Export PDF"
-                                        icon="download"
-                                        variant="primary"
-                                        onPress={handleExport}
-                                        fullWidth
-                                    />
-                                </View>
-                            </View>
-                        </View>
-                    </View>
-                )}
-
             </Animated.View>
 
             <UpgradeModal
@@ -1340,15 +1025,6 @@ export default function GardenSpacePlannerScreen({ navigation, route }) {
                 onDismiss={() => setUpgradeVisible(false)}
                 onUpgrade={() => { setUpgradeVisible(false); navigation.navigate('Pricing'); }}
             />
-        </View>
-    );
-}
-
-function SummaryCell({ label, value }) {
-    return (
-        <View style={styles.sumCell}>
-            <Text style={styles.sumValue}>{value}</Text>
-            <Text style={styles.sumLabel}>{label}</Text>
         </View>
     );
 }
@@ -1363,71 +1039,9 @@ const styles = StyleSheet.create({
 
     // ── Header ────────────────────────────────────────────────────────────────
     header: {
-        backgroundColor: Colors.primaryGreen,
-        paddingHorizontal: Spacing.lg,
-        paddingBottom: Spacing.md,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: Spacing.sm,
-        borderBottomWidth: 1,
-        borderBottomColor: Colors.deepForest,
-    },
-    backBtn: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: 'rgba(245,245,220,0.12)',
-        borderWidth: 1,
-        borderColor: 'rgba(245,245,220,0.22)',
-    },
-    stepLabel: {
-        ...TypeScale.eyebrow,
-        color: Colors.warmTan,
-        fontSize: 10,
-    },
-    heading: {
-        fontFamily: FontFamily.display,
-        fontSize: 22,
-        lineHeight: 28,
-        color: Colors.cream,
-    },
-    countBadge: {
-        backgroundColor: Colors.accentBg,
-        minWidth: 28,
-        height: 28,
-        borderRadius: 14,
-        paddingHorizontal: 8,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    countBadgeText: {
-        color: Colors.textInverse,
-        fontFamily: FontFamily.sansBold,
-        fontSize: 12,
-        fontVariant: ['tabular-nums'],
-    },
-    feedbackBtn: {
-        backgroundColor: 'rgba(245,245,220,0.14)',
-        paddingHorizontal: 10,
-        paddingVertical: 6,
-        borderRadius: Radius.full,
-        borderWidth: 1,
-        borderColor: 'rgba(245,245,220,0.24)',
-    },
-    feedbackBtnText: {
-        fontFamily: FontFamily.sansSemiBold,
-        fontSize: 11,
-        color: Colors.cream,
-    },
-
-    progressWrap: {
-        backgroundColor: Colors.surface,
-        paddingHorizontal: Spacing.lg,
-        paddingVertical: Spacing.sm,
-        borderBottomWidth: 1,
-        borderBottomColor: Colors.borderDecorative,
+        backgroundColor: Colors.surface, paddingBottom: 4, flexDirection: 'row',
+        alignItems:'center', gap:8, minHeight:60,
+        borderBottomWidth:1, borderBottomColor:Colors.borderDecorative,
     },
 
     narrowInner: {
@@ -1439,7 +1053,7 @@ const styles = StyleSheet.create({
 
     // ── Step 1 form ───────────────────────────────────────────────────────────
     formScroll: {
-        paddingHorizontal: Spacing.lg,
+        paddingHorizontal: 16,
         paddingTop: Spacing.lg,
     },
     sectionTitle: {
@@ -1508,7 +1122,7 @@ const styles = StyleSheet.create({
     dimFieldStacked: {
         width: '100%',
     },
-    dimInput: {
+    dimInput: { minHeight:44,
         fontFamily: FontFamily.sansBold,
         fontSize: 16,
         color: Colors.primaryGreen,
@@ -1545,10 +1159,10 @@ const styles = StyleSheet.create({
         color: Colors.textSecondary,
     },
     presetChip: {
-        minHeight: 36,
+        minHeight: 44,
         paddingHorizontal: 12,
         paddingVertical: 6,
-        borderRadius: Radius.full,
+        borderRadius: Radius.control,
         borderWidth: 1.5,
         borderColor: Colors.borderControl,
         backgroundColor: Colors.surface,
@@ -1600,9 +1214,9 @@ const styles = StyleSheet.create({
         gap: Spacing.sm,
     },
     stepperBtn: {
-        width: 34,
-        height: 34,
-        borderRadius: 17,
+        width: 44,
+        height: 44,
+        borderRadius: 8,
         backgroundColor: Colors.primaryGreen,
         alignItems: 'center',
         justifyContent: 'center',
@@ -1617,10 +1231,10 @@ const styles = StyleSheet.create({
     },
 
     segRow: { flexDirection: 'row', gap: 6 },
-    segBtn: {
+    segBtn: { minWidth:44, minHeight:44, justifyContent:"center", alignItems:"center",
         paddingVertical: 8,
         paddingHorizontal: 14,
-        borderRadius: Radius.full,
+        borderRadius: Radius.control,
         borderWidth: 1.5,
         borderColor: Colors.borderControl,
         backgroundColor: Colors.canvas,
@@ -1683,7 +1297,7 @@ const styles = StyleSheet.create({
         paddingVertical: 6,
         gap: 8,
     },
-    locationTextInput: {
+    locationTextInput: { minHeight:44,
         flex: 1,
         fontFamily: FontFamily.sansRegular,
         fontSize: 16,
@@ -1693,8 +1307,8 @@ const styles = StyleSheet.create({
     locationGoBtn: {
         backgroundColor: Colors.primaryGreen,
         borderRadius: Radius.sm,
-        width: 36,
-        height: 36,
+        width: 44,
+        height: 44,
         alignItems: 'center',
         justifyContent: 'center',
     },
@@ -1712,7 +1326,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: Spacing.md,
         paddingVertical: 9,
         borderWidth: 1,
-        borderColor: 'rgba(35,83,39,0.2)',
+        borderColor: Colors.borderControl,
     },
     zoneBadgeText: {
         fontFamily: FontFamily.sansSemiBold,
@@ -1730,7 +1344,7 @@ const styles = StyleSheet.create({
         gap: 6,
         paddingVertical: 4,
     },
-    zoneChip: {
+    zoneChip: { minWidth:44, minHeight:44, justifyContent:"center", alignItems:"center",
         paddingHorizontal: 11,
         paddingVertical: 6,
         borderRadius: Radius.sm,
@@ -1914,7 +1528,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        minHeight: 42,
+        minHeight: 44,
         paddingHorizontal: Spacing.md,
         paddingVertical: 8,
         backgroundColor: Colors.surface,
@@ -2022,7 +1636,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: Spacing.sm + 2,
         paddingVertical: 7,
         borderWidth: 1,
-        borderColor: 'rgba(153,64,0,0.18)',
+        borderColor: Colors.accentText,
     },
     zoneBadgeStep3AbsentText: {
         fontFamily: FontFamily.sansMedium,
@@ -2061,7 +1675,7 @@ const styles = StyleSheet.create({
         borderWidth: 1.5,
         borderColor: Colors.borderControl,
     },
-    searchInput: {
+    searchInput: { minHeight:44,
         flex: 1,
         paddingHorizontal: Spacing.sm,
         paddingVertical: 10,
@@ -2072,232 +1686,6 @@ const styles = StyleSheet.create({
     grid: {
         paddingHorizontal: Spacing.lg,
         paddingTop: Spacing.xs,
-    },
-
-    // ── Step 3 Report ─────────────────────────────────────────────────────────
-    summaryBar: {
-        flexDirection: 'row',
-        backgroundColor: Colors.deepForest,
-        paddingVertical: Spacing.sm + 2,
-        paddingHorizontal: Spacing.md,
-        justifyContent: 'space-around',
-        alignItems: 'center',
-    },
-    sumCell: { alignItems: 'center', flex: 1 },
-    sumValue: {
-        fontFamily: FontFamily.sansBold,
-        fontSize: 18,
-        color: Colors.cream,
-        fontVariant: ['tabular-nums'],
-    },
-    sumLabel: {
-        ...TypeScale.eyebrow,
-        fontSize: 9,
-        color: Colors.warmTan,
-        letterSpacing: 0.8,
-    },
-    sumDiv: { width: 1, height: 28, backgroundColor: 'rgba(245,245,220,0.2)' },
-    compatNote: {
-        backgroundColor: Colors.inset,
-        paddingHorizontal: Spacing.lg,
-        paddingVertical: Spacing.sm,
-        borderBottomWidth: 1,
-        borderBottomColor: Colors.borderDecorative,
-    },
-    compatNoteText: {
-        fontFamily: FontFamily.sansRegular,
-        fontSize: 12,
-        color: Colors.textSecondary,
-        lineHeight: 17,
-    },
-
-    viewTabBarScroll: {
-        flexGrow: 0,
-        flexShrink: 0,
-        borderBottomWidth: 1,
-        borderBottomColor: Colors.borderDecorative,
-        backgroundColor: Colors.surface,
-    },
-    viewTabBar: {
-        flexDirection: 'row',
-        flexGrow: 1,
-        paddingHorizontal: Spacing.md,
-        paddingVertical: 10,
-        gap: 8,
-        alignItems: 'center',
-    },
-    viewTab: {
-        flexGrow: 1,
-        flexShrink: 0,
-        flexDirection: 'row',
-        gap: 5,
-        minHeight: 40,
-        paddingVertical: 9,
-        paddingHorizontal: 14,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderRadius: Radius.md,
-        borderWidth: 1.5,
-        borderColor: Colors.borderDecorative,
-        backgroundColor: Colors.canvas,
-    },
-    viewTabActive: {
-        backgroundColor: Colors.primaryGreen,
-        borderColor: Colors.primaryGreen,
-    },
-    viewTabText: {
-        fontFamily: FontFamily.sansSemiBold,
-        fontSize: 12,
-        color: Colors.primaryGreen,
-    },
-    viewTabTextActive: { color: Colors.cream },
-
-    reportCard: {
-        backgroundColor: Colors.surface,
-        borderRadius: Radius.lg,
-        overflow: 'hidden',
-        borderWidth: 1,
-        borderColor: Colors.borderDecorative,
-        ...Elevation.card,
-    },
-    reportCardHeader: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: Spacing.sm,
-        backgroundColor: Colors.primaryGreen,
-        paddingVertical: Spacing.sm + 2,
-        paddingHorizontal: Spacing.md,
-    },
-    reportCropImg: { width: 38, height: 38, borderRadius: Radius.sm },
-    reportEmoji: { fontSize: 28 },
-    reportCropName: {
-        fontFamily: FontFamily.sansBold,
-        fontSize: 15,
-        color: Colors.cream,
-    },
-    reportVariety: {
-        fontFamily: FontFamily.sansMedium,
-        fontSize: 11,
-        color: Colors.warmTan,
-        marginTop: 1,
-    },
-    reportMetrics: {
-        flexDirection: 'row',
-        justifyContent: 'space-around',
-        paddingVertical: 10,
-        paddingHorizontal: Spacing.sm,
-        backgroundColor: Colors.inset,
-    },
-    metricPill: { alignItems: 'center', flex: 1, gap: 2 },
-    metricValue: {
-        fontFamily: FontFamily.sansBold,
-        fontSize: 15,
-        color: Colors.primaryGreen,
-        fontVariant: ['tabular-nums'],
-    },
-    metricLabel: {
-        fontFamily: FontFamily.sansSemiBold,
-        fontSize: 9,
-        color: Colors.textSecondary,
-        textTransform: 'uppercase',
-        letterSpacing: 0.5,
-        textAlign: 'center',
-    },
-    reportDivider: { height: 1, backgroundColor: Colors.borderDecorative },
-    reportFacts: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm + 2, gap: 5 },
-    factRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
-    factLabel: {
-        fontFamily: FontFamily.sansRegular,
-        fontSize: 12,
-        color: Colors.textSecondary,
-        flex: 1,
-    },
-    factValue: {
-        fontFamily: FontFamily.sansSemiBold,
-        fontSize: 12,
-        color: Colors.textPrimary,
-        textAlign: 'right',
-        flexShrink: 1,
-        maxWidth: '58%',
-        fontVariant: ['tabular-nums'],
-    },
-    factValueHighlight: { color: Colors.primaryGreen },
-    reportNoteRow: {
-        flexDirection: 'row',
-        alignItems: 'flex-start',
-        gap: 6,
-        paddingHorizontal: Spacing.md,
-        paddingBottom: Spacing.md,
-    },
-    reportNote: {
-        flex: 1,
-        fontFamily: FontFamily.sansRegular,
-        fontSize: 11,
-        color: Colors.textSecondary,
-        lineHeight: 16,
-    },
-    successionCallout: {
-        flexDirection: 'row',
-        alignItems: 'flex-start',
-        gap: 8,
-        backgroundColor: Colors.accentSoft,
-        borderLeftWidth: 3,
-        borderLeftColor: Colors.accentBg,
-        marginHorizontal: Spacing.md,
-        marginBottom: Spacing.sm,
-        borderRadius: Radius.sm,
-        paddingVertical: 8,
-        paddingHorizontal: 10,
-    },
-    successionText: {
-        flex: 1,
-        fontFamily: FontFamily.sansRegular,
-        fontSize: 11,
-        color: Colors.accentText,
-        lineHeight: 16,
-    },
-
-    disclaimer: {
-        flexDirection: 'row',
-        alignItems: 'flex-start',
-        gap: Spacing.sm,
-        marginTop: Spacing.lg,
-        padding: Spacing.md,
-        backgroundColor: Colors.inset,
-        borderRadius: Radius.md,
-        borderLeftWidth: 3,
-        borderLeftColor: Colors.primaryGreen,
-    },
-    disclaimerText: {
-        flex: 1,
-        fontFamily: FontFamily.sansRegular,
-        fontSize: 12,
-        color: Colors.textSecondary,
-        lineHeight: 18,
-    },
-    goodLuck: {
-        alignItems: 'center',
-        paddingVertical: Spacing.xl,
-        gap: Spacing.xs + 2,
-    },
-    goodLuckIcon: {
-        width: 56,
-        height: 56,
-        borderRadius: 28,
-        backgroundColor: Colors.selectedBg,
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginBottom: Spacing.xs,
-    },
-    goodLuckTitle: {
-        fontFamily: FontFamily.display,
-        fontSize: 24,
-        color: Colors.primaryGreen,
-    },
-    goodLuckSub: {
-        fontFamily: FontFamily.sansRegular,
-        fontSize: 14,
-        color: Colors.textSecondary,
     },
 
     footer: {

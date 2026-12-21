@@ -38,9 +38,13 @@ await test('BotanicalIcon self-hosts Feather.ttf from assets/fonts (no node_modu
     assert.ok(app.includes("feather: require('./assets/fonts/Feather.ttf')"), 'App.js must preload self-hosted feather font');
 });
 
-await test('SharedCropCard uses framed #F3EFE6 photographic well and top-right check badge', () => {
+await test('SharedCropCard uses shared framed photographic well and top-right check badge', async () => {
     const src = read('src/components/SharedCropCard.js');
-    assert.ok(src.includes("backgroundColor: '#F3EFE6'"), 'Must use neutral parchment photographic well');
+    const photo = read('src/components/ui/CropPhoto.js');
+    assert.ok(src.includes('<CropPhoto cropId={crop.id} wide'));
+    assert.ok(photo.includes('backgroundColor: C.photoWell') && photo.includes('borderColor: C.borderDecorative'));
+    assert.ok(photo.includes('resizeMode="contain"') && photo.includes('onError='));
+    assert.equal((await import('../src/theme/planColors.js')).Colors.photoWell, '#FFFFFF');
     assert.ok(src.includes('selectedBadge'), 'Must render top-right check badge');
     assert.equal(src.includes('chosenOverlay'), false, 'Must remove heavy full-card selection veil');
     assert.ok(src.includes('useReducedMotion()'), 'Must respect reduced motion');

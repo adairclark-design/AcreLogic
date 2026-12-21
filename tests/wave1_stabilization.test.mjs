@@ -103,6 +103,21 @@ function read(rel) {
     fs.writeFileSync(tmpMod, pSrc, 'utf8');
     try {
         const p = await import(`file://${tmpMod}?t=${Date.now()}`);
+        // Identical bed names across farms must not mix new logs or discard old ones.
+        localStorage.setItem('acrelogic_journal_entries', JSON.stringify([
+            { id: 'legacy', text: 'unassigned' },
+            { id: 'other', planId: 'planB', bedTag: 'North - Bed 1', text: 'second' },
+        ]));
+        const note = p.saveJournalEntry({ planId: 'planA', bedTag: 'North - Bed 1', text: 'first' });
+        assert.deepEqual(p.loadJournalEntries('planA').map(e => e.text), ['first', 'unassigned']);
+        assert.deepEqual(p.loadJournalEntries('planB').map(e => e.text), ['unassigned', 'second']);
+        p.deleteJournalEntry(note.id);
+        assert.deepEqual(p.loadJournalEntries().map(e => e.id), ['legacy', 'other']);
+        p.saveActualHarvest({ planId: 'planA', bedNum: 1, cropName: 'Leeks', actualLbs: 8 });
+        assert.equal(p.loadActualHarvests('planA')[0].actualLbs, 8);
+        assert.deepEqual(p.loadActualHarvests('planB'), []);
+        assert.equal(p.loadActualHarvests().length, 1);
+
         // Seed 2 plans, blocks, beds, plan crops, polygons, prefs, revenue goal, active tier
         p.saveFarmProfile({ address: 'Draft' });
         p.saveBedSuccessions({ 1: [] });

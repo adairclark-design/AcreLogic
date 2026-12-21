@@ -1,3 +1,7 @@
+import { Inspector } from '../components/ui/Spatial';
+import { Link, e } from '../components/ui/Entry';
+import { m } from '../components/ui/Market';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 /**
  * BedMapScreen — Visual Field Map
  * ════════════════════════════════
@@ -9,10 +13,10 @@
  */
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
-    View, Text, StyleSheet, TouchableOpacity, ScrollView,
+    View, Text, StyleSheet, TouchableOpacity, ScrollView, TextInput,
     Animated, Platform, ActivityIndicator, useWindowDimensions, Image as RNImage,
 } from 'react-native';
-import { Colors, Typography, FontFamily, TypeScale, Spacing, Radius, Elevation, NATIVE_DRIVER } from '../theme';
+import { PlanColors as Colors, Typography, FontFamily, TypeScale, Spacing, Radius, Elevation, NATIVE_DRIVER } from '../theme';
 import { BotanicalIcon } from '../components/ui';
 import CROP_IMAGES from '../data/cropImages';
 import { getCropsForWindow } from '../services/database';
@@ -28,30 +32,30 @@ const TRAY_H = 160; // approximate crop palette tray height
 // ─── Crop color palette (same as BedWorkspaceScreen) ─────────────────────────
 // 24 visually-distinct colors — no two crops in this DB will share a color
 const CROP_COLORS = [
-    { bg: '#C8E6C9', text: '#1B5E20' }, // 0  deep green
-    { bg: '#FFF9C4', text: '#F57F17' }, // 1  warm yellow
-    { bg: '#FFCCBC', text: '#BF360C' }, // 2  salmon
-    { bg: '#B2EBF2', text: '#006064' }, // 3  teal
-    { bg: '#D7CCC8', text: '#4E342E' }, // 4  taupe
-    { bg: '#F8BBD0', text: '#880E4F' }, // 5  rose
-    { bg: '#DCEDC8', text: '#33691E' }, // 6  lime green
-    { bg: '#FFE082', text: '#E65100' }, // 7  amber
-    { bg: '#B3E5FC', text: '#01579B' }, // 8  sky blue
-    { bg: '#E1BEE7', text: '#4A148C' }, // 9  lavender
-    { bg: '#F0F4C3', text: '#827717' }, // 10 chartreuse (replaces duplicate salmon)
-    { bg: '#C8F7C5', text: '#145A32' }, // 11 mint
-    { bg: '#F5CBA7', text: '#784212' }, // 12 peach
-    { bg: '#D5DBDB', text: '#2C3E50' }, // 13 silver
-    { bg: '#FFDCE5', text: '#880E4F' }, // 14 blush
-    { bg: '#E8D5C4', text: '#5D4037' }, // 15 tan
-    { bg: '#C5E1A5', text: '#33691E' }, // 16 sage
-    { bg: '#80CBC4', text: '#004D40' }, // 17 seafoam
-    { bg: '#FFAB91', text: '#BF360C' }, // 18 coral
-    { bg: '#CE93D8', text: '#4A148C' }, // 19 purple
-    { bg: '#A5D6A7', text: '#1B5E20' }, // 20 forest
-    { bg: '#FFF59D', text: '#F57F17' }, // 21 lemon
-    { bg: '#90CAF9', text: '#0D47A1' }, // 22 periwinkle
-    { bg: '#BCAAA4', text: '#3E2723' }, // 23 mauve
+    { bg: Colors.successBg, text: Colors.successText }, // 0  deep green
+    { bg: Colors.warningBg, text: Colors.warningText }, // 1  warm yellow
+    { bg: Colors.accentSoft, text: Colors.accentText }, // 2  salmon
+    { bg: Colors.infoBg, text: Colors.infoText }, // 3  teal
+    { bg: Colors.borderDecorative, text: Colors.accentText }, // 4  taupe
+    { bg: Colors.dangerBg, text: Colors.dangerText }, // 5  rose
+    { bg: Colors.successBg, text: Colors.successText }, // 6  lime green
+    { bg: Colors.warningBg, text: Colors.accentText }, // 7  amber
+    { bg: Colors.infoBg, text: Colors.infoText }, // 8  sky blue
+    { bg: Colors.infoBg, text: Colors.buy }, // 9  lavender
+    { bg: Colors.warningBg, text: Colors.warningText }, // 10 chartreuse (replaces duplicate salmon)
+    { bg: Colors.successBg, text: Colors.successText }, // 11 mint
+    { bg: Colors.accentSoft, text: Colors.accentText }, // 12 peach
+    { bg: Colors.borderDecorative, text: Colors.infoText }, // 13 silver
+    { bg: Colors.dangerBg, text: Colors.dangerText }, // 14 blush
+    { bg: Colors.accentSoft, text: Colors.accentText }, // 15 tan
+    { bg: Colors.successBg, text: Colors.successText }, // 16 sage
+    { bg: Colors.infoText, text: Colors.successText }, // 17 seafoam
+    { bg: Colors.accentSoft, text: Colors.accentText }, // 18 coral
+    { bg: Colors.infoBg, text: Colors.buy }, // 19 purple
+    { bg: Colors.successBg, text: Colors.successText }, // 20 forest
+    { bg: Colors.warningBg, text: Colors.warningText }, // 21 lemon
+    { bg: Colors.infoBg, text: Colors.infoText }, // 22 periwinkle
+    { bg: Colors.borderControl, text: Colors.dangerText }, // 23 mauve
 ];
 
 function cropColor(cropId) {
@@ -81,14 +85,15 @@ const BedTile = ({ bedNum, successions, selected, pendingCrop, lastSeason, onPre
         ? Math.max(0, Math.round((new Date(lastSucc.end_date) - new Date()) / 86400000))
         : null;
 
-    const pendingHint = (isPhone || Platform.OS !== 'web') ? 'Tap to plant' : '⬇ Drop here';
+    const pendingHint = (isPhone || Platform.OS !== 'web') ? 'Tap to plant' : 'Drop here';
 
     return (
         <TouchableOpacity
+            accessibilityRole="button" accessibilityLabel={"Bed "+bedNum}
             style={[
                 styles.bedTile,
                 isPhone && styles.bedTilePhone,
-                color && { backgroundColor: color.bg + '55', borderColor: color.text + '33' },
+                color && { backgroundColor: Colors.surface, borderColor: Colors.borderControl },
                 isPending && styles.bedTilePending,
             ]}
             onPress={() => onPress(bedNum)}
@@ -98,7 +103,7 @@ const BedTile = ({ bedNum, successions, selected, pendingCrop, lastSeason, onPre
             {...webProps}
         >
             {/* Bed number + remaining days (reserve right padding for explicit note/clear icon buttons) */}
-            <View style={[styles.bedTileHeader, { paddingRight: hasCrops ? 78 : 40 }]}>
+            <View style={[styles.bedTileHeader, { paddingRight: hasCrops ? 96 : 44 }]}>
                 <Text style={[styles.bedTileNum, color && { color: color.text }]} numberOfLines={1}>Bed {bedNum}</Text>
                 {frostFreeRemaining !== null && (
                     <Text style={[styles.bedTileRemaining, frostFreeRemaining < 30 && styles.bedTileRemainingLow]}>
@@ -117,8 +122,8 @@ const BedTile = ({ bedNum, successions, selected, pendingCrop, lastSeason, onPre
                                     {s.crop_name}
                                 </Text>
                                 {s.dtm ? (
-                                    <Text style={[styles.bedChipMeta, { color: c2.text + 'BB' }]}>
-                                        {s.dtm}d · {s.variety ?? ''}
+                                    <Text style={[styles.bedChipMeta, { color: Colors.textSecondary }]}>
+                                        {s.dtm}d{s.variety ? ' · '+s.variety : ''}
                                     </Text>
                                 ) : null}
                             </View>
@@ -149,9 +154,10 @@ const CropCard = ({ crop, selected, onPress, onDragStart }) => {
 
     return (
         <TouchableOpacity
+            accessibilityRole="button" accessibilityLabel={crop.name} accessibilityState={{ selected }}
             style={[
                 styles.cropCard,
-                { backgroundColor: color.bg, borderColor: color.text + '60' },
+                { backgroundColor: color.bg, borderColor: color.text },
                 selected && styles.cropCardSelected,
             ]}
             onPress={() => onPress(crop)}
@@ -164,7 +170,7 @@ const CropCard = ({ crop, selected, onPress, onDragStart }) => {
                     style={styles.cropCardImage}
                     resizeMode="cover"
                 />
-                : <Text style={styles.cropCardEmoji}>{crop.emoji ?? '🌱'}</Text>
+                : <Text style={styles.cropCardEmoji}>{(crop.name || 'Crop').slice(0, 1)}</Text>
             }
             <Text style={[styles.cropCardName, { color: color.text }]} numberOfLines={2}>{crop.name}</Text>
             <Text style={[styles.cropCardDtm, { color: color.text }]}>{crop.dtm}d</Text>
@@ -206,29 +212,12 @@ export default function BedMapScreen({ navigation, route }) {
 
     const [noteBed, setNoteBed] = useState(null); // null = modal closed
 
-    // Web scroll: inject a small CSS override that forces the React Navigation
-    // screen wrapper (which has flex-shrink:0) to allow the page to scroll,
-    // and fixes the tray using position:fixed viewport anchoring.
-    const { width: winW, height: winH } = useWindowDimensions();
+    const safe = useSafeAreaInsets();
+    const { width:winW } = useWindowDimensions();
     const isPhone = winW < 600;
-    const isLandscape = winW > winH && winH < 520;
-    const [trayCollapsed, setTrayCollapsed] = useState(false);
-
-    useEffect(() => {
-        if (isLandscape) setTrayCollapsed(true);
-    }, [isLandscape]);
-
-    useEffect(() => {
-        if (Platform.OS !== 'web') return;
-        const style = document.createElement('style');
-        style.id = 'bedmap-web-fix';
-        style.textContent = `
-            /* Fix tray to bottom via CSS (RNW doesn't support position:'fixed' as a JS style) */
-            #bedmap-tray { position: fixed !important; bottom: 0 !important; left: 0 !important; right: 0 !important; }
-        `;
-        document.head.appendChild(style);
-        return () => { const el = document.getElementById('bedmap-web-fix'); if (el) el.remove(); };
-    }, []);
+    const compact = winW < 900;
+    const [paletteOpen, setPaletteOpen] = useState(false);
+    const [query, setQuery] = useState('');
 
     const [bedSuccessions, setBedSuccessions] = useState(initialSuccessions);
     const [availableCrops, setAvailableCrops] = useState([]);
@@ -239,9 +228,6 @@ export default function BedMapScreen({ navigation, route }) {
     const [hasChanges, setHasChanges] = useState(false);
     const [rotationHistory, setRotationHistory] = useState({});
 
-    const trayAnim = useRef(new Animated.Value(200)).current;
-    const statusOpacity = useRef(new Animated.Value(1)).current;
-
     useEffect(() => {
         loadCrops();
         const history = loadRotationHistory();
@@ -250,10 +236,6 @@ export default function BedMapScreen({ navigation, route }) {
         if (years.length > 0) {
             setRotationHistory(history[years[years.length - 1]] ?? {});
         }
-        Animated.spring(trayAnim, {
-            toValue: 0, tension: 55, friction: 11,
-            useNativeDriver: NATIVE_DRIVER,
-        }).start();
     }, []);
 
     const loadCrops = async () => {
@@ -272,20 +254,13 @@ export default function BedMapScreen({ navigation, route }) {
         }
     };
 
-    const flashStatus = (msg) => {
-        setStatusMsg(msg);
-        Animated.sequence([
-            Animated.timing(statusOpacity, { toValue: 1, duration: 0, useNativeDriver: NATIVE_DRIVER }),
-            Animated.timing(statusOpacity, { toValue: 0.3, duration: 2000, useNativeDriver: NATIVE_DRIVER }),
-            Animated.timing(statusOpacity, { toValue: 1, duration: 500, useNativeDriver: NATIVE_DRIVER }),
-        ]).start();
-    };
+    const flashStatus = setStatusMsg;
 
     const handleSelectCrop = useCallback((crop) => {
         setSelectedCrop(prev => prev?.id === crop.id ? null : crop);
-        flashStatus(`"${crop.name}" selected — tap a bed to plant it`);
+        setPaletteOpen(false);
+        flashStatus('Tap a bed to plant. Choose Done to stop.');
     }, []);
-
     const handleBedPress = useCallback(async (bedNum, cropOverride = null) => {
         const cropToPlant = cropOverride ?? selectedCrop;
         if (!cropToPlant) {
@@ -339,7 +314,7 @@ export default function BedMapScreen({ navigation, route }) {
             setBedSuccessions(nextState);
             persistBedMap(nextState);
             setHasChanges(true);
-            flashStatus(`✓ ${cropToPlant.name} planted in Bed ${bedNum} — tap more beds or Done`);
+            flashStatus(`${cropToPlant.name} planted in Bed ${bedNum} — tap more beds or Done`);
 
         } catch (err) {
             console.error('[BedMap] plant error:', err);
@@ -380,60 +355,41 @@ export default function BedMapScreen({ navigation, route }) {
         flashStatus(`Bed ${bedNum} cleared`);
     }, [bedSuccessions, persistBedMap]);
 
-    const beds = Array.from({ length: 8 }, (_, i) => i + 1);
-
+    const beds = Array.from({ length: Number(block?.bedCount) || 8 }, (_, i) => i + 1);
+    const palette = <>
+        <TextInput style={e.field} accessibilityLabel="Search crops" placeholder="Search crops" placeholderTextColor={Colors.textMuted}
+            value={query} onChangeText={setQuery} />
+        {loadingCrops && <ActivityIndicator color={Colors.primaryGreen} />}
+        <View style={styles.choices}>
+            {availableCrops.filter(crop => [crop.name,crop.variety].join(' ').toLowerCase().includes(query.trim().toLowerCase())).map(crop =>
+                <CropCard key={crop.id} crop={crop} selected={selectedCrop?.id === crop.id} onPress={handleSelectCrop} onDragStart={handleSelectCrop} />)}
+        </View>
+        {!loadingCrops && !availableCrops.length && <Text style={e.body}>No crops available for this window.</Text>}
+    </>;
     return (
-        <View style={styles.container}>
-            {/* Header */}
-            <View style={styles.header}>
-                <TouchableOpacity style={styles.backBtn} onPress={handleSaveAndBack}>
-                    <BotanicalIcon name="chevron-left" size={24} color={Colors.cream} />
-                </TouchableOpacity>
-                <HomeLogoButton navigation={navigation} />
-                <View style={styles.headerText}>
-                    <Text style={styles.stepLabel}>FARM MAP</Text>
-                    <Text style={styles.heading}>Visual Field Designer</Text>
+        <View style={[m.page,{paddingTop:safe.top,paddingBottom:safe.bottom,paddingLeft:safe.left,paddingRight:safe.right}]}>
+            <View style={[m.toolbar,styles.top]}>
+                <Link icon="arrow-left" iconOnly label="Save and return" onPress={handleSaveAndBack} />
+                <View style={e.flex}>
+                    <Text style={e.title}>Bed map</Text>
+                    <Text style={e.caption}>{beds.length} beds · {block?.pathwayWidthFt ?? 4} ft paths</Text>
                 </View>
-                {hasChanges && (
-                    <TouchableOpacity style={styles.saveBtn} onPress={handleSaveAndBack}>
-                        <Text style={styles.saveBtnText}>Save</Text>
-                        <BotanicalIcon name="arrow-right" size={14} color={Colors.textInverse} />
-                    </TouchableOpacity>
-                )}
+                {compact && <Link label="Crops" icon="grid" onPress={() => setPaletteOpen(true)} />}
+                <Link label="Save" onPress={handleSaveAndBack} />
             </View>
-
-            {/* Sticky multi-bed Tap-to-Plant banner */}
-            {selectedCrop ? (
-                <View style={styles.plantingBanner}>
-                    <Text style={styles.plantingBannerText} numberOfLines={2}>
-                        Planting: {selectedCrop.name} — Tap beds to assign
-                    </Text>
-                    <TouchableOpacity
-                        style={styles.plantingDoneBtn}
-                        onPress={() => setSelectedCrop(null)}
-                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                    >
-                        <Text style={styles.plantingDoneText}>Done</Text>
-                    </TouchableOpacity>
-                </View>
-            ) : (
-                <Animated.View style={[styles.statusBar, { opacity: statusOpacity }]}>
-                    <Text style={styles.statusText}>{statusMsg}</Text>
-                </Animated.View>
-            )}
-
-            {/* Farm grid — scrollable on all platforms */}
-            <ScrollView
-                style={styles.mapArea}
-                contentContainerStyle={[
-                    styles.mapContent,
-                    { paddingBottom: trayCollapsed ? 96 : (isLandscape ? 170 : 240) },
-                ]}
-                showsVerticalScrollIndicator={false}
-            >
-                <View style={styles.pathRow}>
-                    <Text style={styles.pathLabel}>← 4 ft path →</Text>
-                </View>
+            <View style={styles.split}>
+                {!compact && <ScrollView style={styles.palette} keyboardShouldPersistTaps="handled" contentContainerStyle={e.stack}>
+                    <Text style={e.label}>Crop palette</Text>{palette}
+                </ScrollView>}
+                <View style={e.flex}>
+                    <View style={e.row}>
+                        <View style={e.flex}>
+                            {selectedCrop && <Text style={e.label}>Planting · {selectedCrop.name}</Text>}
+                            <Text accessibilityLiveRegion="polite" style={e.body}>{statusMsg}</Text>
+                        </View>
+                        {!!selectedCrop && <Link label="Done" icon="check" onPress={() => {setSelectedCrop(null);setStatusMsg('Select another crop to plant.');}} />}
+                    </View>
+                    <ScrollView contentContainerStyle={styles.mapContent}>
                 <View style={styles.bedGrid}>
                     {beds.map(bedNum => (
                         <View key={bedNum} style={[styles.bedWrapper, isPhone && styles.bedWrapperPhone]}>
@@ -452,7 +408,6 @@ export default function BedMapScreen({ navigation, route }) {
                                 <TouchableOpacity
                                     style={styles.noteBtn}
                                     onPress={() => setNoteBed(bedNum)}
-                                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                                     accessibilityLabel={`Add note for Bed ${bedNum}`}
                                 >
                                     <BotanicalIcon name="edit-3" size={14} color={Colors.primaryGreen} />
@@ -461,7 +416,6 @@ export default function BedMapScreen({ navigation, route }) {
                                     <TouchableOpacity
                                         style={styles.clearBtn}
                                         onPress={() => handleClearBed(bedNum)}
-                                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                                         accessibilityLabel={`Clear Bed ${bedNum}`}
                                     >
                                         <BotanicalIcon name="x" size={14} color={Colors.dangerText} />
@@ -476,72 +430,13 @@ export default function BedMapScreen({ navigation, route }) {
                         </View>
                     ))}
                 </View>
-                <View style={styles.legend}>
-                    <Text style={styles.legendText}>● Planned  ○ Empty  {selectedCrop ? `  ✦ Planting: ${selectedCrop.name}` : ''}</Text>
+                    </ScrollView>
                 </View>
-            </ScrollView>
-
-            {/* Crop palette tray — nativeID lets CSS inject position:fixed on web */}
-            <Animated.View
-                nativeID="bedmap-tray"
-                style={[
-                    styles.tray,
-                    isLandscape && styles.trayLandscape,
-                    trayCollapsed && styles.trayCollapsed,
-                    Platform.OS !== 'web' && { transform: [{ translateY: trayAnim }] },
-                ]}
-            >
-                <TouchableOpacity
-                    style={styles.trayHeader}
-                    onPress={() => setTrayCollapsed(c => !c)}
-                    activeOpacity={0.8}
-                >
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <BotanicalIcon name="feather" size={14} color={Colors.primaryGreen} />
-                        <Text style={styles.trayTitle}>
-                            Crop Palette {selectedCrop ? `· ${selectedCrop.name}` : ''}
-                        </Text>
-                    </View>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                        {selectedCrop && (
-                            <TouchableOpacity
-                                onPress={(e) => { e?.stopPropagation?.(); setSelectedCrop(null); }}
-                                style={styles.cancelSelect}
-                                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                            >
-                                <Text style={styles.cancelSelectText}>Done</Text>
-                            </TouchableOpacity>
-                        )}
-                        <View style={styles.trayToggleBtn}>
-                            <BotanicalIcon
-                                name={trayCollapsed ? 'chevron-up' : 'chevron-down'}
-                                size={16}
-                                color={Colors.primaryGreen}
-                            />
-                        </View>
-                    </View>
-                </TouchableOpacity>
-                {!trayCollapsed && (
-                    loadingCrops ? (
-                        <ActivityIndicator color={Colors.primaryGreen} style={{ marginVertical: 16 }} />
-                    ) : (
-                        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.trayScroll}>
-                            {availableCrops.map(crop => (
-                                <CropCard
-                                    key={crop.id}
-                                    crop={crop}
-                                    selected={selectedCrop?.id === crop.id}
-                                    onPress={handleSelectCrop}
-                                    onDragStart={handleSelectCrop}
-                                />
-                            ))}
-                        </ScrollView>
-                    )
-                )}
-            </Animated.View>
-
+            </View>
+            {compact && paletteOpen && <Inspector title="Crop palette" close={() => setPaletteOpen(false)}>{palette}</Inspector>}
             {/* Bed Note Modal (long-press any bed tile) */}
             <BedNoteModal
+                planId={planId}
                 visible={noteBed !== null}
                 bedNum={noteBed}
                 onClose={() => setNoteBed(null)}
@@ -551,83 +446,11 @@ export default function BedMapScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: Colors.canvas,
-        // maxHeight (not minHeight) gives flex:1 children a bounded height,
-        // so the ScrollView inside actually has something to scroll against.
-        ...(Platform.OS === 'web' ? { maxHeight: '100dvh', overflow: 'hidden' } : {}),
-    },
-
-
-    header: {
-        flexDirection: 'row', alignItems: 'center',
-        paddingTop: Platform.OS === 'web' ? Spacing.md : 56, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.md,
-        backgroundColor: Colors.primaryGreen, gap: Spacing.sm,
-    },
-    backBtn: { padding: 4 },
-    backArrow: { fontSize: 28, color: Colors.cream, lineHeight: 30 },
-    headerText: { flex: 1, gap: 2 },
-    stepLabel: { ...TypeScale.eyebrow, color: Colors.warmTan },
-    heading: { fontFamily: FontFamily.display, fontSize: 22, color: Colors.cream },
-    saveBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: Colors.accentBg, paddingVertical: 7, paddingHorizontal: 14, borderRadius: Radius.full },
-    saveBtnText: { color: Colors.textInverse, fontFamily: FontFamily.sansBold, fontSize: Typography.sm },
-
-    plantingBanner: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: Spacing.sm,
-        backgroundColor: Colors.deepForest,
-        paddingVertical: 8,
-        paddingHorizontal: Spacing.md,
-        borderBottomWidth: 1,
-        borderBottomColor: 'rgba(210,180,140,0.35)',
-        zIndex: 20,
-    },
-    plantingBannerText: {
-        flex: 1,
-        fontFamily: FontFamily.sansSemiBold,
-        fontSize: 13,
-        color: Colors.cream,
-    },
-    plantingDoneBtn: {
-        backgroundColor: Colors.accentBg,
-        paddingVertical: 6,
-        paddingHorizontal: 14,
-        borderRadius: Radius.full,
-        minHeight: 34,
-        justifyContent: 'center',
-    },
-    plantingDoneText: {
-        fontFamily: FontFamily.sansBold,
-        fontSize: 12,
-        color: Colors.textInverse,
-    },
-
-    statusBar: {
-        backgroundColor: Colors.inset, paddingVertical: 7,
-        paddingHorizontal: Spacing.lg, alignItems: 'center',
-        borderBottomWidth: 1, borderBottomColor: Colors.borderDecorative,
-    },
-    statusText: { fontFamily: FontFamily.sansMedium, fontSize: Typography.xs, color: Colors.primaryGreen },
-
-    mapArea: {
-        flex: 1,
-        minHeight: 0,
-        // On web: explicit overflow+height so React Native Web's ScrollView actually scrolls.
-        // paddingBottom reserves space so last bed clears the fixed Crop Palette tray.
-        ...(Platform.OS === 'web' ? {
-            overflowY: 'scroll',
-            WebkitOverflowScrolling: 'touch',
-            paddingBottom: 0, // padding is on mapContent instead
-        } : {}),
-    },
-    mapContent: { paddingHorizontal: Spacing.md, paddingTop: Spacing.md, paddingBottom: 240 },
-
-    pathRow: { alignItems: 'center', marginBottom: Spacing.sm },
-    pathLabel: { fontFamily: FontFamily.sansMedium, fontSize: 10, color: Colors.textSecondary, letterSpacing: 0.8, fontStyle: 'italic' },
-
+    top: { paddingHorizontal:12, backgroundColor:Colors.surface },
+    split: { flex:1, flexDirection:'row', gap:16, padding:12, minHeight:0 },
+    palette: { width:248, flexGrow:0, backgroundColor:Colors.surface, borderRadius:12, padding:12 },
+    choices: { flexDirection:'row', flexWrap:'wrap', gap:8, paddingBottom:28 },
+    mapContent: { paddingVertical:12 },
     bedGrid: {
         flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm,
         justifyContent: 'center',
@@ -651,19 +474,19 @@ const styles = StyleSheet.create({
         borderColor: Colors.primaryGreen, borderWidth: 2.5,
         borderStyle: 'dashed',
     },
-    bedTileHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, marginBottom: 2 },
+    bedTileHeader: { minHeight:36, flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, marginBottom: 2 },
     bedTileNum: { fontFamily: FontFamily.sansBold, fontSize: 12, color: Colors.textSecondary, letterSpacing: 0.4, fontVariant: ['tabular-nums'] },
-    bedTileRemaining: { fontFamily: FontFamily.sansBold, fontSize: 10, color: Colors.primaryGreen, backgroundColor: Colors.selectedBg, borderRadius: 4, paddingHorizontal: 5, paddingVertical: 2, fontVariant: ['tabular-nums'] },
+    bedTileRemaining: { fontFamily: FontFamily.sansBold, fontSize: 12, color: Colors.primaryGreen, backgroundColor: Colors.selectedBg, borderRadius: 4, paddingHorizontal: 5, paddingVertical: 2, fontVariant: ['tabular-nums'] },
     bedTileRemainingLow: { color: Colors.accentText, backgroundColor: Colors.accentSoft },
     bedTileChips: { flex: 1, gap: 3, justifyContent: 'flex-start' },
     bedChip: { borderRadius: 4, paddingHorizontal: 6, paddingVertical: 3, marginBottom: 1 },
     bedChipName: { fontFamily: FontFamily.sansBold, fontSize: 12, lineHeight: 14 },
-    bedChipMeta: { fontFamily: FontFamily.sansMedium, fontSize: 10, lineHeight: 12, fontVariant: ['tabular-nums'] },
+    bedChipMeta: { fontFamily: FontFamily.sansMedium, fontSize: 12, lineHeight: 16, fontVariant: ['tabular-nums'] },
     bedTileEmptyBlock: { flex: 1, justifyContent: 'center', gap: 2, paddingVertical: 4 },
     bedTileEmpty: { fontFamily: FontFamily.sansRegular, fontSize: 12, color: Colors.textSecondary, fontStyle: 'italic' },
-    bedTileLastSeason: { fontFamily: FontFamily.sansRegular, fontSize: 10, color: Colors.textSecondary, fontStyle: 'italic' },
+    bedTileLastSeason: { fontFamily: FontFamily.sansRegular, fontSize: 12, color: Colors.textSecondary, fontStyle: 'italic' },
     bedTileCrop: { fontFamily: FontFamily.sansBold, fontSize: Typography.sm, lineHeight: 16 },
-    bedTileMore: { fontSize: 9 },
+    bedTileMore: { fontSize: 12 },
 
     bedActionsRow: {
         position: 'absolute',
@@ -674,76 +497,34 @@ const styles = StyleSheet.create({
         gap: 4,
     },
     noteBtn: {
-        width: 36,
-        height: 36,
+        width: 44,
+        height: 44,
         borderRadius: 18,
-        backgroundColor: 'rgba(45,79,30,0.08)',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    clearBtn: {
-        width: 36, height: 36, borderRadius: 18,
-        backgroundColor: Colors.dangerBg, alignItems: 'center', justifyContent: 'center',
-    },
-    clearBtnText: { fontSize: 10, color: Colors.dangerText, fontFamily: FontFamily.sansBold },
-
-    plantingOverlay: {
-        ...StyleSheet.absoluteFillObject,
-        backgroundColor: 'rgba(253,251,247,0.7)',
-        alignItems: 'center', justifyContent: 'center', borderRadius: Radius.md,
-    },
-
-    legend: { marginTop: Spacing.md, alignItems: 'center' },
-    legendText: { fontFamily: FontFamily.sansMedium, fontSize: 10, color: Colors.textSecondary },
-
-    // – Crop tray –
-    // On web: static flex child at bottom (flexShrink:0) so it's always visible.
-    // On native: keep absolute positioning for the slide-up overlay.
-    tray: {
-        position: 'absolute', bottom: 0, left: 0, right: 0,
-        backgroundColor: Colors.surface,
-        borderTopLeftRadius: Radius.lg, borderTopRightRadius: Radius.lg,
-        borderTopWidth: 1, borderTopColor: Colors.borderDecorative,
-        paddingTop: 8,
-        paddingBottom: Platform.OS === 'web' ? 'max(14px, env(safe-area-inset-bottom, 0px))' : 24,
-        ...Elevation.lifted,
-    },
-    trayLandscape: {
-        paddingTop: 4,
-        paddingBottom: 8,
-    },
-    trayCollapsed: {
-        paddingBottom: Platform.OS === 'web' ? 'max(8px, env(safe-area-inset-bottom, 0px))' : 12,
-    },
-    trayStatic: {
-        // Web-only tray: sits in normal flow at bottom, always visible
-        flexShrink: 0, backgroundColor: Colors.surface,
-        borderTopWidth: 1, borderTopColor: Colors.borderDecorative,
-        paddingBottom: 12,
-    },
-    trayHandle: { width: 36, height: 4, backgroundColor: Colors.borderDecorative, borderRadius: 2, alignSelf: 'center', marginTop: 8, marginBottom: 4 },
-    trayHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.lg, paddingVertical: 6 },
-    trayTitle: { fontFamily: FontFamily.sansBold, fontSize: Typography.sm, color: Colors.primaryGreen },
-    trayToggleBtn: {
-        width: 30,
-        height: 30,
-        borderRadius: 15,
         backgroundColor: Colors.inset,
         alignItems: 'center',
         justifyContent: 'center',
     },
-    cancelSelect: { backgroundColor: Colors.inset, paddingVertical: 4, paddingHorizontal: 10, borderRadius: Radius.full },
-    cancelSelectText: { fontFamily: FontFamily.sansSemiBold, fontSize: Typography.xs, color: Colors.primaryGreen },
+    clearBtn: {
+        width: 44, height: 44, borderRadius: 18,
+        backgroundColor: Colors.dangerBg, alignItems: 'center', justifyContent: 'center',
+    },
+    clearBtnText: { fontSize: 12, color: Colors.dangerText, fontFamily: FontFamily.sansBold },
 
-    trayScroll: { paddingHorizontal: Spacing.md, paddingBottom: Spacing.sm, gap: Spacing.sm },
+    plantingOverlay: {
+        ...StyleSheet.absoluteFillObject,
+        backgroundColor: Colors.surface,
+        alignItems: 'center', justifyContent: 'center', borderRadius: Radius.md,
+    },
+
+    legend: { marginTop: Spacing.md, alignItems: 'center' },
     cropCard: {
-        width: 72, height: 80, borderRadius: Radius.sm,
+        width: 108, minHeight: 112, borderRadius: Radius.sm,
         borderWidth: 1.5, padding: Spacing.xs,
         alignItems: 'center', justifyContent: 'center', gap: 2,
     },
-    cropCardSelected: { borderWidth: 2.5, borderColor: Colors.primaryGreen, transform: [{ scale: 1.06 }] },
+    cropCardSelected: { borderWidth: 2.5, borderColor: Colors.primaryGreen },
     cropCardEmoji: { fontSize: 20 },
     cropCardImage: { width: 48, height: 44, borderRadius: 4, marginBottom: 1 },
-    cropCardName: { fontFamily: FontFamily.sansBold, fontSize: 9, textAlign: 'center', lineHeight: 11 },
-    cropCardDtm: { fontFamily: FontFamily.sansMedium, fontSize: 8, opacity: 0.85, fontVariant: ['tabular-nums'] },
+    cropCardName: { fontFamily: FontFamily.sansBold, fontSize: 12, textAlign: 'center', lineHeight: 16 },
+    cropCardDtm: { fontFamily: FontFamily.sansMedium, fontSize: 12, opacity: 0.85, fontVariant: ['tabular-nums'] },
 });

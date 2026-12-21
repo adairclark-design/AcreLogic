@@ -1,15 +1,50 @@
 import React, { useState, useCallback, useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Animated, Platform, Linking } from 'react-native';
+import { View, Text, StyleSheet, Animated, useWindowDimensions, Linking } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import {
-    Colors, FontFamily, TypeScale, Spacing, Radius, Elevation,
+    PlanColors as Colors, PlanType as TypeScale,
     DURATION, animateTiming, useReducedMotion,
 } from '../theme';
-import { BotanicalIcon, ActionButton } from '../components/ui';
+import { ActionButton } from '../components/ui';
 import { loadSavedPlan, loadBlocksForPlan, loadBlockBeds } from '../services/persistence';
 import { getCrop } from '../services/cropCatalog';
 import { inferZoneFromFrostDates } from '../services/farmUtils';
 import GlobalNavBar from '../components/GlobalNavBar';
+
+import { getBadCompanionWarning } from '../services/companionService';
+import { Workspace, Expand, m } from '../components/ui/Market';
+import { Link, e } from '../components/ui/Entry';
+
+// Compare dated plantings in the same bed. Device-wide rotation snapshots
+// use only bed numbers, so they cannot safely identify a block or farm.
+function reviewBeds(beds) {
+    const conflicts = new Map();
+    const repeats = new Map();
+    const add = (groups, name, message) => {
+        if (!groups.has(name)) groups.set(name, new Set());
+        groups.get(name).add(message);
+    };
+    for (const [bed, entries] of Object.entries(beds)) {
+        const dated = entries.filter(entry => entry.start_date && entry.crop_id)
+            .sort((a, b) => a.start_date.localeCompare(b.start_date));
+        for (let i = 0; i < dated.length; i++) {
+            const a = dated[i];
+            const name = a.crop_name || getCrop(a.crop_id)?.name || a.crop_id;
+            for (const b of dated.slice(i + 1)) {
+                if (!a.end_date) continue;
+                if (a.end_date <= b.start_date) {
+                    if (a.crop_id === b.crop_id && a.start_date.slice(0, 4) !== b.start_date.slice(0, 4)) {
+                        add(repeats, bed, name + ' returns after a previous planting in ' + a.start_date.slice(0, 4) + '.');
+                    }
+                    continue;
+                }
+                const reason = getBadCompanionWarning(a.crop_id, b.crop_id);
+                if (reason) add(conflicts, name, bed + ' · ' + (b.crop_name || getCrop(b.crop_id)?.name || b.crop_id) + ' · ' + reason);
+            }
+        }
+    }
+    return { conflicts, repeats };
+}
 
 function today() {
     const d = new Date();
@@ -48,6 +83,8 @@ export default function GardenHealthScreen({ navigation, route }) {
     const [activeCrops, setActiveCrops] = useState([]);
     const [actionQueue, setActionQueue] = useState([]);
 
+    const [review, setReview] = useState(() => reviewBeds({}));
+    const split = useWindowDimensions().width >= 920;
     const [expandedCropId, setExpandedCropId] = useState(null);
     const fadeAnim = useRef(new Animated.Value(0)).current;
 
@@ -63,21 +100,22 @@ export default function GardenHealthScreen({ navigation, route }) {
 
         // Load successions strictly for the active plan
         const merged = {};
-        let virtualBedCounter = 1;
 
         try {
             const paramSuccessions = route?.params?.bedSuccessions ?? null;
             if (paramSuccessions && Object.keys(paramSuccessions).length > 0) {
-                for (const [, succs] of Object.entries(paramSuccessions)) {
-                    if (Array.isArray(succs) && succs.length > 0) merged[String(virtualBedCounter++)] = succs;
+                for (const [num, succs] of Object.entries(paramSuccessions)) {
+                    if (Array.isArray(succs) && succs.length > 0) merged['Bed ' + num] = succs;
                 }
             } else if (activePlanId) {
                 const planBlocks = loadBlocksForPlan(activePlanId);
-                for (const block of planBlocks) {
+                for (const [index, block] of planBlocks.entries()) {
+                    const duplicate = planBlocks.some(other => other.id !== block.id && other.name === block.name);
+                    const label = duplicate ? block.name + ' (' + (index + 1) + ')' : block.name;
                     const blockData = loadBlockBeds(block.id);
-                    for (const [, value] of Object.entries(blockData || {})) {
+                    for (const [num, value] of Object.entries(blockData || {})) {
                         const succs = Array.isArray(value) ? value : (value?.successions ?? []);
-                        if (succs.length > 0) merged[String(virtualBedCounter++)] = succs;
+                        if (succs.length > 0) merged[label + ' · Bed ' + num] = succs;
                     }
                 }
             }
@@ -85,6 +123,7 @@ export default function GardenHealthScreen({ navigation, route }) {
             console.warn('[GardenHealth] Error reading successions:', e);
         }
 
+        setReview(reviewBeds(merged));
         // Process active crops
         const now = today().getTime();
         const activeIds = new Set();
@@ -150,323 +189,83 @@ export default function GardenHealthScreen({ navigation, route }) {
         setActionQueue(deduped);
         setLoading(false);
         animateTiming(fadeAnim, { toValue: 1, duration: DURATION.hero }, reducedMotion);
-    }, [activePlanId, reducedMotion]));
-
-    if (loading) {
-        return (
-            <View style={s.container}>
-                <GlobalNavBar navigation={navigation} farmProfile={farmProfile} planId={activePlanId} activeRoute="GardenHealth" />
-                <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-                    <Text style={s.loadingText}>Loading Garden Health...</Text>
-                </View>
-            </View>
-        );
-    }
+    }, [activePlanId, route?.params?.bedSuccessions, reducedMotion]));
 
     const seasonLabel = getCurrentSeason(today(), farmProfile?.last_frost_date, farmProfile?.first_frost_date);
     const zoneLabel = inferZoneFromFrostDates(farmProfile?.first_frost_date, farmProfile?.last_frost_date).replace('_', ' ');
 
-    return (
-        <View style={s.container}>
-            <GlobalNavBar navigation={navigation} farmProfile={farmProfile} planId={activePlanId} activeRoute="GardenHealth" />
-            {/* ── Light Editorial Page Header ── */}
-            <View style={s.pageHeader}>
-                <View style={s.pageMetaRow}>
-                    <View style={s.metaChip}>
-                        <Text style={s.metaChipText}>{zoneLabel.toUpperCase()}</Text>
-                    </View>
-                    <View style={s.metaChip}>
-                        <Text style={s.metaChipText}>{seasonLabel.toUpperCase()} SEASON</Text>
-                    </View>
+
+    const journal = initialText => navigation.navigate('FieldJournal', { farmProfile, planId: activePlanId, initialText });
+    return <View style={m.page}>
+        <GlobalNavBar navigation={navigation} farmProfile={farmProfile} planId={activePlanId} activeRoute="GardenHealth" />
+        <Workspace maxWidth={1200}>
+            <View style={m.toolbar}>
+                <View style={e.flex}>
+                    <Text style={e.title} accessibilityRole="header">Garden health</Text>
+                    <Text style={e.caption}>{zoneLabel === 'all' ? 'All zones' : zoneLabel} · {seasonLabel === 'any' ? 'All seasons' : seasonLabel}</Text>
                 </View>
-                <Text style={s.headerTitle}>Garden Health Hub</Text>
+                <Link label="Log sighting" icon="edit-3" onPress={() => journal('')} />
             </View>
-
-            <Animated.ScrollView
-                style={[{ opacity: fadeAnim, flex: 1 }, Platform.OS === 'web' && { overflowY: 'scroll' }]}
-                contentContainerStyle={s.scroll}
-                showsVerticalScrollIndicator={false}
-            >
-                {/* ── IPM Data Coverage Notice ── */}
-                <View style={s.ipmNotice}>
-                    <View style={s.ipmNoticeHeader}>
-                        <BotanicalIcon name="info" size={16} color={Colors.warningText} />
-                        <Text style={s.ipmNoticeTitle}>Pest & Disease IPM Profiles Coming Soon</Text>
-                    </View>
-                    <Text style={s.ipmNoticeText}>
-                        Our crop catalog does not yet include verified pest and disease risk profiles. An empty Action Queue does not mean zero pest or disease risk — continue routine field scouting and log sightings below.
-                    </Text>
-                </View>
-
-                {/* ── Action Queue ── */}
-                <View style={s.sectionHeader}>
-                    <BotanicalIcon name="target" size={17} color={Colors.primaryGreen} />
-                    <Text style={s.sectionTitle}>Action Queue ({actionQueue.length})</Text>
-                </View>
-                <Text style={s.sectionDesc}>High/Medium risks peaking in your zone this season.</Text>
-
-                {actionQueue.length === 0 ? (
-                    <View style={s.emptyBox}>
-                        <BotanicalIcon name="clipboard" size={24} color={Colors.textSecondary} />
-                        <Text style={s.emptyMsg}>No pest or disease risk data is available yet for your active crops. Scout beds regularly.</Text>
-                    </View>
-                ) : (
-                    <View style={s.queueList}>
-                        {actionQueue.slice(0, 5).map((q, i) => (
-                            <View key={i} style={[s.qCard, q.severity === 'high' ? s.qCardHigh : s.qCardMed]}>
-                                <View style={s.qTop}>
-                                    <View style={[s.dot, q.severity === 'high' ? s.dotHigh : s.dotMed]} />
-                                    <Text style={s.qCrop}>{q.cropName}</Text>
-                                    <View style={s.qBadge}><Text style={s.qBadgeText}>{q.severity.toUpperCase()}</Text></View>
-                                </View>
-                                <Text style={s.qName}>Scout for: {q.name}</Text>
-                                <Text style={s.qTreat}>Treatment: {q.organic_treatment}</Text>
-
-                                <View style={s.qActionRow}>
-                                    <TouchableOpacity
-                                        style={s.qActionBtn}
-                                        onPress={() => navigation.navigate('FieldJournal', {
-                                            farmProfile,
-                                            initialText: `Spotted ${q.name} on ${q.cropName}. `,
-                                        })}
-                                        activeOpacity={0.75}
-                                        accessibilityRole="button"
-                                    >
-                                        <BotanicalIcon name="edit-3" size={13} color={Colors.primaryGreen} />
-                                        <Text style={s.qActionBtnText}>Log Sighting</Text>
-                                    </TouchableOpacity>
-                                    <TouchableOpacity
-                                        style={s.qActionBtnSecondary}
-                                        onPress={() => {
+            {loading ? <Text style={e.body}>Loading garden health…</Text> :
+                <Animated.ScrollView style={{ opacity: fadeAnim }} contentContainerStyle={m.scroll}>
+                    <View style={split ? styles.split : e.stack}>
+                        <View style={[e.stack, split && styles.main]}>
+                            {[
+                                ['Companion planting', review.conflicts, 'No flagged pairs among overlapping, dated plantings in the same bed.'],
+                                ['Rotation by bed', review.repeats, 'No repeated crops found across years in the dated bed plans.'],
+                            ].map(([title, groups, empty]) => <View key={title} style={e.sheet}>
+                                <Text style={styles.heading}>{title}</Text>
+                                {groups.size ? Array.from(groups, ([name, messages]) => <View key={name} style={e.copy}>
+                                    <Text style={styles.warning}>Review · {name}</Text>
+                                    {Array.from(messages, message => <Text style={e.body} key={message}>{message}</Text>)}
+                                </View>) : <Text style={e.body}>{empty}</Text>}
+                                <Link label="Review farm layout" icon="layout" onPress={() =>
+                                    navigation.navigate('FarmDesigner', { farmProfile, planId: activePlanId })} />
+                            </View>)}
+                            <Text style={e.title}>Scouting queue ({actionQueue.length})</Text>
+                            {!actionQueue.length && <Text style={e.body}>No seasonal risk data is available for these crops. Continue regular field scouting.</Text>}
+                            {actionQueue.map(q => <View key={q.cropName + q.name} style={e.sheet}>
+                                <Text style={e.label}>{q.cropName} · {q.severity} risk</Text>
+                                <Text style={e.body}>{q.name} · {q.organic_treatment}</Text>
+                                <View style={m.wrap}>
+                                    <Link label="Log sighting" icon="edit-3" onPress={() => journal('Spotted ' + q.name + ' on ' + q.cropName + '. ')} />
+                                    <Link label="Ask Gemini" icon="external-link" onPress={() => {
                                             const query = encodeURIComponent(`I am an organic farmer in growing zone ${zoneLabel}. I am growing ${q.cropName} and need to manage ${q.name}. What are the most effective organic treatments or preventative measures?`);
                                             Linking.openURL(`https://gemini.google.com/app?q=${query}`);
-                                        }}
-                                        activeOpacity={0.75}
-                                        accessibilityRole="button"
-                                    >
-                                        <BotanicalIcon name="external-link" size={13} color={Colors.accentText} />
-                                        <Text style={s.qActionBtnSecondaryText}>Ask Gemini</Text>
-                                    </TouchableOpacity>
+
+                                    }} />
                                 </View>
+                            </View>)}
+                        </View>
+                        <View style={[e.stack, split && styles.aside]}>
+                            <View style={e.sheet}>
+                                <Text style={styles.heading}>Pest & Disease IPM Profiles Coming Soon</Text>
+                                <Text style={e.body}>The catalog lacks verified risk profiles. An empty queue cannot rule out pests or disease.</Text>
+                                <ActionButton label="Log pest observation" variant="plan" onPress={() => journal('[Pest] ')} />
                             </View>
-                        ))}
+                            <Text style={e.title}>Active crops ({activeCrops.length})</Text>
+                            {activeCrops.map(crop => {
+                                const risks = [...(crop.pests || []), ...(crop.diseases || [])];
+                                return <Expand key={crop.id} title={crop.name + (risks.length ? '' : ' · No data')}
+                                    open={expandedCropId === crop.id} toggle={() => setExpandedCropId(id => id === crop.id ? null : crop.id)}>
+                                    {risks.length ? risks.map((risk, i) => <View style={e.copy} key={i}>
+                                        <Text style={e.label}>{risk.name}</Text>
+                                        <Text style={e.body}>{risk.description}</Text>
+                                        <Text style={e.body}>{risk.organic_treatment}</Text>
+                                    </View>) : <Text style={e.body}>No verified pest or disease profile for this crop yet.</Text>}
+                                </Expand>;
+                            })}
+                        </View>
                     </View>
-                )}
-
-                {/* ── By Crop Details ── */}
-                <View style={s.sectionHeader}>
-                    <BotanicalIcon name="layers" size={17} color={Colors.primaryGreen} />
-                    <Text style={s.sectionTitle}>Crop Intelligence</Text>
-                </View>
-                <Text style={s.sectionDesc}>IPM profiles for everything planned in your beds.</Text>
-
-                <View style={s.cropList}>
-                    {activeCrops.map(crop => {
-                        const hasRisks = (crop.pests?.length > 0) || (crop.diseases?.length > 0);
-                        const isExpanded = expandedCropId === crop.id;
-                        return (
-                            <View key={crop.id} style={s.cropCard}>
-                                <TouchableOpacity
-                                    style={s.cropTouch}
-                                    disabled={!hasRisks}
-                                    onPress={() => setExpandedCropId(isExpanded ? null : crop.id)}
-                                    activeOpacity={0.75}
-                                    accessibilityRole="button"
-                                >
-                                    <Text style={s.cropName}>{crop.name}</Text>
-                                    {!hasRisks ? (
-                                        <Text style={s.noRiskText}>No data</Text>
-                                    ) : (
-                                        <BotanicalIcon
-                                            name={isExpanded ? 'chevron-down' : 'chevron-right'}
-                                            size={16}
-                                            color={Colors.textSecondary}
-                                        />
-                                    )}
-                                </TouchableOpacity>
-
-                                {isExpanded && (
-                                    <View style={s.cropBody}>
-                                        {['pests', 'diseases'].map(type => (
-                                            (crop[type] || []).map((r, ri) => (
-                                                <View key={`${type}-${ri}`} style={s.detailRow}>
-                                                    <Text style={s.detailName}>• {r.name}</Text>
-                                                    <Text style={s.detailDesc}>{r.description}</Text>
-                                                    <Text style={s.detailTreat}>{r.organic_treatment}</Text>
-                                                </View>
-                                            ))
-                                        ))}
-                                    </View>
-                                )}
-                            </View>
-                        );
-                    })}
-                </View>
-
-                {/* ── CTA ── */}
-                <View style={s.ctaWrap}>
-                    <ActionButton
-                        label="Log Pest Observation"
-                        iconRight="arrow-right"
-                        onPress={() => navigation.navigate('FieldJournal', { farmProfile })}
-                    />
-                </View>
-
-                <View style={{ height: 60 }} />
-            </Animated.ScrollView>
-        </View>
-    );
+                </Animated.ScrollView>}
+        </Workspace>
+    </View>;
 }
 
-const s = StyleSheet.create({
-    container: { flex: 1, backgroundColor: Colors.canvas },
-    loadingText: { fontFamily: FontFamily.sansMedium, fontSize: 14, color: Colors.textSecondary },
-    pageHeader: {
-        backgroundColor: Colors.canvas,
-        paddingTop: Spacing.md,
-        paddingBottom: Spacing.md,
-        paddingHorizontal: Spacing.md,
-        borderBottomWidth: 1,
-        borderBottomColor: Colors.borderDecorative,
-        gap: 6,
-    },
-    pageMetaRow: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        gap: 6,
-    },
-    metaChip: {
-        backgroundColor: Colors.selectedBg,
-        borderWidth: 1,
-        borderColor: Colors.selectedBorder,
-        borderRadius: Radius.full,
-        paddingHorizontal: 9,
-        paddingVertical: 3,
-    },
-    metaChipText: {
-        ...TypeScale.eyebrow,
-        fontSize: 10.5,
-        color: Colors.primaryGreen,
-    },
-    headerTitle: {
-        fontFamily: FontFamily.display,
-        fontSize: 26,
-        lineHeight: 32,
-        color: Colors.primaryGreen,
-    },
-
-    scroll: { paddingTop: Spacing.md, paddingHorizontal: Spacing.md },
-    ipmNotice: {
-        backgroundColor: Colors.warningBg,
-        borderRadius: Radius.md,
-        borderWidth: 1,
-        borderColor: 'rgba(138,75,0,0.28)',
-        padding: 14,
-        marginBottom: 8,
-        gap: 6,
-    },
-    ipmNoticeHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    ipmNoticeTitle: {
-        fontFamily: FontFamily.sansBold,
-        fontSize: 13,
-        color: Colors.warningText,
-        flex: 1,
-    },
-    ipmNoticeText: {
-        fontFamily: FontFamily.sansRegular,
-        fontSize: 13,
-        color: Colors.textPrimary,
-        lineHeight: 19,
-    },
-
-    sectionHeader: { flexDirection: 'row', alignItems: 'center', marginTop: Spacing.lg, gap: 8 },
-    sectionTitle: {
-        fontFamily: FontFamily.sansBold,
-        fontSize: 17,
-        color: Colors.textPrimary,
-        fontVariant: ['tabular-nums'],
-    },
-    sectionDesc: {
-        fontFamily: FontFamily.sansRegular,
-        fontSize: 13,
-        color: Colors.textSecondary,
-        marginTop: 3,
-        marginBottom: 12,
-        marginLeft: 25,
-    },
-
-    emptyBox: {
-        backgroundColor: Colors.inset,
-        borderRadius: Radius.md,
-        padding: 22,
-        alignItems: 'center',
-        gap: 8,
-        borderWidth: 1,
-        borderColor: Colors.borderDecorative,
-    },
-    emptyMsg: {
-        fontFamily: FontFamily.sansRegular,
-        fontSize: 13,
-        color: Colors.textSecondary,
-        textAlign: 'center',
-        lineHeight: 19,
-    },
-
-    queueList: { gap: 10 },
-    qCard: {
-        backgroundColor: Colors.surface,
-        padding: 14,
-        borderRadius: Radius.md,
-        borderWidth: 1,
-        ...Elevation.card,
-    },
-    qCardHigh: { borderColor: Colors.dangerText, backgroundColor: Colors.dangerBg },
-    qCardMed: { borderColor: Colors.warningText, backgroundColor: Colors.warningBg },
-    qTop: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
-    dot: { width: 8, height: 8, borderRadius: 4 },
-    dotHigh: { backgroundColor: Colors.dangerText },
-    dotMed: { backgroundColor: Colors.warningText },
-    qCrop: { fontFamily: FontFamily.sansBold, fontSize: 15, color: Colors.primaryGreen, flex: 1 },
-    qBadge: { backgroundColor: 'rgba(28,36,24,0.08)', paddingHorizontal: 7, paddingVertical: 2, borderRadius: Radius.sm },
-    qBadgeText: { fontFamily: FontFamily.sansBold, fontSize: 10, color: Colors.textPrimary },
-    qName: { fontFamily: FontFamily.sansSemiBold, fontSize: 13, color: Colors.textPrimary },
-    qTreat: { fontFamily: FontFamily.sansRegular, fontSize: 12, color: Colors.successText, fontStyle: 'italic', marginTop: 4 },
-
-    qActionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
-    qActionBtn: {
-        flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
-        backgroundColor: Colors.selectedBg, paddingVertical: 9, borderRadius: Radius.sm,
-        borderWidth: 1, borderColor: Colors.borderDecorative, minHeight: 40,
-    },
-    qActionBtnText: { fontFamily: FontFamily.sansBold, fontSize: 12, color: Colors.primaryGreen },
-    qActionBtnSecondary: {
-        flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
-        backgroundColor: Colors.accentSoft, paddingVertical: 9, borderRadius: Radius.sm,
-        borderWidth: 1, borderColor: 'rgba(153,64,0,0.25)', minHeight: 40,
-    },
-    qActionBtnSecondaryText: { fontFamily: FontFamily.sansBold, fontSize: 12, color: Colors.accentText },
-
-    cropList: { gap: 8 },
-    cropCard: {
-        backgroundColor: Colors.surface,
-        borderRadius: Radius.md,
-        overflow: 'hidden',
-        borderWidth: 1,
-        borderColor: Colors.borderDecorative,
-        ...Elevation.subtle,
-    },
-    cropTouch: {
-        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-        padding: 14, minHeight: 48,
-    },
-    cropName: { fontFamily: FontFamily.sansSemiBold, fontSize: 15, color: Colors.primaryGreen },
-    noRiskText: { fontFamily: FontFamily.sansMedium, fontSize: 12, color: Colors.textSecondary, fontStyle: 'italic' },
-    cropBody: { backgroundColor: Colors.inset, padding: 14, paddingTop: 4, gap: 12 },
-    detailRow: { borderTopWidth: 1, borderTopColor: Colors.borderDecorative, paddingTop: 8 },
-    detailName: { fontFamily: FontFamily.sansBold, fontSize: 13, color: Colors.textPrimary },
-    detailDesc: { fontFamily: FontFamily.sansRegular, fontSize: 12, color: Colors.textSecondary, marginTop: 2 },
-    detailTreat: { fontFamily: FontFamily.sansRegular, fontSize: 12, fontStyle: 'italic', color: Colors.successText, marginTop: 4 },
-
-    ctaWrap: { marginTop: 28, alignItems: 'center' },
+const styles = StyleSheet.create({
+    heading: { ...TypeScale.section, color: Colors.textPrimary },
+    warning: { ...TypeScale.action, color: Colors.warningText },
+    split: { flexDirection: 'row', gap: 24 },
+    main: { flex: 3 },
+    aside: { flex: 2 },
 });

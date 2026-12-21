@@ -62,7 +62,7 @@ export default function CompanionAlertBanner({ warnings = [], onDismiss }) {
                     <Text style={styles.more}>+{warnings.length - 2} more conflict{warnings.length - 2 > 1 ? 's' : ''}</Text>
                 )}
             </View>
-            <TouchableOpacity style={styles.closeBtn} onPress={dismiss} hitSlop={{ top: 12, right: 12, bottom: 12, left: 12 }}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Dismiss warning" style={styles.closeBtn} onPress={dismiss} hitSlop={{ top: 12, right: 12, bottom: 12, left: 12 }}>
                 <BotanicalIcon name="x" size={16} color={Colors.textInverse} />
             </TouchableOpacity>
         </Animated.View>
@@ -105,21 +105,21 @@ const styles = StyleSheet.create({
     reason: {
         fontFamily: FontFamily.sansRegular,
         fontSize: 12,
-        color: 'rgba(255,255,255,0.92)',
+        color: Colors.textInverse,
         lineHeight: 16,
     },
     more: {
         fontFamily: FontFamily.sansMedium,
         fontSize: 11,
-        color: 'rgba(255,255,255,0.8)',
+        color: Colors.textInverse,
         fontStyle: 'italic',
     },
     closeBtn: {
-        paddingTop: 1,
+        width:44, height:44, alignItems:"center", justifyContent:"center",
     },
     closeText: {
         fontSize: 16,
-        color: 'rgba(255,255,255,0.8)',
+        color: Colors.textInverse,
         fontWeight: '700',
     },
 });

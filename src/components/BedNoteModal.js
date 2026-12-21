@@ -1,3 +1,4 @@
+import BotanicalIcon from './ui/BotanicalIcon';
 /**
  * BedNoteModal
  * ════════════
@@ -52,7 +53,7 @@ function formatNow() {
 const OBSERVATION_CHIPS = ['Pest', 'Irrigation', 'Harvest', 'Frost', 'Weeding'];
 
 // ─── Component ─────────────────────────────────────────────────────────────────
-export default function BedNoteModal({ visible, bedNum, blockName, onClose }) {
+export default function BedNoteModal({ visible, planId, bedNum, blockName, onClose }) {
     const [text, setText] = useState('');
     const [saving, setSaving] = useState(false);
     const [saved, setSaved] = useState(false);
@@ -140,14 +141,14 @@ export default function BedNoteModal({ visible, bedNum, blockName, onClose }) {
         try {
             // Build note text with auto-stamp footer
             const stamp = [
-                `📅 ${formatNow()}`,
-                locationStr ? `📍 ${locationStr}` : null,
+                `${formatNow()}`,
+                locationStr ? `${locationStr}` : null,
             ].filter(Boolean).join('  ·  ');
 
             const fullText = `${trimmed}\n\n${stamp}`;
             const bedTag = bedNum ? `${blockName ? blockName + ' — ' : ''}Bed ${bedNum}` : 'General';
 
-            saveJournalEntry({ bedTag, text: fullText });
+            saveJournalEntry({ planId, bedTag, text: fullText });
             setSaved(true);
 
             // Brief success flash then close
@@ -159,7 +160,7 @@ export default function BedNoteModal({ visible, bedNum, blockName, onClose }) {
         } finally {
             setSaving(false);
         }
-    }, [text, saving, bedNum, locationStr, animateOut, onClose]);
+    }, [text, saving, planId, blockName, bedNum, locationStr, animateOut, onClose]);
 
     if (!visible) return null;
 
@@ -209,8 +210,8 @@ export default function BedNoteModal({ visible, bedNum, blockName, onClose }) {
                         {/* Header */}
                         <View style={styles.header}>
                             <View style={styles.headerLeft}>
-                                <Text style={styles.headerIcon}>📓</Text>
-                                <View>
+                                <BotanicalIcon name="book-open" color={Colors.primaryGreen} />
+                                <View style={{flexShrink:1}}>
                                     <Text style={styles.headerTitle}>Field Note</Text>
                                     <Text style={styles.headerMeta}>
                                         {bedLabel}  ·  {formatNow()}
@@ -218,17 +219,17 @@ export default function BedNoteModal({ visible, bedNum, blockName, onClose }) {
                                 </View>
                             </View>
                             <TouchableOpacity
-                                style={styles.closeBtn}
+                                style={styles.closeBtn} accessibilityLabel="Close field note" accessibilityRole="button"
                                 onPress={handleClose}
                                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                             >
-                                <Text style={styles.closeBtnText}>✕</Text>
+                                <BotanicalIcon name="x" color={Colors.primaryGreen} />
                             </TouchableOpacity>
                         </View>
 
                         {/* Location stamp */}
                         <View style={styles.locationRow}>
-                            <Text style={styles.locationIcon}>📍</Text>
+                            <BotanicalIcon name="map-pin" color={Colors.primaryGreen} />
                             {fetchingLoc ? (
                                 <ActivityIndicator size="small" color={Colors.primaryGreen} style={{ marginLeft: 4 }} />
                             ) : (
@@ -254,7 +255,7 @@ export default function BedNoteModal({ visible, bedNum, blockName, onClose }) {
 
                         {/* Text input */}
                         <TextInput
-                            ref={inputRef}
+                            ref={inputRef} accessibilityLabel="Bed observation"
                             style={styles.input}
                             value={text}
                             onChangeText={setText}
@@ -280,7 +281,7 @@ export default function BedNoteModal({ visible, bedNum, blockName, onClose }) {
                                 disabled={!text.trim() || saving}
                             >
                                 <Text style={styles.saveText}>
-                                    {saved ? '✓ Saved to Journal' : saving ? 'Saving…' : '📓 Save to Journal'}
+                                    {saved ? 'Saved to journal' : saving ? 'Saving…' : 'Save to journal'}
                                 </Text>
                             </TouchableOpacity>
                         </View>
@@ -294,14 +295,14 @@ export default function BedNoteModal({ visible, bedNum, blockName, onClose }) {
 const styles = StyleSheet.create({
     scrim: {
         ...StyleSheet.absoluteFillObject,
-        backgroundColor: 'rgba(0,0,0,0.35)',
+        backgroundColor: Colors.scrim,
     },
     positioner: {
         flex: 1,
         justifyContent: 'flex-end',
         pointerEvents: 'box-none',
     },
-    card: {
+    card: { width:"100%", maxWidth:640, alignSelf:"center",
         backgroundColor: Colors.surface,
         borderTopLeftRadius: 24,
         borderTopRightRadius: 24,
@@ -334,7 +335,7 @@ const styles = StyleSheet.create({
     },
     handle: {
         width: 36, height: 4,
-        backgroundColor: 'rgba(45,79,30,0.2)',
+        backgroundColor: Colors.inset,
         borderRadius: 2, alignSelf: 'center',
         marginTop: 10, marginBottom: 14,
     },
@@ -342,7 +343,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row', alignItems: 'center',
         justifyContent: 'space-between', marginBottom: Spacing.sm,
     },
-    headerLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+    headerLeft: { flex:1, flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
     headerIcon: { fontSize: 22 },
     headerTitle: {
         fontFamily: FontFamily.sansBold,
@@ -351,20 +352,20 @@ const styles = StyleSheet.create({
     },
     headerMeta: { fontFamily: FontFamily.sansMedium, fontSize: 12, color: Colors.textSecondary, marginTop: 1 },
     closeBtn: {
-        width: 36, height: 36, borderRadius: 18,
-        backgroundColor: 'rgba(45,79,30,0.08)',
+        width: 44, height: 44, borderRadius: 8,
+        backgroundColor: Colors.inset,
         alignItems: 'center', justifyContent: 'center',
     },
     closeBtnText: { fontSize: 13, color: Colors.mutedText, fontWeight: Typography.bold },
 
     locationRow: {
         flexDirection: 'row', alignItems: 'center',
-        backgroundColor: 'rgba(45,79,30,0.05)',
+        backgroundColor: Colors.inset,
         borderRadius: Radius.sm, paddingVertical: 6,
         paddingHorizontal: 10, marginBottom: Spacing.sm, gap: 4,
     },
     locationIcon: { fontSize: 11 },
-    locationText: { fontSize: 10, color: Colors.mutedText, flex: 1 },
+    locationText: { fontSize: 12, color: Colors.mutedText, flex: 1 },
 
     chipRow: {
         flexDirection: 'row',
@@ -372,7 +373,7 @@ const styles = StyleSheet.create({
         gap: 6,
         marginBottom: Spacing.sm,
     },
-    chip: {
+    chip: { minHeight:44, justifyContent:"center",
         paddingVertical: 6,
         paddingHorizontal: 11,
         borderRadius: Radius.full,
@@ -399,17 +400,17 @@ const styles = StyleSheet.create({
             web: { height: 116 },
             default: { minHeight: 110, maxHeight: 180 },
         }),
-        backgroundColor: '#FFFFFF', marginBottom: Spacing.sm,
+        backgroundColor: Colors.surface, marginBottom: Spacing.sm,
     },
 
     actions: { flexDirection: 'row', gap: Spacing.sm },
-    cancelBtn: {
+    cancelBtn: { minHeight:44, justifyContent:"center",
         flex: 1, minHeight: 44, paddingVertical: 12, borderRadius: Radius.md,
         borderWidth: 1.5, borderColor: Colors.borderControl,
         alignItems: 'center', justifyContent: 'center',
     },
     cancelText: { fontFamily: FontFamily.sansSemiBold, color: Colors.textSecondary, fontSize: 14 },
-    saveBtn: {
+    saveBtn: { minHeight:44, justifyContent:"center",
         flex: 2, minHeight: 44, paddingVertical: 12, borderRadius: Radius.md,
         backgroundColor: Colors.primaryGreen, alignItems: 'center', justifyContent: 'center',
     },

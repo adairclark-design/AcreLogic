@@ -23,7 +23,7 @@ const MessageBubble = ({ message }) => {
     const isUser = message.role === 'user';
     return (
         <View style={[styles.bubbleRow, isUser && styles.bubbleRowUser]}>
-            {!isUser && <Text style={styles.avatarLabel}>🌱</Text>}
+            {!isUser && <BotanicalIcon name="message-circle" color={Colors.primaryGreen} />}
             <View style={[styles.bubble, isUser ? styles.bubbleUser : styles.bubbleMax]}>
                 <Text style={[styles.bubbleText, isUser && styles.bubbleTextUser]}>
                     {message.content}
@@ -56,7 +56,7 @@ const TypingIndicator = () => {
 
     return (
         <View style={styles.bubbleRow}>
-            <Text style={styles.avatarLabel}>🌱</Text>
+            <BotanicalIcon name="message-circle" color={Colors.primaryGreen} />
             <View style={styles.bubbleMax}>
                 <View style={styles.typingDots}>
                     {[dot1, dot2, dot3].map((dot, i) => (
@@ -69,7 +69,7 @@ const TypingIndicator = () => {
 };
 
 // ─── Main Widget ──────────────────────────────────────────────────────────────
-export default function AIAdvisorWidget({ farmProfile = {}, selectedCrops = [], bedSuccessions = {} }) {
+export default function AIAdvisorWidget({ triggerRef, farmProfile = {}, selectedCrops = [], bedSuccessions = {} }) {
     const { width: screenW, height: screenH } = useWindowDimensions();
     const isPhone = screenW < 600;
     const reducedMotion = useReducedMotion();
@@ -111,13 +111,15 @@ export default function AIAdvisorWidget({ farmProfile = {}, selectedCrops = [], 
             setTimeout(() => {
                 setMessages([{
                     role: 'assistant',
-                    content: `Hi! I'm Max, your farming advisor 🌱 I can see your current plan — ask me anything about your crops, timing, soil, or pests.`,
+                    content: `Hi! I'm Max, your farming advisor. I can see your current plan — ask me anything about your crops, timing, soil, or pests.`,
                 }]);
             }, 300);
         }
         animateTiming(panelAnim, { toValue: 1, duration: 200 }, reducedMotion);
         animateTiming(fabAnim, { toValue: 0, duration: 160 }, reducedMotion);
     };
+
+    React.useImperativeHandle(triggerRef, () => ({ open: openPanel }));
 
     const closePanel = () => {
         animateTiming(panelAnim, { toValue: 0, duration: 180 }, reducedMotion);
@@ -160,7 +162,7 @@ export default function AIAdvisorWidget({ farmProfile = {}, selectedCrops = [], 
         if (!file) return;
 
         setIsScanning(true);
-        const userMsg = { role: 'user', content: `📸 Scanning photo: "${file.name}" — diagnosing…` };
+        const userMsg = { role: 'user', content: `Scanning photo "${file.name}" — diagnosing…` };
         setMessages(prev => [...prev, userMsg]);
         setIsThinking(true);
 
@@ -260,14 +262,14 @@ export default function AIAdvisorWidget({ farmProfile = {}, selectedCrops = [], 
                     {/* Header */}
                     <View style={styles.panelHeader}>
                         <View style={styles.panelHeaderLeft}>
-                            <View style={styles.panelAvatar}><Text style={styles.panelAvatarText}>🌱</Text></View>
+                            <View style={styles.panelAvatar}><BotanicalIcon name="message-circle" color={Colors.cream} /></View>
                             <View>
                                 <Text style={styles.panelName}>Max</Text>
                                 <Text style={styles.panelSubtitle}>Your farming advisor</Text>
                             </View>
                         </View>
-                        <TouchableOpacity onPress={closePanel} style={styles.closeBtn}>
-                            <Text style={styles.closeBtnText}>✕</Text>
+                        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close advisor" onPress={closePanel} style={styles.closeBtn}>
+                            <BotanicalIcon name="x" color={Colors.cream} />
                         </TouchableOpacity>
                     </View>
 
@@ -317,18 +319,18 @@ export default function AIAdvisorWidget({ farmProfile = {}, selectedCrops = [], 
                             {Platform.OS === 'web' && (
                                 <TouchableOpacity
                                     style={[styles.cameraBtn, isThinking && styles.sendBtnDisabled]}
-                                    onPress={handleScanPhoto}
+                                    accessibilityRole="button" accessibilityLabel="Scan a photo" onPress={handleScanPhoto}
                                     disabled={isThinking}
                                     activeOpacity={0.8}
                                 >
-                                    <Text style={styles.cameraBtnText}>📸</Text>
+                                    <BotanicalIcon name="camera" color={Colors.primaryGreen} />
                                 </TouchableOpacity>
                             )}
                             <TextInput
                                 style={styles.input}
                                 value={input}
                                 onChangeText={setInput}
-                                placeholder="Ask about crops, pests, soil… or 📸 scan a leaf"
+                                placeholder="Ask about your garden"
                                 placeholderTextColor={Colors.mutedText}
                                 multiline
                                 maxLength={500}
@@ -338,13 +340,13 @@ export default function AIAdvisorWidget({ farmProfile = {}, selectedCrops = [], 
                             />
                             <TouchableOpacity
                                 style={[styles.sendBtn, (!input.trim() || isThinking) && styles.sendBtnDisabled]}
-                                onPress={() => sendMessage()}
+                                accessibilityRole="button" accessibilityLabel="Send message" onPress={() => sendMessage()}
                                 disabled={!input.trim() || isThinking}
                                 activeOpacity={0.8}
                             >
                                 {isThinking
                                     ? <ActivityIndicator size="small" color={Colors.cream} />
-                                    : <Text style={styles.sendBtnText}>↑</Text>
+                                    : <BotanicalIcon name="arrow-up" color={Colors.cream} />
                                 }
                             </TouchableOpacity>
                         </View>
@@ -353,7 +355,7 @@ export default function AIAdvisorWidget({ farmProfile = {}, selectedCrops = [], 
             )}
 
             {/* ── FAB ── */}
-            <Animated.View style={[styles.fab, { opacity: fabAnim, transform: [{ scale: fabAnim }] }]}>
+            {!triggerRef && <Animated.View style={[styles.fab, { opacity: fabAnim, transform: [{ scale: fabAnim }] }]}>
                 <TouchableOpacity
                     style={[styles.fabButton, isPhone && styles.fabButtonPhone]}
                     onPress={openPanel}
@@ -363,7 +365,7 @@ export default function AIAdvisorWidget({ farmProfile = {}, selectedCrops = [], 
                     <BotanicalIcon name="message-circle" size={isPhone ? 20 : 18} color={Colors.cream} />
                     {!isPhone && <Text style={styles.fabLabel}>Ask Max</Text>}
                 </TouchableOpacity>
-            </Animated.View>
+            </Animated.View>}
 
         </View>
     );
@@ -404,21 +406,18 @@ const styles = StyleSheet.create({
     panelHeaderLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
     panelAvatar: {
         width: 34, height: 34, borderRadius: 17,
-        backgroundColor: 'rgba(245,245,220,0.14)',
+        backgroundColor: Colors.hudRaised,
         alignItems: 'center', justifyContent: 'center',
     },
-    panelAvatarText: { fontSize: 18 },
     panelName: { fontFamily: FontFamily.sansBold, fontSize: 14, color: Colors.cream },
     panelSubtitle: { fontFamily: FontFamily.sansRegular, fontSize: 11, color: Colors.warmTan },
-    closeBtn: { padding: 6 },
-    closeBtnText: { color: Colors.cream, fontSize: 14, opacity: 0.9 },
+    closeBtn: { width:44,height:44,alignItems:'center',justifyContent:'center' },
 
     // ── Messages ───────────────────────────────────────────────────────────────
     messages: { flex: 1 },
     messagesContent: { padding: Spacing.md, gap: Spacing.sm, paddingBottom: Spacing.sm },
     bubbleRow: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.xs },
     bubbleRowUser: { justifyContent: 'flex-end' },
-    avatarLabel: { fontSize: 18, marginBottom: 2 },
     bubble: { maxWidth: '78%', borderRadius: 16, padding: Spacing.sm + 2 },
     bubbleMax: { backgroundColor: Colors.canvas, borderWidth: 1, borderColor: Colors.borderDecorative },
     bubbleUser: { backgroundColor: Colors.primaryGreen },
@@ -431,7 +430,7 @@ const styles = StyleSheet.create({
 
     // ── Starters ───────────────────────────────────────────────────────────────
     starters: { gap: 6, marginTop: Spacing.xs },
-    starterChip: {
+    starterChip: { minHeight:44, justifyContent:'center',
         backgroundColor: Colors.canvas, borderRadius: Radius.md,
         paddingVertical: 8, paddingHorizontal: Spacing.sm + 2,
         borderWidth: 1, borderColor: Colors.borderDecorative,
@@ -447,24 +446,22 @@ const styles = StyleSheet.create({
     },
     input: {
         flex: 1, fontFamily: FontFamily.sansRegular, fontSize: 16, color: Colors.textPrimary,
-        backgroundColor: '#FFFFFF', borderRadius: Radius.md,
+        backgroundColor: Colors.surface, minHeight:44, borderRadius: Radius.md,
         paddingHorizontal: Spacing.sm + 2, paddingVertical: 8,
         maxHeight: 80, borderWidth: 1, borderColor: Colors.borderControl,
     },
     sendBtn: {
-        width: 36, height: 36, borderRadius: 18,
+        width: 44, height: 44, borderRadius: 12,
         backgroundColor: Colors.primaryGreen,
         alignItems: 'center', justifyContent: 'center',
     },
     sendBtnDisabled: { opacity: 0.4 },
     cameraBtn: {
-        width: 36, height: 36, borderRadius: 18,
+        width: 44, height: 44, borderRadius: 12,
         backgroundColor: Colors.inset,
         alignItems: 'center', justifyContent: 'center',
         borderWidth: 1, borderColor: Colors.borderDecorative,
     },
-    cameraBtnText: { fontSize: 18 },
-    sendBtnText: { color: Colors.cream, fontSize: 16, fontFamily: FontFamily.sansBold },
 
     // ── FAB ───────────────────────────────────────────────────────────────────
     fab: {},
@@ -473,7 +470,7 @@ const styles = StyleSheet.create({
         backgroundColor: Colors.deepForest,
         paddingVertical: 12, paddingHorizontal: 18,
         borderRadius: 30,
-        borderWidth: 1, borderColor: 'rgba(210,180,140,0.3)',
+        borderWidth: 1, borderColor: Colors.hudBorder,
         ...Elevation.lifted,
     },
     fabButtonPhone: {
