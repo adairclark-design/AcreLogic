@@ -3,6 +3,7 @@ import { Platform, ActivityIndicator, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import { loadNavigationState, saveNavigationState } from '../services/navigationSync';
+import { DURATION, EASING, useReducedMotion } from '../theme';
 
 import HeroScreen from '../screens/HeroScreen';
 import LocationScreen from '../screens/LocationScreen';
@@ -58,6 +59,7 @@ const INITIAL_ROUTE = getInitialRoute();
 export default function AppNavigator() {
     const [isReady, setIsReady] = useState(false);
     const [initialState, setInitialState] = useState(undefined);
+    const reducedMotion = useReducedMotion();
 
     useEffect(() => {
         const restoreState = async () => {
@@ -93,18 +95,37 @@ export default function AppNavigator() {
                 initialRouteName={INITIAL_ROUTE}
                 screenOptions={{
                     headerShown: false,
-                    cardStyleInterpolator: ({ current, layouts }) => ({
-                        cardStyle: {
-                            opacity: current.progress,
-                            transform: [
-                                {
-                                    translateX: current.progress.interpolate({
-                                        inputRange: [0, 1],
-                                        outputRange: [layouts.screen.width * 0.12, 0],
-                                    }),
-                                },
-                            ],
+                    animationEnabled: !reducedMotion,
+                    transitionSpec: {
+                        open: {
+                            animation: 'timing',
+                            config: {
+                                duration: reducedMotion ? 0 : DURATION.screen,
+                                easing: EASING.standard,
+                            },
                         },
+                        close: {
+                            animation: 'timing',
+                            config: {
+                                duration: reducedMotion ? 0 : DURATION.screen,
+                                easing: EASING.exit,
+                            },
+                        },
+                    },
+                    cardStyleInterpolator: ({ current }) => ({
+                        cardStyle: reducedMotion
+                            ? { opacity: 1 }
+                            : {
+                                opacity: current.progress,
+                                transform: [
+                                    {
+                                        translateX: current.progress.interpolate({
+                                            inputRange: [0, 1],
+                                            outputRange: [24, 0],
+                                        }),
+                                    },
+                                ],
+                            },
                     }),
                     gestureEnabled: true,
                     gestureDirection: 'horizontal',

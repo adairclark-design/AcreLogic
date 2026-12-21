@@ -46,6 +46,19 @@ const PWA_HEAD = `
       .scrollContent, [data-printscroll] { overflow: visible !important; height: auto !important; }
     </style>
 
+    <!-- AcreLogic Web Baseline -->
+    <style>
+      html, body { background-color: #F6F3EB; }
+      :focus-visible { outline: 2px solid #2D4F1E; outline-offset: 2px; border-radius: 4px; }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+          animation-duration: 0.01ms !important;
+          transition-duration: 0.01ms !important;
+          scroll-behavior: auto !important;
+        }
+      }
+    </style>
+
     <!-- Service Worker -->
     <script>
       if ('serviceWorker' in navigator) {

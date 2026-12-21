@@ -2,6 +2,8 @@ import 'react-native-gesture-handler';
 import React, { useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { View, Text, TouchableOpacity, Platform, StyleSheet } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useFonts } from 'expo-font';
 import AppNavigator from './src/navigation/AppNavigator';
 import { getActiveTier, resetTierForTesting, setActiveTier, TIER } from './src/services/tierLimits';
 import ErrorBoundary from './src/components/ErrorBoundary';
@@ -65,15 +67,26 @@ const devStyles = StyleSheet.create({
 });
 
 export default function App() {
+    // Load bundled static faces without blocking initial render (safe system fallback on slow/failed load).
+    useFonts({
+        Fraunces_600SemiBold: require('./assets/fonts/Fraunces_600SemiBold.ttf'),
+        PlusJakartaSans_400Regular: require('./assets/fonts/PlusJakartaSans_400Regular.ttf'),
+        PlusJakartaSans_500Medium: require('./assets/fonts/PlusJakartaSans_500Medium.ttf'),
+        PlusJakartaSans_600SemiBold: require('./assets/fonts/PlusJakartaSans_600SemiBold.ttf'),
+        PlusJakartaSans_700Bold: require('./assets/fonts/PlusJakartaSans_700Bold.ttf'),
+    });
+
     React.useEffect(() => {
         hydrateSeedPrices();
     }, []);
 
     return (
         <ErrorBoundary>
-            <StatusBar style="light" />
-            <DevResetBanner />
-            <AppNavigator />
+            <SafeAreaProvider>
+                <StatusBar style="light" />
+                <DevResetBanner />
+                <AppNavigator />
+            </SafeAreaProvider>
         </ErrorBoundary>
     );
 }
