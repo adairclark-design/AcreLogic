@@ -4419,17 +4419,18 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                             style={[
                                 styles.stampPanelContainer,
                                 isMobileViewport && {
-                                    bottom: 52,
-                                    left: 12,
+                                    bottom: 72,
+                                    left: 68,
                                     right: 12,
                                     maxWidth: '100%',
-                                    maxHeight: Math.max(120, Math.min(260, viewportHeight - 310)),
+                                    maxHeight: Math.max(120, Math.min(260, viewportHeight - 250)),
                                 },
                             ]}
                             pointerEvents="box-none"
                         >
                             <ScrollView
-                                style={isMobileViewport ? { maxHeight: Math.max(120, Math.min(260, viewportHeight - 310)) } : undefined}
+                                style={isMobileViewport ? { maxHeight: Math.max(120, Math.min(260, viewportHeight - 250)) } : undefined}
+                                contentContainerStyle={isMobileViewport ? { paddingBottom: 4 } : undefined}
                                 showsVerticalScrollIndicator
                                 nestedScrollEnabled
                                 keyboardShouldPersistTaps="handled"

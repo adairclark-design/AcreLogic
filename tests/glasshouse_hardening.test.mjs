@@ -126,8 +126,9 @@ function ratio(fg, bg) {
 // 7. Mobile StampPanel clearance, Dashboard CTA & Reverse Revenue guardrail
 {
     const sat = read('src/screens/FarmSatelliteScreen.js');
-    assert.ok(sat.includes('bottom: 52'), 'StampPanel must clear Mapbox bottom-left ScaleControl on mobile');
-    assert.ok(sat.includes('viewportHeight - 310'), 'StampPanel must reserve Mapbox Draw clearance on 320px/landscape');
+    assert.ok(sat.includes('bottom: 72'), 'StampPanel must clear Mapbox bottom-left ScaleControl on mobile');
+    assert.ok(sat.includes('left: 68'), 'StampPanel must clear left-side Mapbox Draw controls on 320px/landscape');
+    assert.ok(sat.includes('viewportHeight - 250'), 'StampPanel must cap maxHeight cleanly on 320px/landscape');
     const dash = read('src/screens/DashboardScreen.js');
     assert.ok(dash.includes('validFarmPlan'), 'Dashboard must validate activePlanId against loadFarmPlans()');
     const rev = read('src/screens/RevenuePlannerScreen.js');
