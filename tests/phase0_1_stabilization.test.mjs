@@ -103,7 +103,9 @@ await test('Phase 1B: Empty plans stay empty across Yield, Dashboard, GardenHeal
     const dashSrc = read('src/screens/DashboardScreen.js');
     assert.ok(dashSrc.includes('loadBlocksForPlan(activePlanId)'));
     assert.equal(dashSrc.includes("key?.startsWith('acrelogic_block_beds_')"), false);
-    assert.ok(dashSrc.includes('Animated.timing(fadeAnim, { toValue: 1, duration: 250'));
+    assert.ok(dashSrc.includes('animateTiming(fadeAnim, { toValue: 1, duration: DURATION.fade }, reducedMotion)'));
+    assert.ok(dashSrc.includes('fadeAnim.stopAnimation()'));
+    assert.match(read('src/theme/motion.js'), /fade: 250,/);
 
     const healthSrc = read('src/screens/GardenHealthScreen.js');
     assert.ok(healthSrc.includes("import { getCrop } from '../services/cropCatalog';"));

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Modal, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import { Animated, Modal, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PlanColors as Colors, PlanType as TypeScale, animateTiming, DURATION, useReducedMotion } from '../theme';
 import { EntryPage, DraftChoices, Link, ModeTile, e } from '../components/ui/Entry';
@@ -60,7 +60,6 @@ export default function RoleSelectScreen({ navigation }) {
     const isDesktop = width >= 900;
     const isCompact = width < 480;
 
-    const [activeTab, setActiveTab] = useState('home'); // 'home' | 'market'
     const [sharedProfile, setSharedProfile] = useState(() => loadSharedLocation());
     const [savedFarmPlans, setSavedFarmPlans] = useState([]);
     const [hasFamilyDraft, setHasFamilyDraft] = useState(false);
@@ -216,20 +215,13 @@ export default function RoleSelectScreen({ navigation }) {
                     {hasFamilyDraft && <Link icon="users" label="Feed My Family draft" onPress={handleKeepExisting} />}
                 </View>}
                 <QuickLocationBar profile={sharedProfile} onProfileChange={setSharedProfile} compact={isCompact} />
-                {!isDesktop && <View style={styles.switcher} accessibilityRole="tablist">
-                    {groups.map(({ key, name }) => <TouchableOpacity key={key} accessibilityRole="tab"
-                        aria-selected={activeTab === key} accessibilityState={{ selected: activeTab === key }} onPress={() => setActiveTab(key)}
-                        style={[styles.tab, activeTab === key && styles.selected]}>
-                        <Text style={activeTab === key ? styles.on : e.label}>{name}</Text>
-                    </TouchableOpacity>)}
-                </View>}
-                <View style={isDesktop && e.columns}>
-                    {groups.filter(g => isDesktop || g.key === activeTab).map(({ key, name, modes }) =>
+                <View style={isDesktop ? e.columns : e.stack}>
+                    {groups.map(({ key, name, modes }) =>
                         <View key={key} style={[e.stack, isDesktop && e.flex]}>
                             {isDesktop && <Text style={styles.group}>{name}</Text>}
                             <View style={stacked ? e.stack : e.columns}>
                                 {modes.map(([icon, title, subtitle, badge, onPress]) => (
-                                    <ModeTile key={icon} {...{ icon, title, subtitle, badge, onPress, stacked }}
+                                    <ModeTile key={icon} {...{ icon, title, subtitle, onPress, stacked }} badge={isDesktop ? badge : name + ' · ' + badge}
                                         disabled={icon === 'map' && creatingFarmPlan} />
                                 ))}
                             </View>
@@ -247,12 +239,8 @@ export default function RoleSelectScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-    heading: { color: Colors.deepForest, letterSpacing: -0.6 },
+    heading: { color: Colors.textPrimary, letterSpacing: -0.6 },
     group: { ...TypeScale.section, color: Colors.textSecondary },
     resume: { backgroundColor: Colors.selectedBg, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center',
         paddingHorizontal: 12, paddingVertical: 6, columnGap: 8, borderRadius: 8 },
-    switcher: { flexDirection: 'row', borderBottomWidth: 1, borderColor: Colors.borderDecorative },
-    tab: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 44, borderBottomWidth: 3, borderColor: 'transparent' },
-    selected: { borderColor: Colors.primaryGreen },
-    on: { ...TypeScale.action, color: Colors.primaryGreen },
 });

@@ -33,7 +33,7 @@ export default function ScreenHeader({
                         <BotanicalIcon
                             name="chevron-left"
                             size={22}
-                            color={compact ? PlanColors.primaryGreen : inverse ? Colors.cream : Colors.primaryGreen}
+                            color={compact ? PlanColors.primaryGreen : inverse ? Colors.hudInk : Colors.primaryGreen}
                         />
                     </TouchableOpacity>
                 ) : null}
@@ -103,14 +103,14 @@ const styles = StyleSheet.create({
         color: Colors.textPrimary,
     },
     titleInverse: {
-        color: Colors.cream,
+        color: Colors.hudInk,
     },
     subtitle: {
         ...TypeScale.body,
         color: Colors.textSecondary,
     },
     subtitleInverse: {
-        color: Colors.textInverseMuted,
+        color: Colors.hudMuted,
     },
     rightSlot: {
         flexShrink: 0,

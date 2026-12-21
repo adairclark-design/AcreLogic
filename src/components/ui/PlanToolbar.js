@@ -86,12 +86,12 @@ export function PlanToolbar({ view, onView, onBack, home, more, exports, year, c
     if (tiny) extra.unshift({ label: 'Edit plan', action: onBack, icon: 'edit-2' });
     return (
         <View style={styles.chrome}>
-            <View style={[styles.line, { paddingHorizontal: gutter }]}>
+            <View style={[styles.line, { paddingHorizontal: gutter, backgroundColor: C.canvas }]}>
                 <View style={[styles.inner, styles.actions, phone && styles.mobile]}>
                     {!phone && (
                         <Pressable onPress={home} accessibilityLabel="Home" accessibilityRole="button" style={styles.brand}>
                             <Image source={require('../../../assets/acrelogic-mark.png')} style={styles.mark} />
-                            <Text style={[T.wordmark, { color: C.deepForest }]}>AcreLogic</Text>
+                            <Text style={[T.wordmark, { color: C.textPrimary }]}>AcreLogic</Text>
                         </Pressable>
                     )}
                     <Tool name="arrow-left" label="Back to crops" onPress={onBack} />
@@ -140,9 +140,9 @@ const styles = StyleSheet.create({
     labeled: { paddingHorizontal: 10 },
     hover: { backgroundColor: C.inset },
     wrap: { flexWrap: 'wrap', justifyContent: 'space-between' },
-    tabs: { flexDirection: 'row', gap: 20 },
+    tabs: { flexDirection: 'row', gap: 8 },
     mobileTabs: { width: '100%', gap: 0, flexWrap: 'wrap', justifyContent: 'space-between' },
-    tab: { ...s.inline, minHeight: 47, paddingTop: 3, borderBottomWidth: 3, borderBottomColor: 'transparent', justifyContent: 'center', paddingHorizontal: 4 },
+    tab: { ...s.inline, minHeight: 47, paddingTop: 3, borderBottomWidth: 3, borderBottomColor: 'transparent', justifyContent: 'center', paddingHorizontal: 14 },
     mobileTab: { minHeight: 44, paddingHorizontal: 2, flexGrow: 1, flexShrink: 0 },
     active: { borderBottomColor: C.primaryGreen },
     context: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 32, flexWrap: 'wrap' },

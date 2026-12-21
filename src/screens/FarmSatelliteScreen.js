@@ -1,7 +1,7 @@
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Link, e } from '../components/ui/Entry';
 import { m } from '../components/ui/Market';
-import { PlanColors } from '../theme';
+import { PlanColors, DURATION, useMotionValue } from '../theme';
 import { BotanicalIcon } from '../components/ui';
 /**
  * FarmSatelliteScreen.js
@@ -157,11 +157,7 @@ function promptForBlockName(_existingBlocks) {
 // ─── Token Setup Prompt ────────────────────────────────────────────────────────
 function TokenSetup({ onSave }) {
     const [token, setToken] = useState('');
-    const fadeAnim = useRef(new Animated.Value(0)).current;
-
-    useEffect(() => {
-        Animated.timing(fadeAnim, { toValue: 1, duration: 400, useNativeDriver: true }).start();
-    }, []);
+    const fadeAnim = useMotionValue(1, DURATION.hero);
 
     return (
         <Animated.View style={[styles.tokenCard, { opacity: fadeAnim }]}>
@@ -2340,14 +2336,14 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         type: 'line',
                         source: 'crosshair-preview',
                         filter: ['==', '$type', 'LineString'],
-                        paint: { 'line-color': Colors.textInverse, 'line-width': 2.5, 'line-dasharray': [4, 3] },
+                        paint: { 'line-color': Colors.hudInk, 'line-width': 2.5, 'line-dasharray': [4, 3] },
                     });
                     map.addLayer({
                         id: 'crosshair-preview-pts',
                         type: 'circle',
                         source: 'crosshair-preview',
                         filter: ['==', '$type', 'Point'],
-                        paint: { 'circle-radius': 6, 'circle-color': Colors.textInverse, 'circle-stroke-color': Colors.hudActive, 'circle-stroke-width': 2 },
+                        paint: { 'circle-radius': 6, 'circle-color': Colors.hudInk, 'circle-stroke-color': Colors.hudActive, 'circle-stroke-width': 2 },
                     });
                 }
                 // Always prepare stamp layers (hidden until mode activated)
@@ -4585,13 +4581,13 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     {crosshairActive && mapReady && !loadError && (
                         <>
                             <View pointerEvents="none" style={{ position: 'absolute', top: '50%', left: '50%', marginLeft: -22, marginTop: -22 - reticleSpace/2, width: 44, height: 44, alignItems: 'center', justifyContent: 'center', zIndex: 42 }}>
-                                <View style={{ position: 'absolute', width: 28, height: 2, backgroundColor: Colors.textInverse, borderWidth: 0.5, borderColor: Colors.deepForest }} />
-                                <View style={{ position: 'absolute', width: 2, height: 28, backgroundColor: Colors.textInverse, borderWidth: 0.5, borderColor: Colors.deepForest }} />
+                                <View style={{ position: 'absolute', width: 28, height: 2, backgroundColor: Colors.hudInk, borderWidth: 0.5, borderColor: Colors.deepForest }} />
+                                <View style={{ position: 'absolute', width: 2, height: 28, backgroundColor: Colors.hudInk, borderWidth: 0.5, borderColor: Colors.deepForest }} />
                                 <View style={{ width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: Colors.primaryGreen, backgroundColor: Colors.hudActive }} />
                             </View>
                             <View onLayout={event => setReticleSpace(event.nativeEvent.layout.height + 36)}
                                 style={{ position: 'absolute', left: safe.left+10, right: safe.right+10, bottom: 36, backgroundColor: Colors.hudSurface, borderRadius: 12, padding: 10, zIndex: 46, borderWidth: 1, borderColor: Colors.hudBorder, gap: 8 }}>
-                                <Text style={{ color: Colors.textInverse, fontSize: 12, fontWeight: '600', textAlign: 'center' }}>
+                                <Text style={{ color: Colors.hudInk, fontSize: 12, fontWeight: '600', textAlign: 'center' }}>
                                     Pan map to place corner · {crosshairPoints.length} {crosshairPoints.length === 1 ? 'point' : 'points'}
                                 </Text>
                                 <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
@@ -4599,7 +4595,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                         <Text style={{ color: Colors.textInverse, fontSize: 12, fontWeight: '700' }}>Add point</Text>
                                     </TouchableOpacity>
                                     <TouchableOpacity onPress={undoCrosshairCorner} disabled={crosshairPoints.length === 0} style={{ flex:1, minWidth:108, minHeight: 48, paddingHorizontal: 10, backgroundColor: Colors.hudRaised, borderRadius: 8, alignItems: 'center', justifyContent: 'center', opacity: crosshairPoints.length === 0 ? 0.45 : 1 }}>
-                                        <Text style={{ color: Colors.textInverse, fontSize: 12, fontWeight: '700' }}>Undo</Text>
+                                        <Text style={{ color: Colors.hudInk, fontSize: 12, fontWeight: '700' }}>Undo</Text>
                                     </TouchableOpacity>
                                     <TouchableOpacity onPress={closeCrosshairShape} disabled={crosshairPoints.length < 3} style={{ flex: 1, minWidth: 108, minHeight: 48, backgroundColor: Colors.accentText, borderRadius: 8, alignItems: 'center', justifyContent: 'center', opacity: crosshairPoints.length < 3 ? 0.45 : 1 }}>
                                         <Text style={{ color: Colors.surface, fontSize: 12, fontWeight: '700' }}>Finish</Text>
@@ -4710,7 +4706,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                 backgroundColor: toast.type === 'error' ? Colors.dangerText : toast.type === 'warn' ? Colors.accentBg : toast.type === 'success' ? Colors.primaryGreen : Colors.hudSurface,
                             }}
                         >
-                            <Text style={{ color: Colors.surface, fontSize: 13, fontWeight: '700', textAlign: 'center' }}>{toast.message}</Text>
+                            <Text style={{ color: ['error', 'warn', 'success'].includes(toast.type) ? Colors.textInverse : Colors.hudInk, fontSize: 13, fontWeight: '700', textAlign: 'center' }}>{toast.message}</Text>
                         </View>
                     )}
 
@@ -4863,8 +4859,8 @@ const styles = StyleSheet.create({
     tokenNote: { fontSize: 12, color: Colors.textSecondary, lineHeight: 14, fontStyle: 'italic' },
 
     // Map overlays
-    loadingOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.scrim },
-    loadingText: { color: Colors.surface, fontWeight: '700', fontSize: Typography.md },
+    loadingOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.hudSurface },
+    loadingText: { color: Colors.hudInk, fontWeight: '700', fontSize: Typography.md },
     errorOverlay: { position:'absolute', zIndex:100, top:32, alignSelf:'center', width:'92%', maxWidth:440, backgroundColor:Colors.surface, borderWidth:1,borderColor:Colors.borderDecorative, borderRadius: Radius.md, padding: Spacing.md, gap: 8 },
     errorText: { fontSize: Typography.sm, color: Colors.accentText },
     errorBtn: { minHeight:44, justifyContent:"center", backgroundColor: Colors.primaryGreen, borderRadius: Radius.sm, paddingVertical: 8, alignItems: 'center' },
@@ -4882,10 +4878,10 @@ const styles = StyleSheet.create({
 
     instructionBannerWrapper: { position: 'absolute', top: 12, left: 68, right: 16, alignItems: 'center', pointerEvents: 'none', zIndex: 10 },
     instructionBanner: { backgroundColor: Colors.hudSurface, borderRadius: 8, borderWidth: 1, borderColor: Colors.hudBorder, paddingVertical: 8, paddingHorizontal: 16, maxWidth: '100%', ...Elevation.card },
-    instructionText: { fontFamily: FontFamily.sansSemiBold, color: Colors.textInverse, fontSize: Typography.xs, textAlign: 'center' },
+    instructionText: { fontFamily: FontFamily.sansSemiBold, color: Colors.hudInk, fontSize: Typography.xs, textAlign: 'center' },
     dimLabelBadgeWrapper: { position: 'absolute', top: 48, left: 68, right: 16, alignItems: 'center', pointerEvents: 'none', zIndex: 10 },
     dimLabelBadge: { backgroundColor: Colors.hudSurface, borderRadius: Radius.md, borderWidth: 1, borderColor: Colors.hudBorder, paddingVertical: 6, paddingHorizontal: 14, alignItems: 'center', gap: 2, ...Elevation.card },
-    dimLabelText: { fontFamily: FontFamily.sansBold, color: Colors.textInverse, fontSize: Typography.sm, letterSpacing: 0.4, fontVariant: ['tabular-nums'] },
+    dimLabelText: { fontFamily: FontFamily.sansBold, color: Colors.hudInk, fontSize: Typography.sm, letterSpacing: 0.4, fontVariant: ['tabular-nums'] },
     dimLabelSub: { fontFamily: FontFamily.sansMedium, color: Colors.hudFocus, fontSize: 12 },
 
     // Stamp panel (opaque surface)

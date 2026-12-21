@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import { View, Text, StyleSheet, TextInput, ScrollView, useWindowDimensions } from 'react-native';
 import { PlanColors as Colors, PlanType as TypeScale, FontFamily } from '../theme';
 import { Catalog, Choice, Expand, Ledger, Workspace, m } from '../components/ui/Market';
-import { CropIdentity } from '../components/ui/PlanLayout';
+import { formatCropDisplayName } from '../utils/cropDisplay';
 import { Link, e } from '../components/ui/Entry';
 import GlobalNavBar from '../components/GlobalNavBar';
 import SharedCropCard from '../components/SharedCropCard';
@@ -433,7 +433,7 @@ export default function RevenuePlannerScreen({ navigation, route }) {
                         labels={['Crop', 'Total Plants', 'Plant Spacing', 'Row Spacing', 'Planting Dates/Waves']}
                         widths={['26%', '14%', '16%', '16%', '28%']} alignEnd={[1, 2, 3]}
                         cells={item => [
-                            <CropIdentity crop={item} />, item.totalPlants.toLocaleString(),
+                            <Text style={e.label}>{formatCropDisplayName(item.cropName, item.variety)}</Text>, item.totalPlants.toLocaleString(),
                             item.inRowSpacingIn + '″', item.rowSpacingIn + '″',
                             <View style={e.copy}>{item.plantingDates.map(w => <View key={w.waveNumber}>
                                 <Text style={e.label}>Wave {w.waveNumber} · {w.plantDate || w.label}</Text>

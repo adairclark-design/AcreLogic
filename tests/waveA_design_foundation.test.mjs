@@ -64,9 +64,9 @@ await test('WCAG 2.1 contrast: every APPROVED_CONTRAST_PAIRS entry meets its min
     }
     // Approved 2026 values, independent of the token definitions.
     const snapshot = {
-        primaryGreen:'#00654F', warmTan:'#F2B448', burntOrange:'#944312',
-        backgroundGrey:'#EDF1EE', cardBg:'#FFFFFF', darkText:'#152C26', mutedText:'#50635D',
-        cream:'#FFFFFF', canvas:'#F5F7F5', focusRing:'#245AC4', softLavender:'#674697',
+        primaryGreen:'#C9EC85', warmTan:'#FFD38B', burntOrange:'#FFD38B',
+        backgroundGrey:'#1C433B', cardBg:'#12342F', darkText:'#F7F5E5', mutedText:'#C3D8CD',
+        cream:'#0A211D', canvas:'#0A211D', focusRing:'#FFD38B', softLavender:'#D9C4FF',
     };
     for (const [name, expected] of Object.entries(snapshot)) assert.equal(Colors[name], expected, name);
     for (const pair of APPROVED_CONTRAST_PAIRS) {
@@ -207,8 +207,8 @@ await test('scripts/pwa-inject.js injects focus-visible and reduced-motion basel
     assert.ok(pwa.includes('background-color: ${Colors.canvas}'));
     assert.ok(pwa.includes('outline: 2px solid ${Colors.focus}'));
     const manifest = JSON.parse(read('pwa/manifest.json'));
-    assert.equal(manifest.theme_color, '#F5F7F5');
-    assert.equal(manifest.background_color, '#F5F7F5');
+    assert.equal(manifest.theme_color, '#0A211D');
+    assert.equal(manifest.background_color, '#0A211D');
     for (const icon of manifest.icons) assert.ok(fs.existsSync(path.join(ROOT, 'pwa', icon.src)));
 });
 

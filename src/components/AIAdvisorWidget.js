@@ -1,3 +1,5 @@
+import { useIsFocused } from '@react-navigation/native';
+import { DURATION, EASING, NATIVE_DRIVER } from '../theme';
 /**
  * AIAdvisorWidget
  * ================
@@ -35,24 +37,31 @@ const MessageBubble = ({ message }) => {
 
 // ─── Typing Indicator ─────────────────────────────────────────────────────────
 const TypingIndicator = () => {
+    const reduced = useReducedMotion();
+    const focused = useIsFocused();
     const dot1 = useRef(new Animated.Value(0)).current;
     const dot2 = useRef(new Animated.Value(0)).current;
     const dot3 = useRef(new Animated.Value(0)).current;
 
     useEffect(() => {
+        if (reduced || !focused) return;
         const pulse = (dot, delay) =>
             Animated.loop(
                 Animated.sequence([
                     Animated.delay(delay),
-                    Animated.timing(dot, { toValue: -5, duration: 300, useNativeDriver: true }),
-                    Animated.timing(dot, { toValue: 0, duration: 300, useNativeDriver: true }),
-                    Animated.delay(600),
+                    Animated.timing(dot, { toValue: -5, duration: DURATION.typing, useNativeDriver: NATIVE_DRIVER, easing: EASING.standard }),
+                    Animated.timing(dot, { toValue: 0, duration: DURATION.typing, useNativeDriver: NATIVE_DRIVER, easing: EASING.standard }),
+                    Animated.delay(DURATION.pause),
                 ])
-            ).start();
-        pulse(dot1, 0);
-        pulse(dot2, 150);
-        pulse(dot3, 300);
-    }, []);
+            );
+        const dots = [dot1, dot2, dot3];
+        const loops = dots.map((dot, i) => pulse(dot, DURATION.stagger * i));
+        loops.forEach(loop => loop.start());
+        return () => {
+            loops.forEach(loop => loop.stop());
+            dots.forEach(dot => dot.setValue(0));
+        };
+    }, [dot1, dot2, dot3, reduced, focused]);
 
     return (
         <View style={styles.bubbleRow}>
@@ -115,15 +124,15 @@ export default function AIAdvisorWidget({ triggerRef, farmProfile = {}, selected
                 }]);
             }, 300);
         }
-        animateTiming(panelAnim, { toValue: 1, duration: 200 }, reducedMotion);
-        animateTiming(fabAnim, { toValue: 0, duration: 160 }, reducedMotion);
+        animateTiming(panelAnim, { toValue: 1, duration: DURATION.modal }, reducedMotion);
+        animateTiming(fabAnim, { toValue: 0, duration: DURATION.sheet }, reducedMotion);
     };
 
     React.useImperativeHandle(triggerRef, () => ({ open: openPanel }));
 
     const closePanel = () => {
-        animateTiming(panelAnim, { toValue: 0, duration: 180 }, reducedMotion);
-        animateTiming(fabAnim, { toValue: 1, duration: 180 }, reducedMotion, () => setIsOpen(false));
+        animateTiming(panelAnim, { toValue: 0, duration: DURATION.accordion }, reducedMotion);
+        animateTiming(fabAnim, { toValue: 1, duration: DURATION.accordion }, reducedMotion, () => setIsOpen(false));
     };
 
     const sendMessage = useCallback(async (text) => {
@@ -262,14 +271,14 @@ export default function AIAdvisorWidget({ triggerRef, farmProfile = {}, selected
                     {/* Header */}
                     <View style={styles.panelHeader}>
                         <View style={styles.panelHeaderLeft}>
-                            <View style={styles.panelAvatar}><BotanicalIcon name="message-circle" color={Colors.cream} /></View>
+                            <View style={styles.panelAvatar}><BotanicalIcon name="message-circle" color={Colors.textPrimary} /></View>
                             <View>
                                 <Text style={styles.panelName}>Max</Text>
                                 <Text style={styles.panelSubtitle}>Your farming advisor</Text>
                             </View>
                         </View>
                         <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close advisor" onPress={closePanel} style={styles.closeBtn}>
-                            <BotanicalIcon name="x" color={Colors.cream} />
+                            <BotanicalIcon name="x" color={Colors.textPrimary} />
                         </TouchableOpacity>
                     </View>
 
@@ -345,8 +354,8 @@ export default function AIAdvisorWidget({ triggerRef, farmProfile = {}, selected
                                 activeOpacity={0.8}
                             >
                                 {isThinking
-                                    ? <ActivityIndicator size="small" color={Colors.cream} />
-                                    : <BotanicalIcon name="arrow-up" color={Colors.cream} />
+                                    ? <ActivityIndicator size="small" color={Colors.textInverse} />
+                                    : <BotanicalIcon name="arrow-up" color={Colors.textInverse} />
                                 }
                             </TouchableOpacity>
                         </View>
@@ -362,7 +371,7 @@ export default function AIAdvisorWidget({ triggerRef, farmProfile = {}, selected
                     activeOpacity={0.88}
                     accessibilityLabel="Ask Max farming advisor"
                 >
-                    <BotanicalIcon name="message-circle" size={isPhone ? 20 : 18} color={Colors.cream} />
+                    <BotanicalIcon name="message-circle" size={isPhone ? 20 : 18} color={Colors.textPrimary} />
                     {!isPhone && <Text style={styles.fabLabel}>Ask Max</Text>}
                 </TouchableOpacity>
             </Animated.View>}
@@ -409,7 +418,7 @@ const styles = StyleSheet.create({
         backgroundColor: Colors.hudRaised,
         alignItems: 'center', justifyContent: 'center',
     },
-    panelName: { fontFamily: FontFamily.sansBold, fontSize: 14, color: Colors.cream },
+    panelName: { fontFamily: FontFamily.sansBold, fontSize: 14, color: Colors.textPrimary },
     panelSubtitle: { fontFamily: FontFamily.sansRegular, fontSize: 11, color: Colors.warmTan },
     closeBtn: { width:44,height:44,alignItems:'center',justifyContent:'center' },
 
@@ -422,7 +431,7 @@ const styles = StyleSheet.create({
     bubbleMax: { backgroundColor: Colors.canvas, borderWidth: 1, borderColor: Colors.borderDecorative },
     bubbleUser: { backgroundColor: Colors.primaryGreen },
     bubbleText: { fontFamily: FontFamily.sansRegular, fontSize: 13.5, color: Colors.textPrimary, lineHeight: 20 },
-    bubbleTextUser: { color: Colors.cream },
+    bubbleTextUser: { color: Colors.textInverse },
 
     // ── Typing ─────────────────────────────────────────────────────────────────
     typingDots: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 2 },
@@ -482,5 +491,5 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         alignItems: 'center',
     },
-    fabLabel: { fontFamily: FontFamily.sansBold, color: Colors.cream, fontSize: 13.5, letterSpacing: 0.3 },
+    fabLabel: { fontFamily: FontFamily.sansBold, color: Colors.textPrimary, fontSize: 13.5, letterSpacing: 0.3 },
 });

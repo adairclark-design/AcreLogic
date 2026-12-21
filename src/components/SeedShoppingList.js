@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
-import { View, Text } from 'react-native';
-import { CropIdentity, DisclosureRow, Field, LedgerRow, MetricRow, Notice, ReportBody, s } from './ui/PlanLayout';
+import { photos } from './ui/FieldPhoto';
+import { DURATION, PlanColors as C, useMotionValue } from '../theme';
+import { BotanicalIcon } from './ui';
+import { Animated, Pressable, View, Text } from 'react-native';
+import { CropIdentity, DisclosureRow, Field, LedgerRow, ReportLedger, Notice, ReportBody, s } from './ui/PlanLayout';
 import { purchaseGroups, sum } from '../utils/planPurchases';
 import cropData from '../data/crops.json';
 import { formatSeedVolume } from '../utils/seedVolumeConverter';
@@ -37,14 +40,33 @@ function seedVolumeOz(crop, specs) {
 }
 
 
-function PurchaseRow({ line, width, method, conflict }) {
+function PurchaseRow({ line, width, method, conflict, purchased, setPurchased }) {
+    const checked = purchased.has(line.crop.cropId);
+    const confirmation = useMotionValue(checked ? 1 : 0, DURATION.check, checked ? 1 : 0);
+    const scale = confirmation.interpolate({ inputRange: [0, 0.55, 1], outputRange: [1, 1.18, 1] });
+    const toggle = () => setPurchased(previous => {
+        const result = new Set(previous);
+        if (checked) result.delete(line.crop.cropId);
+        else result.add(line.crop.cropId);
+        return result;
+    });
     const { crop, specs, count, total } = line;
     const oz = seedVolumeOz(crop, specs);
     const volume = oz == null ? null : formatSeedVolume(oz, crop.cropId, crop.category);
     return (
         <>
             <LedgerRow width={width} cells={[
-                <CropIdentity crop={crop} />,
+                <View style={[s.row, { gap: 4 }]}>
+                    <Pressable accessibilityRole="checkbox" accessibilityLabel={'Purchased ' + crop.cropName}
+                        aria-checked={checked} accessibilityState={{ checked }} onPress={toggle}
+                        style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+                        <Animated.View style={{ transform: [{ scale }] }}>
+                            <BotanicalIcon name={checked ? 'check-square' : 'square'} size={21}
+                                color={checked ? C.primaryGreen : C.borderControl} />
+                        </Animated.View>
+                    </Pressable>
+                    <View style={s.flex}><CropIdentity crop={crop} /></View>
+                </View>,
                 <Field label={method} end={width < 720 && width >= 328}
                     value={specs.isSpecial ? count + ' ' + specs.unit : packetsLabel(count)} />,
                 <Field label={specs.isSpecial ? 'Per unit' : 'Per packet'}
@@ -60,9 +82,11 @@ function PurchaseRow({ line, width, method, conflict }) {
     );
 }
 
-export default function SeedShoppingList({ crops, sowingIds, ...body }) {
+export default function SeedShoppingList({ crops, sowingIds, purchased, setPurchased, ...body }) {
     const [width, setWidth] = useState(0);
     const { groups, specialty, total, packets } = purchaseGroups(crops);
+    const lines = groups.flatMap(([, rows]) => rows);
+    const done = lines.filter(({ crop }) => purchased.has(crop.cropId)).length;
     const metrics = [
         ['Estimated purchase cost', fmt(total * 0.8) + '–' + fmt(total * 1.2)],
         ['Seed packets', packets],
@@ -77,13 +101,15 @@ export default function SeedShoppingList({ crops, sowingIds, ...body }) {
         <ReportBody {...body} view="seeds" onLayout={e => setWidth(e.nativeEvent.layout.width)}>
             {!groups.length ? <Notice>No seed or start purchases in this plan.</Notice> : (
                 <>
-                    <MetricRow items={metrics} compact={width < 720} />
+                    <ReportLedger photo={photos.pinch} width={width} metrics={metrics}
+                        progress={<Text style={s.value} accessibilityLiveRegion="polite">{done} of {lines.length} items purchased</Text>}>
                     <View style={[s.sheet, width < 720 && s.compact]}>
                         <Text style={s.heading}>Shopping list</Text>
                         {groups.map(([method, rows]) => (
                             <React.Fragment key={method}>
                                 {rows.map(line => (
                                     <PurchaseRow key={line.crop.cropId} line={line} method={method} width={width}
+                                        purchased={purchased} setPurchased={setPurchased}
                                         conflict={line.specs.isSpecial && sowingIds?.has(line.crop.cropId)} />
                                 ))}
                                 {rows.length > 1 && <View style={[s.rule, s.entry]}>
@@ -101,6 +127,7 @@ export default function SeedShoppingList({ crops, sowingIds, ...body }) {
                             <Text style={s.body}>Sow direct seeds in the ground. For indoor starts, use your planting dates or buy nursery transplants.</Text>
                         </DisclosureRow>
                     </View>
+                    </ReportLedger>
                 </>
             )}
         </ReportBody>

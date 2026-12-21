@@ -1,3 +1,4 @@
+import { matchesCrop } from '../utils/cropDisplay';
 import React, { useState, useCallback, useMemo } from 'react';
 import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -23,6 +24,7 @@ const CROPS = cropDbRaw.crops
         rowSpacing: c.row_spacing_in ? `${c.row_spacing_in}"` : '—',
         type: c.seed_type,
         category: c.category,
+        subcategory: c.subcategory,
         season: c.season,
         feedClass: c.feed_class,
     }))
@@ -109,15 +111,13 @@ function VegetableGridScreenInner({ navigation, route }) {
         setShopModalData({ crop, priceData });
     }, []);
 
-    const compact = useWindowDimensions().width < 600;
+    const { width } = useWindowDimensions();
+    const compact = width < 600;
     const filteredCrops = useMemo(() => {
         const q = searchQuery.trim().toLowerCase();
         return CROPS
             .filter(filterObj.fn)
-            .filter(c => !q ||
-                c.name.toLowerCase().includes(q) ||
-                (c.variety ?? '').toLowerCase().includes(q)
-            )
+            .filter(c => matchesCrop(c, q))
             .sort((a, b) => {
                 try {
                     const offsetA = getCropEarliestActionOffset(a);
@@ -145,7 +145,7 @@ function VegetableGridScreenInner({ navigation, route }) {
             <Catalog query={searchQuery} setQuery={setSearchQuery} count={filteredCrops.length} category={activeFilterLabel}
                 onCategory={({ label, filterFn }) => { setActiveFilterLabel(label); setFilterObj({ fn: filterFn }); }}>
                 <ResponsiveGrid virtualized filterKey={activeFilterLabel + '/' + searchQuery}
-                    items={filteredCrops} minItemWidth={compact ? 140 : 156} maxColumns={8} gap={12}
+                    items={filteredCrops} minItemWidth={compact ? 140 : 156} maxColumns={width < 360 ? 1 : 8} gap={12}
                     renderItem={(item, cardWidth) => <SharedCropCard crop={item} cardWidth={cardWidth}
                         selected={selectedCropIds.includes(item.id)} onPress={toggleCrop} onShopPress={handleShopPress} />} />
             </Catalog>

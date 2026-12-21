@@ -1,6 +1,7 @@
 import React from 'react';
 import { Image, Pressable, ScrollView, StatusBar, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { PlanColors as C, PlanType as T } from '../../theme';
+import { photos, FieldPhoto } from './FieldPhoto';
 import BotanicalIcon from './BotanicalIcon';
 import ActionButton from './ActionButton';
 
@@ -28,7 +29,7 @@ export function EntryPage({ insets, navigation, children, action, maxWidth = 128
     const { width } = useWindowDimensions();
     const gutter = width < 600 ? 16 : 32;
     return <View style={[e.page, { paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }]}>
-        <StatusBar barStyle="dark-content" backgroundColor={C.canvas} />
+        <StatusBar barStyle="light-content" backgroundColor={C.canvas} />
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{
             flexGrow: 1, paddingHorizontal: gutter, paddingBottom: insets.bottom + 24,
         }}>
@@ -55,17 +56,19 @@ export function ClimateNotice({ profile }) {
 }
 
 export function ModeTile({ title, subtitle, icon, badge, onPress, disabled, stacked }) {
-    const compact = useWindowDimensions().width < 600;
+    const source = { users: photos.hands, layout: photos.beds, target: photos.crate, map: photos.farm, plus: photos.farm }[icon];
     return <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button"
-        style={({ hovered, pressed }) => [e.tile, !stacked && e.flex, compact && e.compact,
+        style={({ hovered, pressed }) => [e.tile, !stacked && e.flex, stacked && e.compact,
             (hovered || pressed) && e.activeTile]}>
-        <View style={e.row}>
-            <View style={e.symbol}><BotanicalIcon name={icon} size={21} color={C.primaryGreen} /></View>
-            {badge && <Text style={e.tag}>{badge}</Text>}
-            <View style={e.flex} />
-            <BotanicalIcon name="arrow-up-right" color={C.primaryGreen} />
+        <View style={stacked ? { width: '29%' } : { height: 184 }}>
+            <FieldPhoto source={source} />
         </View>
-        <View style={e.copy}>
+        <View style={[e.copy, { padding: stacked ? 12 : 18 }, stacked && e.flex]}>
+            <View style={e.row}>
+                {!!badge && <Text style={e.tag}>{badge}</Text>}
+                <View style={e.flex} />
+                <BotanicalIcon name="arrow-up-right" color={C.primaryGreen} />
+            </View>
             <Text style={e.title}>{title}</Text>
             <Text style={e.body}>{subtitle}</Text>
         </View>
@@ -94,7 +97,7 @@ export const e = StyleSheet.create({
     head: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 8, borderBottomWidth: 1, borderColor: C.borderDecorative },
     line: { flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 44, minHeight: 44, justifyContent: 'center' },
     mark: { width: 32, height: 32 },
-    wordmark: { ...T.wordmark, color: C.deepForest },
+    wordmark: { ...T.wordmark, color: C.textPrimary },
     flex: { flex: 1, minWidth: 0 },
     link: { maxWidth: '100%', minWidth: 44, minHeight: 44, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center',
         flexDirection: 'row', gap: 8, borderRadius: 8 },
@@ -103,11 +106,11 @@ export const e = StyleSheet.create({
     sections: { gap: 24 },
     row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
     columns: { flexDirection: 'row', gap: 16 },
-    tile: { borderWidth: 1, borderColor: C.borderControl, borderRadius: 12, padding: 20, gap: 28, backgroundColor: C.surface },
-    compact: { padding: 16, gap: 12 },
+    tile: { borderWidth: 1, borderColor: C.borderDecorative, borderRadius: 18, overflow: 'hidden', backgroundColor: C.surface },
+    compact: { flexDirection: 'row' },
     activeTile: { backgroundColor: C.selectedBg, borderColor: C.primaryGreen },
     symbol: { width: 40, height: 40, borderRadius: 8, backgroundColor: C.selectedBg, alignItems: 'center', justifyContent: 'center' },
-    tag: { ...T.caption, color: C.textSecondary },
+    tag: { ...T.caption, color: C.sun },
     copy: { gap: 6 },
     title: { ...T.title, color: C.textPrimary },
     body: { ...T.body, color: C.textSecondary },
@@ -116,7 +119,7 @@ export const e = StyleSheet.create({
     label: { ...T.action, color: C.textPrimary },
     field: { ...T.field, color: C.textPrimary, borderWidth: 1, borderRadius: 8, borderColor: C.borderControl,
         minHeight: 48, paddingHorizontal: 12, backgroundColor: C.surface },
-    sheet: { backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.borderDecorative, padding: 16, gap: 16 },
+    sheet: { backgroundColor: C.surface, borderRadius: 18, borderWidth: 1, borderColor: C.borderDecorative, padding: 16, gap: 16 },
     overlay: { flex: 1, padding: 24, justifyContent: 'center', alignItems: 'center', backgroundColor: C.scrim },
     dialog: { backgroundColor: C.surface, padding: 20, borderRadius: 12, maxWidth: 400, width: '100%', maxHeight: '100%' },
 });

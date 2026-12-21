@@ -1,3 +1,4 @@
+import { DURATION } from '../theme';
 /**
  * LocationStep.js
  * ───────────────
@@ -28,8 +29,8 @@ function SiteProfileCard({ profile }) {
     const fadeAnim  = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
 
     React.useEffect(() => {
-        animateTiming(fadeAnim, { toValue: 1, duration: 200 }, reducedMotion);
-        animateTiming(slideAnim, { toValue: 0, duration: 200 }, reducedMotion);
+        animateTiming(fadeAnim, { toValue: 1, duration: DURATION.modal }, reducedMotion);
+        animateTiming(slideAnim, { toValue: 0, duration: DURATION.modal }, reducedMotion);
     }, [reducedMotion]);
 
     const rows = [
@@ -47,7 +48,7 @@ function SiteProfileCard({ profile }) {
             ]}
         >
             <View style={ls.profileCardHeader}>
-                <BotanicalIcon name="map-pin" size={15} color={Colors.warmTan} />
+                <BotanicalIcon name="map-pin" size={15} color={Colors.textInverse} />
                 <Text style={ls.profileCardTitle}>Site Profile</Text>
                 <Text style={ls.profileCardSubtitle} numberOfLines={1}>
                     {profile.address ?? profile.city ?? ''}
@@ -363,7 +364,7 @@ const ls = StyleSheet.create({
     },
     profileCardSubtitle: {
         fontFamily: FontFamily.sansMedium,
-        color: Colors.warmTan,
+        color: Colors.textInverse,
         fontSize: 12,
         marginLeft: 'auto',
         maxWidth: 180,

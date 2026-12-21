@@ -1,3 +1,5 @@
+import SeasonStages from '../components/ui/SeasonStages';
+import { DURATION, useMotionValue, animateTiming } from '../theme';
 import { BotanicalIcon } from '../components/ui';
 import { Link, e } from '../components/ui/Entry';
 import { m } from '../components/ui/Market';
@@ -13,7 +15,6 @@ import {
     ScrollView,
     FlatList,
     ActivityIndicator,
-    Image as RNImage,
     Platform,
     TextInput,
     Alert,
@@ -34,7 +35,6 @@ import CompanionAlertBanner from '../components/CompanionAlertBanner';
 import BedNoteModal from '../components/BedNoteModal';
 import AIPlanGeneratorModal from '../components/AIPlanGeneratorModal';
 import ActionThisWeekCard from '../components/ActionThisWeekCard';
-import CROP_IMAGES from '../data/cropImages';
 import AIAdvisorWidget from '../components/AIAdvisorWidget';
 import GlobalNavBar from '../components/GlobalNavBar';
 import { MEGA_CATEGORIES } from '../components/MegaMenuBar';
@@ -143,10 +143,11 @@ const BedRow = ({ bedNumber, successions, onPress, onLongPress, seasonStart, sea
     </TouchableOpacity>;
 };
 
-function BedTimeline({ data, shelter, block, start, end, open, note }) {
+function BedTimeline({ editing, data, shelter, block, start, end, open, note }) {
     const phone = useWindowDimensions().width < 768;
     const scroll = useRef(null);
     const offset = useRef(0);
+    const reveal = useMotionValue(1, DURATION.timeline, 0, editing);
     const [zoom, magnify] = useState(1);
     const unit = (phone ? 44 : 36) * zoom / 7;
     const ids = Array.from({ length: NUM_BEDS }, (_, i) => i + 1);
@@ -178,7 +179,7 @@ function BedTimeline({ data, shelter, block, start, end, open, note }) {
             </View>
             <ScrollView ref={scroll} horizontal nestedScrollEnabled style={e.flex} scrollEventThrottle={16}
                 onScroll={event => { offset.current = event.nativeEvent.contentOffset.x / unit; }}>
-                <View style={{width:extent + 160}}>
+                <Animated.View style={{width:extent + 160, opacity: reveal}}>
                     <View style={[timeline.axis,timeline.line,timeline.axisLabels]}>
                         {Array.from({length:Math.ceil(duration / 21)},(_,i) =>
                             <Text key={i} style={[e.caption,{width:21*unit}]}>{fmtShortDate(addDays(origin,21*i))}</Text>)}
@@ -205,7 +206,7 @@ function BedTimeline({ data, shelter, block, start, end, open, note }) {
                             {!!first && <Text style={[timeline.summary,{left}]}>{fmtShortDate(first)} – {last === '9999-12-31' ? 'Ongoing' : fmtShortDate(last)}{remaining != null ? ' · '+remaining+'d left' : ''}</Text>}
                         </TouchableOpacity>;
                     })}
-                </View>
+                </Animated.View>
             </ScrollView>
         </View>
     </View>;
@@ -556,17 +557,9 @@ const SuccessionDrawer = ({ visible, bedNumber, blockName, currentSuccessions, a
             opacity.setValue(visible ? 1 : 0);
             return;
         }
-        if (visible) {
-            Animated.parallel([
-                Animated.spring(translateY, { toValue: 0, tension: 65, friction: 11, useNativeDriver: true }),
-                Animated.timing(opacity, { toValue: 1, duration: 250, useNativeDriver: true }),
-            ]).start();
-        } else {
-            Animated.parallel([
-                Animated.timing(translateY, { toValue: winH, duration: 280, useNativeDriver: true }),
-                Animated.timing(opacity, { toValue: 0, duration: 200, useNativeDriver: true }),
-            ]).start();
-        }
+        const enter = animateTiming(translateY, { toValue: visible ? 0 : winH, duration: DURATION.drawer }, reducedMotion);
+        const fade = animateTiming(opacity, { toValue: visible ? 1 : 0, duration: DURATION.modal }, reducedMotion);
+        return () => { enter?.stop(); fade?.stop(); };
     }, [visible, winH, reducedMotion]);
 
     // Derived coverage state: available physical space in the time slot we are planning
@@ -1277,7 +1270,7 @@ const SuccessionDrawer = ({ visible, bedNumber, blockName, currentSuccessions, a
                                 <View style={fpStyles.watchForBody}>
                                     {activeRisks.groups.map((group, idx) => (
                                         <View key={idx} style={fpStyles.riskCard}>
-                                            <Text style={[fpStyles.riskCropName, { fontSize: 13, marginBottom: 12, color: Colors.deepForest, borderBottomWidth: 1, borderBottomColor: Colors.inset, paddingBottom: 6 }]}>
+                                            <Text style={[fpStyles.riskCropName, { fontSize: 13, marginBottom: 12, color: Colors.textPrimary, borderBottomWidth: 1, borderBottomColor: Colors.inset, paddingBottom: 6 }]}>
                                                 {group.cropName}
                                             </Text>
 
@@ -2331,7 +2324,7 @@ const SuccessionDrawer = ({ visible, bedNumber, blockName, currentSuccessions, a
 
                             <View style={{ marginBottom: 20, backgroundColor: Colors.inset, borderRadius: 8, padding: 16, gap: 10 }}>
                                 <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                                    <Text style={{ fontSize: 13, fontWeight: '700', color: Colors.deepForest }}>Coverage</Text>
+                                    <Text style={{ fontSize: 13, fontWeight: '700', color: Colors.textPrimary }}>Coverage</Text>
                                     <View style={{ backgroundColor: selectedDiagramCrop?.clr?.bg ?? Colors.successBg, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
                                         <Text style={{ fontSize: 13, fontWeight: '800', color: selectedDiagramCrop?.clr?.text ?? Colors.successText }}>
                                             {selectedDiagramCrop?.fracLabel} Bed
@@ -2339,19 +2332,19 @@ const SuccessionDrawer = ({ visible, bedNumber, blockName, currentSuccessions, a
                                     </View>
                                 </View>
                                 <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                                    <Text style={{ fontSize: 13, fontWeight: '700', color: Colors.deepForest }}>Days to Maturity</Text>
+                                    <Text style={{ fontSize: 13, fontWeight: '700', color: Colors.textPrimary }}>Days to Maturity</Text>
                                     <Text style={{ fontSize: 13, color: Colors.textSecondary }}>
                                         {selectedDiagramCrop?.dtm > 0 ? `${selectedDiagramCrop.dtm} Days` : 'Cover Crop'}
                                     </Text>
                                 </View>
                                 <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                                    <Text style={{ fontSize: 13, fontWeight: '700', color: Colors.deepForest }}>Planting Date</Text>
+                                    <Text style={{ fontSize: 13, fontWeight: '700', color: Colors.textPrimary }}>Planting Date</Text>
                                     <Text style={{ fontSize: 13, color: Colors.textSecondary }}>
                                         {selectedDiagramCrop?.plantDate ? `${selectedDiagramCrop.method} on ${selectedDiagramCrop.plantDate}` : '—'}
                                     </Text>
                                 </View>
                                 <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                                    <Text style={{ fontSize: 13, fontWeight: '700', color: Colors.deepForest }}>Target Harvest</Text>
+                                    <Text style={{ fontSize: 13, fontWeight: '700', color: Colors.textPrimary }}>Target Harvest</Text>
                                     <Text style={{ fontSize: 13, color: Colors.textSecondary }}>
                                         {selectedDiagramCrop?.endDate ?? '—'}
                                     </Text>
@@ -2359,7 +2352,7 @@ const SuccessionDrawer = ({ visible, bedNumber, blockName, currentSuccessions, a
                             </View>
 
                                 <TouchableOpacity style={fpStyles.modalCancel} onPress={() => setSelectedDiagramCrop(null)}>
-                                    <Text style={[fpStyles.modalCancelText, { color: Colors.deepForest }]}>Close</Text>
+                                    <Text style={[fpStyles.modalCancelText, { color: Colors.textPrimary }]}>Close</Text>
                                 </TouchableOpacity>
                         </TouchableOpacity>
                     </TouchableOpacity>
@@ -3391,10 +3384,11 @@ export default function BedWorkspaceScreen({ navigation, route }) {
                     </View>
                 )}
 
-                <BedTimeline data={bedSuccessions} shelter={bedShelter} block={blockParam}
+                <BedTimeline editing={drawerOpen} data={bedSuccessions} shelter={bedShelter} block={blockParam}
                     start={seasonStart} end={seasonEnd} open={openBed} note={handleBedLongPress} />
                 <Text style={e.caption}>Choose a bed for succession details · {frostFreeDays} frost-free days</Text>
 
+                {!drawerOpen && !noteBed && !showAIPlanModal && <SeasonStages />}
                 <View style={[styles.actionButtons, showStrategyPicker && {flexDirection:"column"}]}>
                     <TouchableOpacity style={styles.aiPlanBtn} onPress={() => setShowAIPlanModal(true)}>
                         <Text style={styles.aiPlanBtnText}>AI plan generator</Text>
@@ -4644,7 +4638,7 @@ const styles = StyleSheet.create({
     strategyCardLabel: { fontSize: Typography.sm, fontWeight: '800', color: Colors.primaryGreen },
     strategyCardLabelActive: { color: Colors.primaryGreen },
     strategyCardDesc: { fontSize: Typography.xs, color: Colors.textSecondary, lineHeight: 16 },
-    strategyCardDescActive: { color: Colors.deepForest },
+    strategyCardDescActive: { color: Colors.textPrimary },
     strategySelectedBadge: { backgroundColor: Colors.primaryGreen, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
     strategyBar: { flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', gap: 1 },
     strategyBarSegment: { borderRadius: 4 },
@@ -4659,7 +4653,7 @@ const styles = StyleSheet.create({
         borderTopWidth: 1, borderTopColor: Colors.borderDecorative,
     },
     filterSectionLabel: {
-        fontSize: 12, fontWeight: '800', color: Colors.deepForest,
+        fontSize: 12, fontWeight: '800', color: Colors.textPrimary,
         textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 6,
     },
     filterGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
@@ -4671,7 +4665,7 @@ const styles = StyleSheet.create({
     },
     filterChipOn: { backgroundColor: Colors.successBg, borderColor: Colors.primaryGreen },
     filterChipLabel: { fontSize: 12, fontWeight: '700', color: Colors.textSecondary },
-    filterChipLabelOn: { color: Colors.deepForest },
+    filterChipLabelOn: { color: Colors.textPrimary },
     filterChipBadge: {
         width: 16, height: 16, borderRadius: 8,
         backgroundColor: Colors.inset, alignItems: 'center', justifyContent: 'center',

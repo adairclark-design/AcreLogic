@@ -14,6 +14,7 @@ export default function PlantingPlan({
 }) {
     const { width } = useWindowDimensions();
     const offsets = useRef({});
+    const [purchased, setPurchased] = React.useState(new Set());
     const gutter = width < 360 ? 12 : width < Layout.phone ? 16 : width < Layout.compactNav ? 32 : 48;
     const year = String(calendarProfile?.last_frost_date || '').match(/^[0-9]{4}/)?.[0];
     const address = calendarProfile?.address;
@@ -47,14 +48,14 @@ export default function PlantingPlan({
                 {view === 'calendar' ? (
                     <ActionCalendar crops={calendarCrops} gardenProfile={calendarProfile} intro={intro} offsets={offsets} />
                 ) : view === 'seeds' ? (
-                    <SeedShoppingList crops={crops} sowingIds={sowingIds} intro={intro} offsets={offsets} />
+                    <SeedShoppingList purchased={purchased} setPurchased={setPurchased} crops={crops} sowingIds={sowingIds} intro={intro} offsets={offsets} />
                 ) : view === 'yield' ? (
                     <YieldForecast crops={crops} gardenProfile={priceProfile} intro={intro} offsets={offsets} />
                 ) : (
                     <ReportBody view="cards" intro={intro} offsets={offsets}>
                         <ResponsiveGrid items={crops} keyExtractor={item => item.cropId}
                             minItemWidth={390} maxColumns={Math.max(1, Math.min(crops.length, 3))}
-                            gap={width < Layout.phone ? 16 : 20} style={crops.length === 1 && styles.single}
+                            gap={16} style={crops.length === 1 && styles.single}
                             renderItem={(item, itemWidth) => <PlanCropCard item={item} axis={axis} width={itemWidth}
                                 spacePlan={beds != null} onRemove={onRemove} />} />
                         {beds != null && <Notice>There are {beds} beds available. Assign the crops to beds to check what fits.</Notice>}
@@ -63,9 +64,9 @@ export default function PlantingPlan({
                 )}
             </View>
             {!!undo && <View style={styles.toast} accessibilityLiveRegion="polite">
-                <Text style={[s.flex, T.body, { color: C.textInverse }]}>Removed {undo.name}</Text>
+                <Text style={[s.flex, T.body, { color: C.textPrimary }]}>Removed {undo.name}</Text>
                 <Pressable accessibilityRole="button" onPress={onUndo} style={styles.undo}>
-                    <Text style={[T.action, { color: C.textInverse }]}>Undo</Text>
+                    <Text style={[T.action, { color: C.textPrimary }]}>Undo</Text>
                 </Pressable>
             </View>}
         </ScreenContainer>

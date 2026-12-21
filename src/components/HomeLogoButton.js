@@ -3,7 +3,7 @@ import { Image, Text, TouchableOpacity } from 'react-native';
 import { Colors } from '../theme';
 import { e } from './ui/Entry';
 
-export default function HomeLogoButton({ navigation, color = Colors.cream, onPress }) {
+export default function HomeLogoButton({ navigation, color = Colors.textPrimary, onPress }) {
     return <TouchableOpacity style={e.line} accessibilityRole="button" accessibilityLabel="AcreLogic home"
         onPress={onPress ?? (() => navigation.popToTop())}>
         <Image accessible={false} style={e.mark} source={require('../../assets/acrelogic-mark.png')} />

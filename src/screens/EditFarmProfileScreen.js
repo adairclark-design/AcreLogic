@@ -1,3 +1,4 @@
+import { photos, PhotoStrip } from '../components/ui/FieldPhoto';
 import React, { useState, useRef } from 'react';
 import { View, Text, StyleSheet, TextInput, Platform, Animated, KeyboardAvoidingView, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -147,6 +148,7 @@ export default function EditFarmProfileScreen({ navigation, route }) {
                         <ActionButton variant="plan" label={saved ? 'Saved' : 'Save'} onPress={handleSave} />
                     </Animated.View>
                 </View>
+                <PhotoStrip source={photos.farm} />
                 <View style={e.sheet}>
                     <FormField
                         label="Farm Name"

@@ -1,3 +1,4 @@
+import { DURATION, animateTiming } from '../theme';
 import BotanicalIcon from './ui/BotanicalIcon';
 /**
  * UpgradeModal.js
@@ -41,17 +42,9 @@ export default function UpgradeModal({ visible, blockedBy, onDismiss, onUpgrade 
             fadeAnim.setValue(visible ? 1 : 0);
             return;
         }
-        if (visible) {
-            Animated.parallel([
-                Animated.timing(fadeAnim,  { toValue: 1, duration: 220, useNativeDriver: true }),
-                Animated.spring(slideAnim, { toValue: 0, tension: 55, friction: 9, useNativeDriver: true }),
-            ]).start();
-        } else {
-            Animated.parallel([
-                Animated.timing(fadeAnim,  { toValue: 0, duration: 180, useNativeDriver: true }),
-                Animated.timing(slideAnim, { toValue: 400, duration: 180, useNativeDriver: true }),
-            ]).start();
-        }
+        const enter = animateTiming(slideAnim, { toValue: visible ? 0 : 400, duration: DURATION.drawer }, reducedMotion);
+        const fade = animateTiming(fadeAnim, { toValue: visible ? 1 : 0, duration: DURATION.modal }, reducedMotion);
+        return () => { enter?.stop(); fade?.stop(); };
     }, [visible, reducedMotion, slideAnim, fadeAnim]);
 
     const prompt = getUpgradePrompt(blockedBy);

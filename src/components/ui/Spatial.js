@@ -52,8 +52,8 @@ export function Inspector({ title, children, close }) {
 const s = StyleSheet.create({
     diagram: { alignItems:'center', justifyContent:'center', borderRadius:8, backgroundColor:C.inset },
     bounds: { overflow:'hidden', borderColor:C.borderControl, borderWidth:StyleSheet.hairlineWidth, backgroundColor:C.surface },
-    strip: { position:'absolute', backgroundColor:C.hudMuted },
-    planted: { backgroundColor:C.primaryGreen },
+    strip: { position:'absolute', backgroundColor:C.borderControl },
+    planted: { backgroundColor:C.primaryGreen, borderLeftWidth:4, borderColor:C.deepForest },
     scrim: { flex:1, backgroundColor:C.scrim, alignItems:'center', justifyContent:'flex-end' },
     sheet: { width:'100%', maxWidth:560, maxHeight:'96%', backgroundColor:C.surface, paddingHorizontal:16, paddingTop:8, borderTopLeftRadius:12, borderTopRightRadius:12, gap:12 },
 });

@@ -1,3 +1,4 @@
+import { photos, PhotoPanel } from '../components/ui/FieldPhoto';
 import React, { useState, useRef, useCallback } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import {
@@ -86,7 +87,7 @@ export default function HarvestForecastScreen({ navigation, route }) {
                     <ActionButton variant="plan" label="Back to workspace" onPress={() => navigation.goBack()} />
                 </View> :
                 <Animated.ScrollView style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }} contentContainerStyle={m.scroll}>
-                    <View style={e.sheet}>
+                    <PhotoPanel source={photos.crate}>
                         <Text style={e.body}>Estimated season total</Text>
                         <Text style={styles.total}>{fmtNum(totalSeasonLbs)} lb · ${fmtNum(totalSeasonRevenue)}</Text>
                         <Text style={e.caption}>{months.length} active {months.length === 1 ? 'month' : 'months'} · {months.reduce((sum, month) => sum + month.harvest_count, 0)} harvests</Text>
@@ -95,7 +96,7 @@ export default function HarvestForecastScreen({ navigation, route }) {
                             <View style={[e.flex, styles.track]}><View style={[styles.bar, { width: (100 * month.total_revenue / maxRevenue) + '%' }]} /></View>
                             <Text style={m.value}>${fmtNum(month.total_revenue)}</Text>
                         </View>)}
-                    </View>
+                    </PhotoPanel>
                     {months.map(month => <Expand key={month.month_key} open={!!expanded[month.month_key]} toggle={() => toggle(month.month_key)}
                         title={month.month_label + ' · ' + fmtNum(month.total_lbs) + ' lb · ' + month.harvest_count + (month.harvest_count === 1 ? ' harvest' : ' harvests')}>
                         {month.crop_breakdown.map(crop => <View style={e.row} key={crop.name}>

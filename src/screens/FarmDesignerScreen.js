@@ -1,3 +1,4 @@
+import { photos, PhotoStrip } from '../components/ui/FieldPhoto';
 import React, { useState, useCallback, useEffect } from 'react';
 import {
     View, Text, StyleSheet, ScrollView, TouchableOpacity,
@@ -144,6 +145,7 @@ export default function FarmDesignerScreen({ navigation, route }) {
                     {!!blocks.length && <Link label="Canvas" icon="layout" onPress={() => navigation.navigate('FarmCanvas', { farmProfile, planId })} />}
                     {!!blocks.length && actions}
                 </View>
+                <PhotoStrip source={photos.farm} />
                 <View style={styles.grid} onLayout={ev => setGridWidth(ev.nativeEvent.layout.width)}>
                     {!blocks.length && <View style={[e.sheet, e.flex]}>
                         <Text style={e.title}>No blocks yet</Text>

@@ -1,3 +1,4 @@
+import { ScoutPhoto } from '../components/ui/CropPhoto';
 import React, { useState, useCallback, useRef } from 'react';
 import { View, Text, StyleSheet, Animated, useWindowDimensions, Linking } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -248,6 +249,8 @@ export default function GardenHealthScreen({ navigation, route }) {
                                 const risks = [...(crop.pests || []), ...(crop.diseases || [])];
                                 return <Expand key={crop.id} title={crop.name + (risks.length ? '' : ' · No data')}
                                     open={expandedCropId === crop.id} toggle={() => setExpandedCropId(id => id === crop.id ? null : crop.id)}>
+                                    <ScoutPhoto cropId={crop.id} name={crop.name} />
+                                    <Text style={e.caption}>Reference photo · Inspect your own plants before treating.</Text>
                                     {risks.length ? risks.map((risk, i) => <View style={e.copy} key={i}>
                                         <Text style={e.label}>{risk.name}</Text>
                                         <Text style={e.body}>{risk.description}</Text>

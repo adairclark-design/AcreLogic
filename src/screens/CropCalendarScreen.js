@@ -1,3 +1,5 @@
+import FrostWindow from '../components/ui/FrostWindow';
+import { useWindowDimensions } from 'react-native';
 import React, { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { View, Text, StyleSheet, ScrollView, Platform } from 'react-native';
@@ -392,10 +394,11 @@ export default function CropCalendarScreen({ navigation, route }) {
         return true; 
     });
 
+    const phone = useWindowDimensions().width < 720;
     const groupedEvents = groupEvents(filteredEvents);
 
 
-    const list = [];
+    const list = [<FrostWindow key="season" profile={farmProfile} compact={phone} />];
     const sticky = [];
     const changes = [
         events.some(ev => ev.wasRebased) && 'Late plantings moved to today. Harvest and succession dates shifted too.',

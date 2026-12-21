@@ -1,3 +1,5 @@
+import { useIsFocused } from '@react-navigation/native';
+import { DURATION, EASING, NATIVE_DRIVER } from '../theme';
 import BotanicalIcon from './ui/BotanicalIcon';
 /**
  * AIPlanGeneratorModal
@@ -36,6 +38,7 @@ export default function AIPlanGeneratorModal({ visible, farmProfile, frostFreeDa
     const reducedMotion = useReducedMotion();
     const slideAnim = useRef(new Animated.Value(reducedMotion ? 0 : 60)).current;
     const opacityAnim = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
+    const focused = useIsFocused();
     const pulseAnim = useRef(new Animated.Value(1)).current;
 
     useEffect(() => {
@@ -43,31 +46,31 @@ export default function AIPlanGeneratorModal({ visible, farmProfile, frostFreeDa
             setPhase('idle');
             setPlanSummary(null);
             setErrorMsg('');
-            animateTiming(slideAnim, { toValue: 0, duration: 220 }, reducedMotion);
-            animateTiming(opacityAnim, { toValue: 1, duration: 200 }, reducedMotion);
+            animateTiming(slideAnim, { toValue: 0, duration: DURATION.enter }, reducedMotion);
+            animateTiming(opacityAnim, { toValue: 1, duration: DURATION.modal }, reducedMotion);
         } else {
-            animateTiming(slideAnim, { toValue: 60, duration: 180 }, reducedMotion);
-            animateTiming(opacityAnim, { toValue: 0, duration: 160 }, reducedMotion);
+            animateTiming(slideAnim, { toValue: 60, duration: DURATION.accordion }, reducedMotion);
+            animateTiming(opacityAnim, { toValue: 0, duration: DURATION.sheet }, reducedMotion);
         }
     }, [visible, reducedMotion]);
 
     // Pulse only while the progress panel is visible.
     useEffect(() => {
-        if (!visible || reducedMotion) {
+        if (!focused || !visible || reducedMotion) {
             pulseAnim.setValue(1);
             return;
         }
         if (phase === 'thinking' || phase === 'mapping' || phase === 'applying') {
             const pulse = Animated.loop(
                 Animated.sequence([
-                    Animated.timing(pulseAnim, { toValue: 0.6, duration: 700, useNativeDriver: true }),
-                    Animated.timing(pulseAnim, { toValue: 1, duration: 700, useNativeDriver: true }),
+                    Animated.timing(pulseAnim, { toValue: 0.6, duration: DURATION.pulse, useNativeDriver: NATIVE_DRIVER, easing: EASING.standard }),
+                    Animated.timing(pulseAnim, { toValue: 1, duration: DURATION.pulse, useNativeDriver: NATIVE_DRIVER, easing: EASING.standard }),
                 ])
             );
             pulse.start();
             return () => pulse.stop();
         }
-    }, [phase, visible, reducedMotion, pulseAnim]);
+    }, [phase, visible, reducedMotion, pulseAnim, focused]);
 
     const effectiveMemberCount = customCount ? parseInt(customCount) || memberCount : memberCount;
 

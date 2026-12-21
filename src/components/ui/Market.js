@@ -107,7 +107,7 @@ export const m = StyleSheet.create({
     value: { ...T.value, color: C.textPrimary },
     end: { textAlign: 'right' },
     scroll: { gap: 16, paddingBottom: 96 },
-    paper: { backgroundColor: C.surface, borderWidth: 1, borderRadius: 12, borderColor: C.borderDecorative, overflow: 'hidden' },
+    paper: { backgroundColor: C.surface, borderWidth: 1, borderRadius: 18, borderColor: C.borderDecorative, overflow: 'hidden' },
     rule: { borderTopWidth: 1, borderColor: C.borderDecorative },
     head: { flexDirection: 'row', backgroundColor: C.inset, alignItems: 'center', minHeight: 40 },
     line: { flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingVertical: 12 },

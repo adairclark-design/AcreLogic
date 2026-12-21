@@ -22,7 +22,7 @@ import {
 } from 'react-native';
 import {
     PlanColors as Colors, Typography, FontFamily, TypeScale, Spacing, Radius, Elevation,
-    DURATION, NATIVE_DRIVER, animateTiming, useReducedMotion,
+    DURATION, animateTiming, useReducedMotion,
 } from '../theme';
 import { BotanicalIcon, StepProgressRail } from '../components/ui';
 import { saveBlock, loadBlocks, getUsedBlockNames } from '../services/persistence';
@@ -277,7 +277,8 @@ export default function BlockSetupWizard({ route, navigation }) {
             setStep(nextStep);
             return;
         }
-        Animated.timing(slideAnim, { toValue: -24, duration: DURATION.press, useNativeDriver: NATIVE_DRIVER }).start(() => {
+        animateTiming(slideAnim, { toValue: -24, duration: DURATION.press }, reducedMotion, ({ finished }) => {
+            if (!finished) return;
             slideAnim.setValue(24);
             setStep(nextStep);
             animateTiming(slideAnim, { toValue: 0, duration: DURATION.select }, reducedMotion);
@@ -295,7 +296,8 @@ export default function BlockSetupWizard({ route, navigation }) {
             setStep(prevStep);
             return;
         }
-        Animated.timing(slideAnim, { toValue: 24, duration: DURATION.press, useNativeDriver: NATIVE_DRIVER }).start(() => {
+        animateTiming(slideAnim, { toValue: 24, duration: DURATION.press }, reducedMotion, ({ finished }) => {
+            if (!finished) return;
             slideAnim.setValue(-24);
             setStep(prevStep);
             animateTiming(slideAnim, { toValue: 0, duration: DURATION.select }, reducedMotion);

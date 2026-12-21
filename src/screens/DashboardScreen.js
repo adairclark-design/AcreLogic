@@ -1,3 +1,5 @@
+import FrostWindow from '../components/ui/FrostWindow';
+import { photos } from '../components/ui/FieldPhoto';
 import React, {
     useState, useCallback, useRef,
 } from 'react';
@@ -8,7 +10,7 @@ import {
 import { useFocusEffect } from '@react-navigation/native';
 import {
     PlanColors as Colors, PlanType as TypeScale,
-    DURATION, NATIVE_DRIVER, animateTiming, useReducedMotion,
+    DURATION, animateTiming, useReducedMotion,
 } from '../theme';
 import { BotanicalIcon, ActionButton, CropPhoto } from '../components/ui';
 import { loadSavedPlan, loadBlocksForPlan, loadBlockBeds, saveJournalEntry } from '../services/persistence';
@@ -190,6 +192,11 @@ export default function DashboardScreen({ navigation, route }) {
     }, [activePlanId]);
 
     useFocusEffect(useCallback(() => {
+        let active = true;
+        const stop = () => {
+            active = false;
+            fadeAnim.stopAnimation();
+        };
         // ── Step 1: Get farm profile ─────────────────────────────────────────
         let fp = route?.params?.farmProfile ?? null;
         if (!fp) {
@@ -235,12 +242,8 @@ export default function DashboardScreen({ navigation, route }) {
             setLoading(false);
             setCalendarEntries([]);
             setActiveCrops([]);
-            if (reducedMotion) {
-                fadeAnim.setValue(1);
-            } else {
-                Animated.timing(fadeAnim, { toValue: 1, duration: 250, useNativeDriver: NATIVE_DRIVER }).start();
-            }
-            return;
+            animateTiming(fadeAnim, { toValue: 1, duration: DURATION.fade }, reducedMotion);
+            return stop;
         }
 
         // ── Step 4: Build calendar + active crops from merged data ────────────
@@ -251,16 +254,20 @@ export default function DashboardScreen({ navigation, route }) {
                     successions: succs ?? [],
                 }));
                 const entries = await generateFullCalendar(allBeds, fp);
+                if (!active) return;
                 setCalendarEntries(entries);
                 setActiveCrops(getActiveCrops(merged, today()));
             } catch (e) {
                 console.warn('[Dashboard] Calendar generation failed:', e);
             } finally {
-                setLoading(false);
-                animateTiming(fadeAnim, { toValue: 1, duration: DURATION.hero }, reducedMotion);
+                if (active) {
+                    setLoading(false);
+                    animateTiming(fadeAnim, { toValue: 1, duration: DURATION.hero }, reducedMotion);
+                }
             }
         })();
-    }, [activePlanId, reducedMotion]));
+        return stop;
+    }, [activePlanId, fadeAnim, reducedMotion]));
 
     // ── Derived data ──────────────────────────────────────────────────────────
     const now = today();
@@ -302,6 +309,7 @@ export default function DashboardScreen({ navigation, route }) {
                     <Link label="My Farm" icon="layout" iconOnly={width < 480}
                         onPress={() => navigation.navigate('FarmDesigner', { farmProfile, planId: activePlanId })} />
                 </View>
+                <FrostWindow profile={farmProfile} source={photos.farm} compact={compact} />
                 {loading ? <Text style={e.body}>Loading your season…</Text>
                     : !hasAnyCrops ? <View style={e.sheet}>
                         <Text style={e.title}>No crops planned yet</Text>
@@ -362,7 +370,7 @@ export default function DashboardScreen({ navigation, route }) {
 const styles = StyleSheet.create({
     page: { flex: 1, backgroundColor: Colors.canvas },
     bounds: { alignSelf: 'center', width: '100%', maxWidth: 1280, gap: 24 },
-    title: { ...TypeScale.metric, color: Colors.deepForest },
+    title: { ...TypeScale.metric, color: Colors.textPrimary },
     start: { alignSelf: 'flex-start' },
     split: { flexDirection: 'row' },
     aside: { width: '34.375%' },

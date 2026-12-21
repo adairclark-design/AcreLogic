@@ -1,3 +1,4 @@
+import { DURATION } from '../theme';
 /**
  * ActionThisWeekCard
  * ══════════════════
@@ -92,14 +93,14 @@ export default function ActionThisWeekCard({ calendarEntries = [] }) {
             return;
         }
         setVisible(true);
-        animateTiming(slideAnim, { toValue: 0, duration: 200 }, reducedMotion);
-        animateTiming(opacityAnim, { toValue: 1, duration: 200 }, reducedMotion);
+        animateTiming(slideAnim, { toValue: 0, duration: DURATION.modal }, reducedMotion);
+        animateTiming(opacityAnim, { toValue: 1, duration: DURATION.modal }, reducedMotion);
     }, [calendarEntries, reducedMotion]);
 
     const handleDismiss = () => {
         setDismissedWeek(weekStart);
-        animateTiming(slideAnim, { toValue: -16, duration: 180 }, reducedMotion);
-        animateTiming(opacityAnim, { toValue: 0, duration: 160 }, reducedMotion, () => setVisible(false));
+        animateTiming(slideAnim, { toValue: -16, duration: DURATION.accordion }, reducedMotion);
+        animateTiming(opacityAnim, { toValue: 0, duration: DURATION.sheet }, reducedMotion, () => setVisible(false));
     };
 
     if (!visible || days.length === 0) return null;
@@ -202,5 +203,5 @@ const styles = StyleSheet.create({
         backgroundColor: Colors.primaryGreen, borderRadius: Radius.sm, padding: Spacing.sm,
     },
     summaryNum: { fontFamily: FontFamily.sansBold, fontSize: 28, color: Colors.cream, lineHeight: 30, fontVariant: ['tabular-nums'] },
-    summaryLabel: { fontFamily: FontFamily.sansMedium, fontSize: 10, color: Colors.warmTan, textAlign: 'center', lineHeight: 13 },
+    summaryLabel: { fontFamily: FontFamily.sansMedium, fontSize: 10, color: Colors.textInverse, textAlign: 'center', lineHeight: 13 },
 });

@@ -1,3 +1,4 @@
+import { FieldPhoto } from './FieldPhoto';
 import React, { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { PlanColors as C, PlanType as T, Radius, Layout } from '../../theme';
@@ -90,7 +91,7 @@ export function LedgerRow({ width, cells }) {
     return (
         <View style={[s.rule, s.entry, compact && s.wrap]}>
             {cells.map((cell, i) => (
-                <View key={i} style={stack ? s.full : compact ? s.half : { flex: i === 0 ? 34 : 22 }}>
+                <View key={i} style={stack || (compact && i === 0) ? s.full : compact ? s.half : { flex: i === 0 ? 34 : 22 }}>
                     {cell}
                 </View>
             ))}
@@ -117,7 +118,7 @@ export function ReportBody({ children, intro, onLayout, offsets, view }) {
                 setWidth(event.nativeEvent.layout.width);
                 onLayout?.(event);
             }}>
-            <View style={[s.bound, { paddingTop: width < 360 ? 12 : width < Layout.phone ? 16 : 24 }]}>
+            <View style={[s.bound, { paddingTop: width < 360 ? 12 : 16 }]}>
                 {intro}
                 {children}
             </View>
@@ -135,7 +136,7 @@ export const s = StyleSheet.create({
     sheet: { backgroundColor: C.surface, borderWidth: 1, borderColor: C.borderDecorative, borderRadius: Radius.card, paddingHorizontal: 24 },
     compact: { paddingHorizontal: 16 },
     rule: { borderTopColor: C.borderDecorative, borderTopWidth: 1 },
-    trigger: { minHeight: 48, flexDirection: 'row', gap: 8, alignItems: 'center' },
+    trigger: { minHeight: 44, flexDirection: 'row', gap: 8, alignItems: 'center' },
     extra: { paddingBottom: 16, gap: 8 },
     title: { ...T.title, color: C.textPrimary },
     heading: { ...T.section, color: C.textPrimary, paddingVertical: 16 },
@@ -145,8 +146,8 @@ export const s = StyleSheet.create({
     end: { textAlign: 'right' },
     metric: { ...T.metric, color: C.textPrimary },
     number: { fontVariant: ['tabular-nums'], marginTop: 4 },
-    metrics: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 48, rowGap: 12, paddingBottom: 8 },
-    tight: { columnGap: 24, paddingBottom: 0 },
+    metrics: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 24, rowGap: 20 },
+    tight: { columnGap: 14, paddingBottom: 0 },
     notice: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', maxWidth: 780, paddingVertical: 8 },
     warning: { backgroundColor: C.warningBg, paddingHorizontal: 12, borderRadius: Radius.control },
     entry: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16 },
@@ -154,3 +155,17 @@ export const s = StyleSheet.create({
     full: { width: '100%' },
     half: { flexBasis: '46%', flexGrow: 1, minWidth: 0 },
 });
+
+export function ReportLedger({ photo, metrics, width, children, progress }) {
+    const stack = width < 1080;
+    return <View style={{ flexDirection: stack ? 'column' : 'row', gap: 16, alignItems: 'flex-start' }}>
+        <View style={{ width: stack ? '100%' : '31%', backgroundColor: C.inset, borderRadius: Radius.card, overflow: 'hidden' }}>
+            <View style={{ height: stack ? 108 : 270 }}><FieldPhoto source={photo} /></View>
+            <View style={{ padding: stack ? 14 : 24, gap: 14 }}>
+                <MetricRow items={metrics} compact={stack} />
+                {progress}
+            </View>
+        </View>
+        <View style={[stack ? s.full : s.flex, { gap: 12 }]}>{children}</View>
+    </View>;
+}

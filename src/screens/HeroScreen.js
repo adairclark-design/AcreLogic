@@ -1,13 +1,13 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Image, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import React, { useCallback, useState } from 'react';
+import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { PlanColors as Colors, PlanType as TypeScale, useReducedMotion, animateTiming, DURATION } from '../theme';
+import { PlanColors as Colors, PlanType as TypeScale, useReducedMotion, useMotionValue, DURATION } from '../theme';
+import { FieldPhoto, photos } from '../components/ui/FieldPhoto';
+import { LinearGradient } from '../components/LinearGradient';
 import { ActionButton, CropPhoto } from '../components/ui';
-import { EntryPage, Link, e } from '../components/ui/Entry';
+import { Brand, Link, e } from '../components/ui/Entry';
 import { loadFarmPlans, loadSavedPlan, loadSharedLocation } from '../services/persistence';
-
-const example = [['Start indoors', 'Jan 31'], ['Transplant', 'Mar 28'], ['Harvest', 'Jul 6–20']];
 
 function hasSavedFamilyDraft() {
     if (typeof localStorage === 'undefined') return false;
@@ -29,10 +29,10 @@ function hasSavedFamilyDraft() {
 
 export default function HeroScreen({ navigation }) {
     const insets = useSafeAreaInsets();
-    const { width } = useWindowDimensions();
+    const { width, height } = useWindowDimensions();
     const compact = width < 800;
     const reducedMotion = useReducedMotion();
-    const opacity = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
+    const scale = useMotionValue(1, DURATION.lens, 1.038, reducedMotion);
     const [resumeTarget, setResumeTarget] = useState(null);
 
     const refreshResumeTarget = useCallback(() => {
@@ -61,10 +61,6 @@ export default function HeroScreen({ navigation }) {
         refreshResumeTarget();
     }, [refreshResumeTarget]));
 
-    useEffect(() => {
-        animateTiming(opacity, { toValue: 1, duration: DURATION.screen }, reducedMotion);
-    }, [opacity, reducedMotion]);
-
     const start = () => navigation.navigate('RoleSelector');
     const resume = () => {
         if (!resumeTarget) {
@@ -82,53 +78,48 @@ export default function HeroScreen({ navigation }) {
         navigation.navigate('FamilyPlanner', { gardenProfile: loadSharedLocation() || undefined });
     };
 
-    return <EntryPage maxWidth={1120} insets={insets} center={!compact}
-        action={resumeTarget ? <Link label="Resume plan" icon="rotate-ccw" onPress={resume} /> : null}>
-        <Animated.View style={[compact ? e.sections : styles.split, { opacity }]}>
-            <View style={[compact ? e.stack : e.sections, !compact && styles.intro]}>
-                <Text accessibilityRole="header" style={[compact ? styles.mobile : TypeScale.hero, styles.title]}>
-                    Know what to plant{compact && width >= 450 ? ' ' : '\n'}and when.
+    const gutter = compact ? 20 : width * 0.07;
+    return <ScrollView style={e.page} contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top,
+        paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }}>
+        <View style={[e.head, { paddingHorizontal: compact ? 12 : gutter }]}>
+            <Brand small={width < 360 && !!resumeTarget} />
+            <View style={e.flex} />
+            {resumeTarget && <Link label="Resume plan" icon="rotate-ccw" onPress={resume} />}
+        </View>
+        <View style={styles.stage}>
+            <View style={compact ? { height: Math.min(height * (height < 650 ? 0.25 : 0.35), 340), overflow: 'hidden' } : StyleSheet.absoluteFill}>
+                <FieldPhoto source={photos.glass} style={{ transform: [{ scale }] }} />
+                {!compact && <LinearGradient colors={[Colors.canvas, Colors.canvas, Colors.transparent]}
+                    start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} locations={[0, 0.47, 0.77]} style={StyleSheet.absoluteFill} />}
+            </View>
+            <View style={[compact ? e.stack : e.sections, { marginHorizontal: gutter, paddingVertical: compact ? 18 : 48,
+                maxWidth: compact ? undefined : width * 0.39 }]}>
+                <Text style={styles.kicker}>Planning for {new Date().getFullYear() + (new Date().getMonth() >= 10 ? 1 : 0)}</Text>
+                <Text accessibilityRole="header" style={[styles.title, { fontSize: Math.min(width * (compact ? 0.12 : 0.066), 100) }]}>
+                    Grow with{'\n'}the seasons.
                 </Text>
-                <Text style={styles.promise}>Choose your crops and growing space. Get a planting calendar, seed quantities and harvest estimates for your local season.</Text>
+                <Text style={styles.promise}>Choose your crops and growing space. Get planting dates, seed quantities and harvest estimates for your season.</Text>
                 <View style={styles.start}>
-                    <ActionButton label="Start a new plan" iconRight="arrow-right" variant="plan" onPress={start} />
+                    <ActionButton label="Start a new plan" iconRight="arrow-right" variant="plan" style={styles.button} onPress={start} />
                 </View>
-            </View>
-            <View style={compact ? styles.preview : styles.art}>
-                <Image accessible={false} source={require('../../assets/hero-garden-v3.png')}
-                    resizeMode="cover" style={[styles.photo, { height: compact ? Math.min(width * 0.38, 240) : 340 }]} />
-                <View style={styles.example}>
-                    <View style={e.row}>
-                        <CropPhoto cropId="leek_giant_musselburgh" size={48} />
-                        <View style={e.flex}>
-                            <Text style={e.caption}>Sample schedule</Text>
-                            <Text style={e.label}>Giant Musselburgh leeks</Text>
-                        </View>
-                    </View>
-                    <View style={styles.dates}>
-                        {example.map(([label, date]) => <View key={label} style={e.flex}>
-                            <Text style={e.caption}>{label}</Text>
-                            <Text style={styles.date}>{date}</Text>
-                        </View>)}
+                <View style={styles.sample}>
+                    <CropPhoto cropId="tomato_heirloom_beefsteak" size={compact ? 46 : 62} />
+                    <View style={e.flex}>
+                        <Text style={e.label}>Tomatoes · Sample calendar</Text>
+                        <Text style={e.caption}>Sow Mar 8  ·  Transplant May 3  ·  Harvest Jul 19</Text>
                     </View>
                 </View>
             </View>
-        </Animated.View>
-    </EntryPage>;
+        </View>
+    </ScrollView>;
 }
 
 const styles = StyleSheet.create({
-    split: { flexDirection: 'row', alignItems: 'center' },
-    intro: { width: '55%', paddingRight: 48 },
-    mobile: { ...TypeScale.metric, fontFamily: TypeScale.hero.fontFamily },
-    title: { color: Colors.deepForest, letterSpacing: -0.8 },
-    promise: { ...TypeScale.field, maxWidth: 420, color: Colors.textSecondary },
+    stage: { flexGrow: 1, justifyContent: 'center', overflow: 'hidden' },
+    title: { fontFamily: TypeScale.hero.fontFamily, color: Colors.textPrimary, letterSpacing: -1.6 },
+    kicker: { ...TypeScale.action, letterSpacing: 1.8, color: Colors.sun, textTransform: 'uppercase' },
+    promise: { ...TypeScale.field, maxWidth: 440, color: Colors.textSecondary },
     start: { alignSelf: 'flex-start' },
-    preview: { borderRadius: 12, overflow: 'hidden', backgroundColor: Colors.surface },
-    art: { width: '45%', borderRadius: 12, overflow: 'hidden', backgroundColor: Colors.surface },
-    photo: { width: '100%' },
-    example: { padding: 16, gap: 16, borderWidth: 1, borderTopWidth: 0, borderColor: Colors.borderDecorative,
-        borderBottomLeftRadius: 12, borderBottomRightRadius: 12 },
-    dates: { flexDirection: 'row', gap: 4, paddingTop: 12, borderTopWidth: 1, borderColor: Colors.borderDecorative },
-    date: { ...TypeScale.value, color: Colors.primaryGreen },
+    button: { minHeight: 52, paddingHorizontal: 24 },
+    sample: { ...e.row, maxWidth: 410, padding: 12, borderRadius: 16, backgroundColor: Colors.surface },
 });

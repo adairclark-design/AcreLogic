@@ -1,3 +1,4 @@
+import { matchesCrop } from '../utils/cropDisplay';
 /**
  * FamilyPlannerScreen.js
  * ══════════════════════
@@ -586,7 +587,7 @@ export default function FamilyPlannerScreen({ navigation, route }) {
     const filteredCrops = PLANTABLE_CROPS
         .filter(filterObj.fn)
         .filter(c => isFlowerFilterActive || c.category !== 'Flower' || selectedIds.has(c.id))
-        .filter(c => !searchQuery.trim() || c.name.toLowerCase().includes(searchQuery.toLowerCase()) || (c.variety ?? '').toLowerCase().includes(searchQuery.toLowerCase()))
+        .filter(c => matchesCrop(c, searchQuery))
         .sort((a, b) => {
             try {
                 const offsetA = getCropEarliestActionOffset(a);
@@ -777,18 +778,13 @@ export default function FamilyPlannerScreen({ navigation, route }) {
                 )}
             </View>
 
-            <ScrollView
-                showsVerticalScrollIndicator={false}
-                style={Platform.OS === 'web' ? { overflowY: 'auto', flex: 1 } : { flex: 1 }}
-                contentContainerStyle={styles.grid}
-                keyboardShouldPersistTaps="handled"
-            >
-                <ResponsiveGrid
+            <View style={styles.grid}>
+                <ResponsiveGrid virtualized filterKey={activeFilterLabel + '/' + searchQuery}
                     items={filteredCrops}
                     keyExtractor={(item) => item.id}
                     minItemWidth={isDesktop ? 156 : 140}
                     minColumns={1}
-                    maxColumns={isDesktop ? 8 : 4}
+                    maxColumns={width < 360 ? 1 : isDesktop ? 8 : 4}
                     gap={Spacing.sm}
                     renderItem={(item, itemWidth) => (
                         <SharedCropCard
@@ -800,7 +796,7 @@ export default function FamilyPlannerScreen({ navigation, route }) {
                         />
                     )}
                 />
-            </ScrollView>
+            </View>
         </>
     );
 
@@ -1268,6 +1264,7 @@ const styles = StyleSheet.create({
 
     // ── Crop grid ─────────────────────────────────────────────────────────────
     grid: {
+        flex: 1,
         paddingBottom: 16,
         paddingHorizontal: Spacing.md,
         paddingTop: Spacing.xs,

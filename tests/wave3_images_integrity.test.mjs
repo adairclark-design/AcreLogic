@@ -96,4 +96,29 @@ test('every image_regeneration_manifest.json entry exists in both assets/crops a
   }
 });
 
+// Glasshouse field photography is explicitly opt-in. All other IDs must keep
+// their original, bounded catalog portrait, regardless of the file extension.
+const { fieldPhotoKey } = await import('../src/utils/fieldPhotos.js');
+const { matchesCrop } = await import('../src/utils/cropDisplay.js');
+test('Glasshouse field references and studio portrait fallback cover every catalog crop', () => {
+  const sources = fs.readFileSync(path.join(ROOT, 'src/components/ui/FieldPhoto.js'), 'utf8');
+  const catalog = fs.readFileSync(path.join(ROOT, 'src/components/ui/CropPhoto.js'), 'utf8');
+  const fieldKeys = new Set(cropsJson.map(c => fieldPhotoKey(c.id)).filter(Boolean));
+  assert.deepEqual([...fieldKeys].sort(), ['beans','beet','carrot','lettuce','squash','tomato']);
+  for (const key of fieldKeys) {
+    assert.ok(sources.includes('glasshouse/' + key + '.webp'));
+    const buf = fs.readFileSync(path.join(ROOT, 'assets/glasshouse', key + '.webp'));
+    assert.equal(buf.toString('ascii', 8, 12), 'WEBP');
+  }
+  for (const id of ['leek_giant_musselburgh', 'lavender_hidcote', 'echinacea_purpurea', 'shallots_ambition', 'unknown']) {
+    assert.equal(fieldPhotoKey(id), null);
+  }
+  assert.match(catalog, /wide && styles.portrait/);
+  assert.match(catalog, /source=\{source\} resizeMode="contain"/);
+  for (const [id, term] of [['carrot_nantes', 'Carrot'], ['tomato_roma', 'Tomato']]) {
+    assert.ok(matchesCrop(cropsJson.find(c => c.id === id), term));
+    assert.equal(fieldPhotoKey(id), term.toLowerCase());
+  }
+});
+
 console.log(`\nWave 3C PASSED: ${passed}/${passed} tests`);

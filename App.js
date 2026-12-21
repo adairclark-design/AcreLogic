@@ -129,7 +129,7 @@ export default function App() {
     return (
         <ErrorBoundary>
             <SafeAreaProvider>
-                <StatusBar style="dark" />
+                <StatusBar style="light" />
                 <DevResetBanner />
                 <OfflineBanner />
                 <AppNavigator />

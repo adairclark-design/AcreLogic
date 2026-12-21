@@ -1,3 +1,4 @@
+import { DURATION, animateTiming, useReducedMotion } from '../theme';
 /**
  * MegaMenuBar.js
  * ══════════════
@@ -244,26 +245,27 @@ export default function MegaMenuBar({ onFilterChange }) {
     const [openIndex, setOpenIndex] = useState(null);   // which top tab is open
     const [activeLabel, setActiveLabel] = useState('All');
     const panelAnim = useRef(new Animated.Value(0)).current;
+    const reduced = useReducedMotion();
     const closeTimer = useRef(null);
 
     const openPanel = useCallback((idx) => {
         clearTimeout(closeTimer.current);
         setOpenIndex(idx);
-        Animated.spring(panelAnim, {
-            toValue: 1, tension: 200, friction: 20, useNativeDriver: true,
-        }).start();
-    }, [panelAnim]);
+        animateTiming(panelAnim, { toValue: 1, duration: DURATION.select }, reduced);
+    }, [panelAnim, reduced]);
 
     const closePanel = useCallback((delay = 0) => {
         clearTimeout(closeTimer.current);
         closeTimer.current = setTimeout(() => {
-            Animated.timing(panelAnim, {
-                toValue: 0, duration: 120, useNativeDriver: true,
-            }).start(() => setOpenIndex(null));
+            animateTiming(panelAnim, { toValue: 0, duration: DURATION.dismiss }, reduced,
+                ({ finished }) => { if (finished) setOpenIndex(null); });
         }, delay);
-    }, [panelAnim]);
+    }, [panelAnim, reduced]);
 
-    useEffect(() => () => clearTimeout(closeTimer.current), []);
+    useEffect(() => () => {
+        clearTimeout(closeTimer.current);
+        panelAnim.stopAnimation();
+    }, [panelAnim]);
 
     const selectTop = (cat, idx) => {
         if (cat.subcategories.length === 0) {

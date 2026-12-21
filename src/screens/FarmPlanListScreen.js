@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PlanColors as Colors, PlanType as TypeScale, DURATION, animateTiming, useReducedMotion } from '../theme';
 import { EntryPage, Link, ModeTile, e } from '../components/ui/Entry';
 import {
-    loadFarmPlans, deleteFarmPlan, loadBlocksForPlan,
+    loadSavedPlan, loadFarmPlans, deleteFarmPlan, loadBlocksForPlan,
     exportAllDataJson, importAllDataJson,
 } from '../services/persistence';
 
@@ -135,6 +135,8 @@ export default function FarmPlanListScreen({ navigation }) {
         input.click();
     };
 
+    const activeId = loadSavedPlan()?.planId;
+    const ordered = [...plans].sort((a, b) => Number(b.id === activeId) - Number(a.id === activeId));
     return <EntryPage insets={insets} navigation={navigation} maxWidth={1040}>
         <Animated.View style={[e.sections, { opacity: headerFade, transform: [{ translateY: headerSlide }] }]}>
             <Text accessibilityRole="header" style={styles.title}>Farm plans</Text>
@@ -148,7 +150,7 @@ export default function FarmPlanListScreen({ navigation }) {
                 <Text style={e.title}>Saved plans ({plans.length})</Text>
                 <View style={styles.list}>
                     {plans.length === 0 && <Text style={[e.body, styles.empty]}>Plans you create on this device will appear here.</Text>}
-                    {plans.map(plan => <PlanRow key={plan.id} plan={plan} compact={compact}
+                    {ordered.map(plan => <PlanRow key={plan.id} plan={plan} compact={compact}
                         onPress={handleOpenPlan} onDelete={handleDeletePlan} />)}
                 </View>
             </View>
@@ -166,7 +168,7 @@ export default function FarmPlanListScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-    title: { ...TypeScale.metric, color: Colors.deepForest },
+    title: { ...TypeScale.metric, color: Colors.textPrimary },
     open: { ...TypeScale.action, color: Colors.primaryGreen },
     list: { backgroundColor: Colors.surface, borderWidth: 1, borderRadius: 12, borderColor: Colors.borderDecorative, paddingHorizontal: 12 },
     row: { flexDirection: 'row', alignItems: 'center', gap: 8, borderBottomWidth: 1, borderColor: Colors.borderDecorative, paddingVertical: 4 },

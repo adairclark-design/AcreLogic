@@ -2,7 +2,7 @@ import { Colors } from './colors';
 
 const flat = { elevation: 0, shadowOpacity: 0 };
 const overlay = (height, radius, opacity, elevation) => ({
-    shadowColor: Colors.textPrimary, shadowOffset: { width: 0, height },
+    shadowColor: Colors.deepForest, shadowOffset: { width: 0, height },
     shadowRadius: radius, shadowOpacity: opacity, elevation,
 });
 

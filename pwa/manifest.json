@@ -4,8 +4,8 @@
     "description": "Market garden planning — successions, yields, CSA box builder",
     "start_url": "/",
     "display": "standalone",
-    "background_color": "#F5F7F5",
-    "theme_color": "#F5F7F5",
+    "background_color": "#0A211D",
+    "theme_color": "#0A211D",
     "orientation": "any",
     "categories": [
         "productivity",

@@ -1,3 +1,4 @@
+import { photos, PhotoStrip } from '../components/ui/FieldPhoto';
 import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -66,7 +67,8 @@ export default function PricingScreen({ navigation }) {
     const leave = () => navigation.canGoBack() ? navigation.goBack() : navigation.replace('RoleSelector');
     return <EntryPage navigation={navigation} back={leave} insets={insets} maxWidth={960}>
         <View style={e.stack}>
-            <View style={wide ? e.row : e.copy}>
+            <PhotoStrip source={photos.farm} />
+                <View style={wide ? e.row : e.copy}>
                 <View style={[e.copy, wide && e.flex]}>
                     <Text style={s.heading} accessibilityRole="header">Compare plans</Text>
                     <Text style={e.body}>{BETA_MODE

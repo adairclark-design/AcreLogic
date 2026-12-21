@@ -133,6 +133,7 @@ export default function AppNavigator() {
                 initialRouteName={INITIAL_ROUTE}
                 screenOptions={{
                     headerShown: false,
+                    cardStyle: { backgroundColor: Colors.canvas },
                     animationEnabled: !reducedMotion,
                     transitionSpec: {
                         open: {

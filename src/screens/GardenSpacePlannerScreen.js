@@ -1,3 +1,5 @@
+import { matchesCrop } from '../utils/cropDisplay';
+import { photos, PhotoStrip } from '../components/ui/FieldPhoto';
 /**
  * GardenSpacePlannerScreen.js
  * ════════════════════════════
@@ -263,7 +265,7 @@ export default function GardenSpacePlannerScreen({ navigation, route }) {
     const q = cropSearch.trim().toLowerCase();
     const filteredCrops = PLANTABLE_CROPS
         .filter(filterFn)
-        .filter(c => !q || c.name.toLowerCase().includes(q) || (c.variety ?? '').toLowerCase().includes(q));
+        .filter(c => matchesCrop(c, q));
 
     // ─── Navigation helpers ───────────────────────────────────────────────────
     const goForward = (toStep) => {
@@ -460,7 +462,8 @@ export default function GardenSpacePlannerScreen({ navigation, route }) {
                                         : 'Add location for exact dates'}
                                 </Text>
                             </TouchableOpacity>
-                            <Text style={styles.sectionTitle}>Space Dimensions</Text>
+                            <PhotoStrip source={photos.beds} />
+                <Text style={styles.sectionTitle}>Space Dimensions</Text>
 
                             <View style={styles.presetRow}>
                                 <Text style={styles.presetLabel}>Quick presets:</Text>
@@ -976,18 +979,13 @@ export default function GardenSpacePlannerScreen({ navigation, route }) {
                         </View>
 
                         {/* Crop grid via ResponsiveGrid */}
-                        <ScrollView
-                            showsVerticalScrollIndicator={false}
-                            contentContainerStyle={[styles.grid, { paddingBottom: 120 + insets.bottom }]}
-                            style={Platform.OS === 'web' ? { overflowY: 'auto', flex: 1 } : { flex: 1 }}
-                            keyboardShouldPersistTaps="handled"
-                        >
-                            <ResponsiveGrid
+                        <View style={styles.grid}>
+                            <ResponsiveGrid virtualized filterKey={cropSearch || filterFn}
                                 items={filteredCrops}
                                 keyExtractor={(item) => item.id}
                                 minItemWidth={130}
-                                minColumns={2}
-                                maxColumns={9}
+                                minColumns={1}
+                                maxColumns={width < 360 ? 1 : 9}
                                 gap={Spacing.sm}
                                 renderItem={(item, itemWidth) => (
                                     <CropCard
@@ -998,7 +996,7 @@ export default function GardenSpacePlannerScreen({ navigation, route }) {
                                     />
                                 )}
                             />
-                        </ScrollView>
+                        </View>
 
                         <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, Spacing.md) }]}>
                             <ActionButton
@@ -1684,6 +1682,8 @@ const styles = StyleSheet.create({
         color: Colors.textPrimary,
     },
     grid: {
+        flex: 1,
+        paddingBottom: 112,
         paddingHorizontal: Spacing.lg,
         paddingTop: Spacing.xs,
     },

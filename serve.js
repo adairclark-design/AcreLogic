@@ -9,6 +9,7 @@ const mimeTypes = {
   '.js': 'text/javascript',
   '.css': 'text/css',
   '.json': 'application/json',
+  '.webp': 'image/webp',
   '.png': 'image/png',
   '.jpg': 'image/jpg',
   '.gif': 'image/gif',
@@ -23,7 +24,7 @@ const mimeTypes = {
 };
 
 const server = http.createServer((request, response) => {
-  let filePath = path.join(PUBLIC_DIR, request.url === '/' ? 'index.html' : request.url);
+  let filePath = path.join(PUBLIC_DIR, request.url.split('?')[0] === '/' ? 'index.html' : request.url.split('?')[0]);
   let extname = String(path.extname(filePath)).toLowerCase();
   let contentType = mimeTypes[extname] || 'application/octet-stream';
 

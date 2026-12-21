@@ -212,14 +212,14 @@ export default function GlobalNavBar({ navigation, farmProfile, planId, activeRo
 }
 
 const styles = StyleSheet.create({
-    bar: { flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.surface,
+    bar: { flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.canvas,
         borderBottomWidth: 1, borderColor: Colors.borderDecorative, zIndex: 100 },
     iconBtn: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
     current: { ...T.action, color: Colors.textPrimary, flexShrink: 1 },
     tabs: { flex: 1, flexDirection: 'row', justifyContent: 'center', alignSelf: 'stretch' },
     tab: { paddingHorizontal: 10, minHeight: 44, minWidth: 44, borderBottomWidth: 3, borderColor: 'transparent', justifyContent: 'center' },
     tabText: { ...T.action, color: Colors.textSecondary },
-    selected: { borderColor: Colors.primaryGreen },
+    selected: { borderColor: Colors.primaryGreen, backgroundColor: Colors.surface },
     selectedText: { color: Colors.primaryGreen },
     bottomNavBar: { position: Platform.OS === 'web' ? 'fixed' : 'absolute', bottom: 0, left: 0, right: 0,
         flexDirection: 'row', backgroundColor: Colors.surface, borderTopWidth: 1, borderColor: Colors.borderDecorative, zIndex: 95 },

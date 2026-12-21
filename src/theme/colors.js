@@ -4,7 +4,7 @@ import { Colors as palette, APPROVED_CONTRAST_PAIRS as pairs } from './planColor
 export const Colors = Object.freeze({
     ...palette,
     white: palette.surface,
-    cream: palette.surface,
+    cream: palette.textInverse,
     cardBg: palette.surface,
     backgroundGrey: palette.inset,
     darkText: palette.textPrimary,
@@ -20,10 +20,10 @@ export const Colors = Object.freeze({
 });
 
 const aliases = [
-    ['cream', 'primaryGreen'], ['cream', 'deepForest'], ['cream', 'hudSurface'],
+    ['cream', 'primaryGreen'], ['textPrimary', 'deepForest'], ['textPrimary', 'hudSurface'],
     ['darkText', 'cardBg'], ['mutedText', 'backgroundGrey'], ['mutedText', 'surface'],
     ['warmTan', 'deepForest'], ['softLavender', 'white'], ['white', 'burntOrange'],
-    ['textInverseMuted', 'primaryGreen'], ['textInverseMuted', 'deepForest'],
+    ['textInverseMuted', 'primaryGreen'], ['textSecondary', 'deepForest'],
     ['focusRing', 'cardBg', 3], ['selectedBorder', 'backgroundGrey', 3],
 ];
 export const APPROVED_CONTRAST_PAIRS = Object.freeze([

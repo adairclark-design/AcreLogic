@@ -1,3 +1,4 @@
+import FrostWindow from './ui/FrostWindow';
 /**
  * ActionCalendar.js
  * ══════════════════
@@ -38,7 +39,7 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { PlanColors as C } from '../theme';
-import { CropIdentity, DisclosureRow, MetricRow, Notice, Operation, ReportBody, s } from './ui/PlanLayout';
+import { CropIdentity, DisclosureRow, Notice, Operation, ReportBody, s } from './ui/PlanLayout';
 
 // ─── Seed/tray helpers ────────────────────────────────────────────────────────
 function recommendTray(category, familySize = 0) {
@@ -470,10 +471,7 @@ export default function ActionCalendar({ crops, gardenProfile, ...body }) {
                 <Notice>Add a location to calculate seeding and transplant dates.</Notice>
             ) : (
                 <>
-                    <MetricRow compact={compact} items={[
-                        ['Last frost', dateLabel(parseISO(String(gardenProfile.last_frost_date || '').slice(0, 10)))],
-                        ['First frost', dateLabel(parseISO(String(frost || '').slice(0, 10)))],
-                    ]} />
+                    <FrostWindow profile={gardenProfile} compact={compact} />
                     {!months.length && <Notice>No calendar events found for these crops and dates.</Notice>}
                     {months.map(month => (
                         <View key={month.monthLabel} style={[s.sheet, compact && s.compact]}>

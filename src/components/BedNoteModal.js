@@ -1,3 +1,4 @@
+import { DURATION } from '../theme';
 import BotanicalIcon from './ui/BotanicalIcon';
 /**
  * BedNoteModal
@@ -107,8 +108,8 @@ export default function BedNoteModal({ visible, planId, bedNum, blockName, onClo
         setLocationStr(null);
 
         // Animate in
-        animateTiming(slideAnim, { toValue: 0, duration: 200 }, reducedMotion);
-        animateTiming(opacityAnim, { toValue: 1, duration: 180 }, reducedMotion, () => {
+        animateTiming(slideAnim, { toValue: 0, duration: DURATION.modal }, reducedMotion);
+        animateTiming(opacityAnim, { toValue: 1, duration: DURATION.accordion }, reducedMotion, () => {
             setTimeout(() => inputRef.current?.focus(), 50);
         });
 
@@ -121,8 +122,8 @@ export default function BedNoteModal({ visible, planId, bedNum, blockName, onClo
     }, [visible]);
 
     const animateOut = useCallback((afterCb) => {
-        animateTiming(slideAnim, { toValue: 40, duration: 180 }, reducedMotion);
-        animateTiming(opacityAnim, { toValue: 0, duration: 160 }, reducedMotion, () => {
+        animateTiming(slideAnim, { toValue: 40, duration: DURATION.accordion }, reducedMotion);
+        animateTiming(opacityAnim, { toValue: 0, duration: DURATION.sheet }, reducedMotion, () => {
             slideAnim.setValue(reducedMotion ? 0 : 40);
             opacityAnim.setValue(0);
             afterCb?.();

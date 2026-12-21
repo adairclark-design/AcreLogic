@@ -9,7 +9,7 @@ import {
     PlanColors as Colors, PlanType as TypeScale,
     DURATION, animateTiming, useReducedMotion,
 } from '../theme';
-import { ActionButton } from '../components/ui';
+import { ActionButton, BotanicalIcon } from '../components/ui';
 import { loadJournalEntries, saveJournalEntry, deleteJournalEntry, updateJournalEntryDate, saveActualHarvest, updateActualHarvestDate, loadBlocksForPlan, loadBlockBeds } from '../services/persistence';
 import GlobalNavBar from '../components/GlobalNavBar';
 import { Choice, Workspace, m } from '../components/ui/Market';
@@ -44,6 +44,9 @@ const EntryCard = ({ entry, onDelete, onUpdateDate }) => {
     const dateValue = entry.date?.split('T')[0] || '';
     return <View style={e.sheet}>
         <View style={e.row}>
+            <View style={e.symbol}>
+                <BotanicalIcon name={entry.harvestId ? 'shopping-bag' : 'book-open'} size={18} />
+            </View>
             <View style={e.flex}>
                 <Text style={e.label}>{entry.bedTag || 'General'}</Text>
                 <Text style={e.caption}>{formatDate(entry.date)} · {formatTime(entry.date)}</Text>

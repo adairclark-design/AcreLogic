@@ -1,3 +1,4 @@
+import { DURATION } from '../theme';
 /**
  * CompanionAlertBanner.js
  * ════════════════════════
@@ -27,14 +28,14 @@ export default function CompanionAlertBanner({ warnings = [], onDismiss }) {
 
     const dismiss = useCallback(() => {
         clearTimeout(timer.current);
-        animateTiming(slideY, { toValue: -120, duration: 200 }, reducedMotion);
-        animateTiming(opacity, { toValue: 0, duration: 180 }, reducedMotion, () => onDismiss?.());
+        animateTiming(slideY, { toValue: -120, duration: DURATION.modal }, reducedMotion);
+        animateTiming(opacity, { toValue: 0, duration: DURATION.accordion }, reducedMotion, () => onDismiss?.());
     }, [onDismiss, slideY, opacity, reducedMotion]);
 
     useEffect(() => {
         if (!warnings.length) return;
-        animateTiming(slideY, { toValue: 0, duration: 200 }, reducedMotion);
-        animateTiming(opacity, { toValue: 1, duration: 180 }, reducedMotion);
+        animateTiming(slideY, { toValue: 0, duration: DURATION.modal }, reducedMotion);
+        animateTiming(opacity, { toValue: 1, duration: DURATION.accordion }, reducedMotion);
 
         timer.current = setTimeout(dismiss, AUTO_DISMISS_MS);
         return () => clearTimeout(timer.current);

@@ -112,7 +112,7 @@ export default function ModeSelectScreen({ navigation }) {
     return (
         <EntryPage navigation={navigation} insets={insets} maxWidth={880}>
             <Animated.View style={[e.sections, { opacity: headerFade, transform: [{ translateY: headerSlide }] }]}>
-                <Text accessibilityRole="header" style={[TypeScale.metric, { color: Colors.deepForest }]}>Plan your garden</Text>
+                <Text accessibilityRole="header" style={[TypeScale.metric, { color: Colors.textPrimary }]}>Plan your garden</Text>
                 <View style={stacked ? e.stack : e.columns}>
                     {MODES.map(mode => <ModeTile key={mode.key} {...mode} stacked={stacked} onPress={() => handleCardPress(mode)} />)}
                 </View>

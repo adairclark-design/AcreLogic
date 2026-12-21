@@ -1,3 +1,4 @@
+import CropPhoto from '../components/ui/CropPhoto';
 import { Brand, e, Link } from '../components/ui/Entry';
 import { Choice, m } from '../components/ui/Market';
 /**
@@ -25,7 +26,7 @@ import React, {
 } from 'react';
 import {
     View, Text, StyleSheet, TouchableOpacity, Platform, Modal, Alert,
-    ScrollView, Image as RNImage, TextInput, useWindowDimensions,
+    ScrollView,  TextInput, useWindowDimensions,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { PlanColors as Colors, Typography, FontFamily, TypeScale, Spacing, Radius, Elevation } from '../theme';
@@ -334,7 +335,7 @@ function CellGridOverlay({ visible, bed, onAssignCell, onClose }) {
                                                             onPress={() => { setSearch(''); setPickingCell({ col: c, row: r }); }}
                                                         >
                                                             {img
-                                                                ? <RNImage source={img} style={{ width: CELL_PX - 10, height: CELL_PX - 10, borderRadius: 4 }} resizeMode="cover" />
+                                                                ? <CropPhoto cropId={crop.id} size={CELL_PX - 10} />
                                                                 : crop ? <Text style={{ fontSize: Math.max(12, CELL_PX / 4) }}>{(crop.name || 'Crop').slice(0, 1)}</Text>
                                                                 : null
                                                             }
@@ -397,7 +398,7 @@ function CellGridOverlay({ visible, bed, onAssignCell, onClose }) {
                                             style={[cgo.cropCard, isSel && cgo.cropCardSel]}
                                             onPress={() => { onAssignCell(`${pickingCell.col}_${pickingCell.row}`, crop.id); setPickingCell(null); }}
                                         >
-                                            {img ? <RNImage source={img} style={cgo.cropImg} resizeMode="cover" /> : <Text style={{ fontSize: 26 }}>{(crop.name || 'Crop').slice(0, 1)}</Text>}
+                                            {img ? <CropPhoto cropId={crop.id} size={50} /> : <Text style={{ fontSize: 26 }}>{(crop.name || 'Crop').slice(0, 1)}</Text>}
                                             <Text style={cgo.cropName} numberOfLines={1}>{crop.name}</Text>
                                             {isSel && <View style={cgo.check}><Text style={{ color: Colors.surface, fontSize: 12, fontWeight: '800' }}><BotanicalIcon name="check" size={14} color={Colors.textInverse} /></Text></View>}
                                         </TouchableOpacity>
@@ -677,7 +678,7 @@ function CropPickerModal({ visible, onSelect, onClose, currentCropId, conflictCr
                                     onPress={() => onSelect(crop.id)}
                                 >
                                     {img
-                                        ? <RNImage source={img} style={picker.cropImg} resizeMode="cover" />
+                                        ? <CropPhoto cropId={crop.id} size={56} />
                                         : <Text style={{ fontSize: 28 }}>{(crop.name || 'Crop').slice(0, 1)}</Text>
                                     }
                                     <Text style={picker.cropName} numberOfLines={1}>{crop.name}</Text>
@@ -736,7 +737,7 @@ function BedRowSheet({ visible, bed, onAssignRow, onClose, allCropIds }) {
                                             {crop ? (
                                                 <>
                                                     {img
-                                                        ? <RNImage source={img} style={rowSheet.rowImg} />
+                                                        ? <CropPhoto cropId={crop.id} size={32} />
                                                         : <Text style={{ fontSize: 18 }}>{(crop.name || 'Crop').slice(0, 1)}</Text>
                                                     }
                                                     <Text style={rowSheet.rowCrop} numberOfLines={1}>{crop.name}</Text>
@@ -783,7 +784,7 @@ function BedRowSheet({ visible, bed, onAssignRow, onClose, allCropIds }) {
                                             onPress={() => { onAssignRow(pickingRow, crop.id); setPickingRow(null); }}
                                         >
                                             {img
-                                                ? <RNImage source={img} style={rowSheet.cropImg} resizeMode="cover" />
+                                                ? <CropPhoto cropId={crop.id} size={56} />
                                                 : <Text style={{ fontSize: 28 }}>{(crop.name || 'Crop').slice(0, 1)}</Text>
                                             }
                                             <Text style={rowSheet.cropName} numberOfLines={1}>{crop.name}</Text>
@@ -2461,9 +2462,9 @@ const styles = StyleSheet.create({
         paddingBottom: 6,
     },
     backBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-    backArrow: { fontSize: 28, color: Colors.textInverse, lineHeight: 32 },
+    backArrow: { fontSize: 28, color: Colors.hudInk, lineHeight: 32 },
     headerLabel: { fontFamily: FontFamily.sansBold, fontSize: 12, color: Colors.hudFocus, letterSpacing: 1.4, textTransform: 'uppercase' },
-    headerTitle: { fontFamily: FontFamily.display, fontSize: 20, color: Colors.textInverse },
+    headerTitle: { fontFamily: FontFamily.display, fontSize: 20, color: Colors.hudInk },
     bedCount: { fontFamily: FontFamily.sansSemiBold, fontSize: 13, color: Colors.hudMuted, fontVariant: ['tabular-nums'] },
 
     toolbar: {

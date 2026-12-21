@@ -25,8 +25,8 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { PlanColors as Colors, Typography, FontFamily, TypeScale, Spacing, Radius, Elevation } from '../theme';
-import { BotanicalIcon } from '../components/ui';
-import { loadBlocks, loadBlocksForPlan, saveBlock } from '../services/persistence';
+import { BotanicalIcon, CropPhoto } from '../components/ui';
+import { loadBlockBeds, loadBlocks, loadBlocksForPlan, saveBlock } from '../services/persistence';
 import { totalPlantedSqFt } from '../services/farmUtils';
 import HomeLogoButton from '../components/HomeLogoButton';
 
@@ -667,6 +667,8 @@ export default function FarmCanvasScreen({ navigation, route }) {
     const wide = useWindowDimensions().width >= 960;
     const controls = useRef(null);
     const active = blocks.find(b => b.id === selected);
+    const activeCrops = active ? [...new Set(Object.values(loadBlockBeds(active.id))
+        .flatMap(bed => bed.successions.map(item => item.crop_id)).filter(Boolean))] : [];
     const inspect = <View style={e.stack}>
         <Text style={e.label}>Blocks · {blocks.length}</Text>
         <View style={m.wrap}>{blocks.map(b =>
@@ -675,6 +677,9 @@ export default function FarmCanvasScreen({ navigation, route }) {
         {active && <>
             <Text style={e.title}>{active.name}</Text>
             <Text style={e.body}>{active.bedCount} beds · {totalPlantedSqFt(active).toLocaleString()} ft²</Text>
+            {!!activeCrops.length && <View style={m.wrap}>
+                {activeCrops.map(id => <CropPhoto key={id} cropId={id} />)}
+            </View>}
             <Text style={e.label}>Move on {SNAP_GRID} ft grid</Text>
             <View style={m.wrap}>{[['Left',-1,0],['Right',1,0],['Up',0,-1],['Down',0,1]].map(([dir,x,y]) =>
                 <Link key={dir} icon={'arrow-'+dir.toLowerCase()} label={dir} onPress={() => controls.current?.(selected,x,y)} />

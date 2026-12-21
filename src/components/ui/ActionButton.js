@@ -147,7 +147,7 @@ export default function ActionButton({
 const styles = StyleSheet.create({
     base: {
         minHeight: 44,
-        borderRadius: Radius.md,
+        borderRadius: Radius.control,
         paddingHorizontal: Spacing.md + 4,
         paddingVertical: 11,
         borderWidth: 1,

@@ -1,3 +1,4 @@
+import { photos, PhotoStrip } from '../components/ui/FieldPhoto';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Animated, TextInput, ActivityIndicator, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -196,6 +197,7 @@ export default function LocationScreen({ navigation }) {
                     <Text style={styles.title} accessibilityRole="header">Where is your farm?</Text>
                     <Text style={e.body}>Your local frost dates determine when to start seeds and plant outside.</Text>
                 </View>
+                <PhotoStrip source={photos.rows} />
                 <View style={e.sheet}>
                     <Text style={e.label}>Farm address or ZIP code</Text>
                     <TextInput accessibilityLabel="Farm address or ZIP code" style={[e.field, inputFocused && styles.focus]}
@@ -225,7 +227,7 @@ export default function LocationScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-    title: { ...TypeScale.metric, color: Colors.deepForest },
+    title: { ...TypeScale.metric, color: Colors.textPrimary },
     focus: { borderColor: Colors.focus },
     locate: { minHeight: 48, backgroundColor: Colors.inset },
     error: { ...TypeScale.body, color: Colors.dangerText },

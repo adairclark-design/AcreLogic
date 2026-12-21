@@ -112,7 +112,7 @@ export default function BedDesignerSetupScreen({ navigation }) {
                 </Expand>
             </View>
             <View style={[e.sheet,s.preview,wide && e.flex]}>
-                <Text style={e.label}>Empty garden · {hasArea ? sqFt.toLocaleString() + ' ft²' : 'Enter dimensions'}</Text>
+                <Text style={e.title}>Empty garden · {hasArea ? sqFt.toLocaleString() + ' ft²' : 'Enter dimensions'}</Text>
                 <FieldDiagram empty eastWest={orientation === 'EW'} block={{ blockLengthFt:parsedL, blockWidthFt:parsedW }} height={wide ? 320 : 160} />
             </View>
         </View>

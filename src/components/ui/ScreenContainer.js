@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors, Layout } from '../../theme';
 
 /**
- * ScreenContainer — parchment root wrapper with explicit safe-area edge ownership.
+ * ScreenContainer — app root wrapper with explicit safe-area edge ownership.
  * Defaults to edges=[] so screens rendering GlobalNavBar never double-pad top inset.
  */
 export default function ScreenContainer({

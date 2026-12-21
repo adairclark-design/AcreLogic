@@ -1,3 +1,4 @@
+import { photos, PhotoPanel } from '../components/ui/FieldPhoto';
 import React, { useCallback, useState, useRef } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import {
@@ -187,7 +188,7 @@ export default function YieldSummaryScreen({ navigation, route }) {
             {loading ? <Text style={e.body}>Calculating farm yields…</Text> :
                 <Animated.ScrollView style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}
                     contentContainerStyle={styles.scroll}>
-                    <View style={e.sheet}>
+                    <PhotoPanel source={photos.crate}>
                         <Text style={e.body}>{farmProfile?.region || farmProfile?.address || 'Farm plan'} · Estimated organic wholesale sales</Text>
                         <Text style={styles.total}>{amount(totals.total_revenue_low)} – {amount(totals.total_revenue_high)}</Text>
                         <Text style={e.label}>{fmtNum(totals.total_yield_lbs)} lb · {amount(totals.total_revenue_mid)} midpoint</Text>
@@ -197,7 +198,7 @@ export default function YieldSummaryScreen({ navigation, route }) {
                             <Link icon="book-open" label="Field journal" onPress={() => navigation.navigate('FieldJournal', { farmProfile, planId })} />
                             <Link icon="target" label="Revenue goal" onPress={() => navigation.navigate('RevenuePlanner', { farmProfile, planId })} />
                         </View>
-                    </View>
+                    </PhotoPanel>
                     <Text style={e.title}>Revenue by block</Text>
                     <View style={e.sheet}>
                         {!sortedBlocks.length && <Text style={e.body}>No crops assigned yet.</Text>}

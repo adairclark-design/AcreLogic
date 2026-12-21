@@ -1,3 +1,4 @@
+import CropPhoto from '../components/ui/CropPhoto';
 import { Inspector } from '../components/ui/Spatial';
 import { Link, e } from '../components/ui/Entry';
 import { m } from '../components/ui/Market';
@@ -14,11 +15,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
     View, Text, StyleSheet, TouchableOpacity, ScrollView, TextInput,
-    Animated, Platform, ActivityIndicator, useWindowDimensions, Image as RNImage,
+    Animated, Platform, ActivityIndicator, useWindowDimensions,
 } from 'react-native';
 import { PlanColors as Colors, Typography, FontFamily, TypeScale, Spacing, Radius, Elevation, NATIVE_DRIVER } from '../theme';
 import { BotanicalIcon } from '../components/ui';
-import CROP_IMAGES from '../data/cropImages';
 import { getCropsForWindow } from '../services/database';
 import { loadRotationHistory, loadBlockBeds, saveBlockBeds, saveBedSuccessions } from '../services/persistence';
 import { getSuccessionCandidatesRanked } from '../services/successionEngine';
@@ -145,7 +145,6 @@ const BedTile = ({ bedNum, successions, selected, pendingCrop, lastSeason, onPre
 // ─── Crop palette card ────────────────────────────────────────────────────────
 const CropCard = ({ crop, selected, onPress, onDragStart }) => {
     const color = cropColor(crop.id);
-    const imgSrc = CROP_IMAGES[crop.id];
 
     const webProps = Platform.OS === 'web' ? {
         draggable: 'true',
@@ -164,14 +163,7 @@ const CropCard = ({ crop, selected, onPress, onDragStart }) => {
             activeOpacity={0.78}
             {...webProps}
         >
-            {imgSrc
-                ? <RNImage
-                    source={imgSrc}
-                    style={styles.cropCardImage}
-                    resizeMode="cover"
-                />
-                : <Text style={styles.cropCardEmoji}>{(crop.name || 'Crop').slice(0, 1)}</Text>
-            }
+            <CropPhoto cropId={crop.id} size={46} />
             <Text style={[styles.cropCardName, { color: color.text }]} numberOfLines={2}>{crop.name}</Text>
             <Text style={[styles.cropCardDtm, { color: color.text }]}>{crop.dtm}d</Text>
         </TouchableOpacity>

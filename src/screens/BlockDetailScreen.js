@@ -1,3 +1,4 @@
+import CropPhoto from '../components/ui/CropPhoto';
 import { useWindowDimensions } from 'react-native';
 import { e, Link } from '../components/ui/Entry';
 import { Workspace, m } from '../components/ui/Market';
@@ -15,7 +16,7 @@ import { FieldDiagram, Inspector } from '../components/ui/Spatial';
 import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import {
     View, Text, StyleSheet, ScrollView, TouchableOpacity,
-    Modal, TextInput, Platform, Alert, Animated, Image as RNImage,
+    Modal, TextInput, Platform, Alert, Animated,
     FlatList, ActivityIndicator,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -27,7 +28,6 @@ import cropData from '../data/crops.json';
 import { getSuccessionCandidatesRanked } from '../services/successionEngine';
 import { addDays } from '../services/climateService';
 import { SHELTER_CONFIG, getShelterSpringOffset } from '../services/shelterConfig';
-import CROP_IMAGES from '../data/cropImages';
 import GlobalNavBar from '../components/GlobalNavBar';
 
 const BLOCK_DETAIL_SCROLL_ID = 'block-detail-scrollview';
@@ -293,7 +293,7 @@ const CropDetailModal = ({
                                         });
                                     }}
                                 >
-                                    <Text style={{ fontSize: 16, fontWeight: '800', color: Colors.deepForest }}>{f.label}</Text>
+                                    <Text style={{ fontSize: 16, fontWeight: '800', color: Colors.textPrimary }}>{f.label}</Text>
                                 </TouchableOpacity>
                             ))}
                         </View>
@@ -346,17 +346,13 @@ const CropDetailModal = ({
                             <ScrollView style={{ flexShrink: 1, maxHeight: 300 }} contentContainerStyle={modStyles.cropGrid}
                                 showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
                                 {filteredCrops.map(crop => {
-                                    const img = CROP_IMAGES[crop.id];
                                     return (
                                         <TouchableOpacity
                                             key={crop.id}
                                             style={modStyles.cropCard}
                                             onPress={() => setPendingCrop(crop)}
                                         >
-                                            {img
-                                                ? <RNImage source={img} style={modStyles.cropImg} resizeMode="cover" />
-                                                : <Text style={{ fontSize: 28 }}>{(crop.name || 'Crop').slice(0, 1)}</Text>
-                                            }
+                                            <CropPhoto cropId={crop.id} size={48} />
                                             <Text style={modStyles.cropCardName} numberOfLines={2}>{crop.name}</Text>
                                         </TouchableOpacity>
                                     );
@@ -570,7 +566,7 @@ const modStyles = StyleSheet.create({
         ...Elevation.modal,
     },
     bedActionTitle: {
-        color: Colors.textInverse,
+        color: Colors.hudInk,
         fontFamily: FontFamily.display,
         fontSize: 20,
         textAlign: 'center',
@@ -600,7 +596,7 @@ const modStyles = StyleSheet.create({
         borderColor: Colors.accentBg,
     },
     bedActionBtnText: {
-        color: Colors.textInverse,
+        color: Colors.hudInk,
         fontFamily: FontFamily.sansSemiBold,
         fontSize: 13,
     },
@@ -1063,19 +1059,19 @@ export default function BlockDetailScreen({ navigation, route }) {
                             <Text style={modStyles.bedActionTitle}>{selectedBeds.length} Bed{selectedBeds.length > 1 ? 's' : ''} Selected</Text>
                             <View style={modStyles.bedActionGrid}>
                                 <TouchableOpacity style={modStyles.bedActionBtn} onPress={() => { setShowCoverPicker(true); }}>
-                                    <BotanicalIcon name="shield" size={14} color={Colors.textInverse} />
+                                    <BotanicalIcon name="shield" size={14} color={Colors.hudInk} />
                                     <Text style={modStyles.bedActionBtnText}>Cover</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity style={modStyles.bedActionBtn} onPress={handleClearSelected}>
-                                    <BotanicalIcon name="x" size={14} color={Colors.textInverse} />
+                                    <BotanicalIcon name="x" size={14} color={Colors.hudInk} />
                                     <Text style={modStyles.bedActionBtnText}>Clear</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity style={modStyles.bedActionBtn} onPress={handleMimicRequest}>
-                                    <BotanicalIcon name="layers" size={14} color={Colors.textInverse} />
+                                    <BotanicalIcon name="layers" size={14} color={Colors.hudInk} />
                                     <Text style={modStyles.bedActionBtnText}>Mimic</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity style={modStyles.bedActionBtn} onPress={handleCopy}>
-                                    <BotanicalIcon name="copy" size={14} color={Colors.textInverse} />
+                                    <BotanicalIcon name="copy" size={14} color={Colors.hudInk} />
                                     <Text style={modStyles.bedActionBtnText}>Copy</Text>
                                 </TouchableOpacity>
                                 {(getClipboardBeds()?.length > 0) && (
@@ -1108,7 +1104,7 @@ export default function BlockDetailScreen({ navigation, route }) {
                                     style={{ paddingVertical: 14, backgroundColor: Colors.successBg, borderRadius: 8, borderWidth: 1, borderColor: Colors.borderDecorative, alignItems: 'center' }}
                                     onPress={() => handleBulkShelter(opt.key)}
                                 >
-                                    <Text style={{ fontSize: 16, fontWeight: '800', color: Colors.deepForest }}>{opt.label}</Text>
+                                    <Text style={{ fontSize: 16, fontWeight: '800', color: Colors.textPrimary }}>{opt.label}</Text>
                                 </TouchableOpacity>
                             ))}
                         </View>
@@ -1131,7 +1127,7 @@ export default function BlockDetailScreen({ navigation, route }) {
                                     style={{ width: '48%', minHeight: 80, paddingVertical: 12, paddingHorizontal: 10, backgroundColor: Colors.successBg, borderRadius: 8, borderWidth: 1, borderColor: Colors.borderDecorative, alignItems: 'center', justifyContent: 'space-between' }}
                                     onPress={() => executeMimic(bedNum)}
                                 >
-                                    <Text numberOfLines={2} ellipsizeMode="tail" style={{ fontSize: 15, fontWeight: '800', color: Colors.deepForest, textAlign: 'center', flexShrink: 1 }}>{label}</Text>
+                                    <Text numberOfLines={2} ellipsizeMode="tail" style={{ fontSize: 15, fontWeight: '800', color: Colors.textPrimary, textAlign: 'center', flexShrink: 1 }}>{label}</Text>
                                     <Text style={{ fontSize: 12, fontWeight: '600', color: Colors.textSecondary, marginTop: 6 }}>from Bed {bedNum}</Text>
                                 </TouchableOpacity>
                             ))}

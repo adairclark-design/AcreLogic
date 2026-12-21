@@ -46,3 +46,10 @@ export function formatVarietyLabel(variety) {
     if (!variety || PLACEHOLDER_VARIETIES.has(variety)) return null;
     return variety;
 }
+
+// Many tomato records use a cultivar (e.g. Roma) as the display name.
+export function matchesCrop(crop, query) {
+    const term = query.trim().toLowerCase();
+    return !term || [crop.name, crop.variety, crop.subcategory, crop.id?.replace(/_/g, ' ')]
+        .some(value => value?.toLowerCase().includes(term));
+}

@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { PlanColors as C } from '../theme';
-import { CropIdentity, DisclosureRow, Field, LedgerRow, MetricRow, Notice, ReportBody, s } from './ui/PlanLayout';
+import { photos, cropAccent } from './ui/FieldPhoto';
+import { Animated, View, Text, StyleSheet } from 'react-native';
+import { PlanColors as C, DURATION, useMotionValue } from '../theme';
+import { CropIdentity, DisclosureRow, Field, LedgerRow, ReportLedger, Notice, ReportBody, s } from './ui/PlanLayout';
 import { getRetailPrice, getRegionName } from '../services/cropPricing';
 
 function fmt(n) { return `$${n.toFixed(2)}`; }
 
 export default function YieldForecast({ crops, gardenProfile, ...body }) {
+    const extent = useMotionValue(1, DURATION.yieldBar);
     const [width, setWidth] = useState(0);
     // Extract zip from gardenProfile — try explicit fields first, then regex on user input / address
     const _extractZip = (profile) => {
@@ -57,11 +59,11 @@ export default function YieldForecast({ crops, gardenProfile, ...body }) {
         <ReportBody {...body} view="yield" onLayout={e => setWidth(e.nativeEvent.layout.width)}>
             {!produceCrops.length ? <Notice>No yield data available. Select produce crops to see a forecast.</Notice> : (
                 <>
-                    <MetricRow compact={width < 720} items={[
+                    <ReportLedger photo={photos.crate} width={width} metrics={[
                         ['Estimated harvest', totalLow + '–' + totalHigh + ' lb'],
                         ['Season goal', Math.round(totalTarget) + ' lb'],
                         [missing.length ? 'Retail value · priced crops only' : 'Estimated retail value', priceRange],
-                    ]} />
+                    ]}>
                     <View style={[s.sheet, width < 720 && s.compact]}>
                         <Text style={s.heading}>Harvest by crop</Text>
                         <Text style={[s.caption, s.extra]}>Estimated retail value · sorted by projected harvest</Text>
@@ -76,7 +78,9 @@ export default function YieldForecast({ crops, gardenProfile, ...body }) {
                                     </CropIdentity>,
                                     <Field label="Projected" value={crop.yieldLow + '–' + crop.yieldHigh + ' lb'}>
                                         <View style={styles.track}>
-                                            <View style={[styles.bar, { width: (100 * crop.yieldHigh / maxYield) + '%' }]} />
+                                            <Animated.View style={[styles.bar, { width: (100 * crop.yieldHigh / maxYield) + '%',
+                                                backgroundColor: cropAccent(crop)[1], transformOrigin: 'left center',
+                                                transform: [{ scaleX: extent }] }]} />
                                         </View>
                                     </Field>,
                                     <Field label="Price per lb" value={price != null ? fmt(price) : 'Unavailable'} />,
@@ -92,6 +96,7 @@ export default function YieldForecast({ crops, gardenProfile, ...body }) {
                         </DisclosureRow>
                     </View>
                     <Text style={s.body}>{hasRegion ? regionName : 'National average'} retail prices · {produceCrops.length} of {crops.length} crops producing</Text>
+                    </ReportLedger>
                 </>
             )}
             {specialCrops.length > 0 && <Notice>Excluded from weight totals · {specialCrops.map(c => c.cropName).join(', ')}. Flowers and cover crops are tracked separately.</Notice>}

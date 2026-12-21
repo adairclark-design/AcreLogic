@@ -25,7 +25,7 @@ export default function MarketModeSelectScreen({ navigation }) {
     return (
         <EntryPage navigation={navigation} insets={insets} maxWidth={880}>
             <Animated.View style={[e.sections, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
-                <Text accessibilityRole="header" style={[TypeScale.metric, { color: Colors.deepForest }]}>Plan your farm</Text>
+                <Text accessibilityRole="header" style={[TypeScale.metric, { color: Colors.textPrimary }]}>Plan your farm</Text>
                 <View style={stacked ? e.stack : e.columns}>
                     <ModeTile icon="target" title="Revenue Goal Planner" badge="Beta" stacked={stacked}
                         subtitle="Calculate plant counts, spacing and planting dates for a sales target."

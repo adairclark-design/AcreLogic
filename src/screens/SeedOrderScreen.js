@@ -1,3 +1,4 @@
+import { photos, PhotoPanel } from '../components/ui/FieldPhoto';
 import React, { useState, useCallback, useMemo } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { View, Text, StyleSheet, ScrollView, Platform, Clipboard, Alert, Linking, Share } from 'react-native';
@@ -420,11 +421,11 @@ export default function SeedOrderScreen({ navigation, route }) {
                     <ActionButton label="Back to plan" variant="plan" onPress={() => navigation.goBack()} />
                 </View> :
                 <ScrollView contentContainerStyle={m.scroll}>
-                    <View style={e.copy}>
+                    <PhotoPanel source={photos.pinch}>
                         <Text style={styles.summary}>{totalCrops} {totalCrops === 1 ? 'crop' : 'crops'} · About {formattedTrueTotal} seeds · {waves.length} order {waves.length === 1 ? 'wave' : 'waves'}</Text>
                         <Text style={e.body}>{seedList.filter(s => s.seedType === 'DS').length} DS / {seedList.filter(s => s.seedType !== 'DS').length} TP · Direct sow / transplant</Text>
                         {totalOzAll > 0 && <Text style={e.body}>{Math.round(totalOzAll * 10) / 10} oz ordered by weight</Text>}
-                    </View>
+                    </PhotoPanel>
                     {!!manual && <View style={e.sheet}><Text selectable style={e.body}>{manual}</Text><Link label="Close" onPress={() => setManual(null)} /></View>}
                     {!!urgentItems.length && <Text style={styles.alert}>Order soon · {urgentItems.map(item => item.name + ' by ' + fmtDate(item.earliestBuyDate)).join(' · ')}</Text>}
                     {waves.map((wave, i) => <View key={wave.isoKey} style={e.copy}>

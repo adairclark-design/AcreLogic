@@ -18,9 +18,9 @@ export const Radius = {
     lg: 12,
     xl: 16,
     track: 4,
-    control: 8,
-    card: 12,
-    sheet: 16,
+    control: 12,
+    card: 18,
+    sheet: 20,
     full: 999,
 };
 

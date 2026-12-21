@@ -30,11 +30,12 @@ export default function StepProgressRail({
     useEffect(() => {
         if (trackWidth <= 0) return;
         const targetX = -trackWidth * (1 - fraction);
-        animateTiming(
+        const animation = animateTiming(
             translateX,
             { toValue: targetX, duration: DURATION.select },
             reducedMotion
         );
+        return () => animation?.stop();
     }, [fraction, trackWidth, reducedMotion, translateX]);
 
     if (compact) {

@@ -28,6 +28,7 @@ for (const file of filesToCopy) {
 const distSwPath = path.join(DIST, 'sw.js');
 if (fs.existsSync(distSwPath)) {
   const extraAssets = [];
+  const entryHtml = fs.readFileSync(path.join(DIST, 'index.html'), 'utf8');
   let buildHash = '0';
   const jsDir = path.join(DIST, '_expo', 'static', 'js', 'web');
   if (fs.existsSync(jsDir)) {
@@ -35,7 +36,8 @@ if (fs.existsSync(distSwPath)) {
       if (f.endsWith('.js')) {
         const m = f.match(/AppEntry-([a-f0-9]{8})/);
         if (m) buildHash = m[1];
-        if (f.startsWith('xlsx-')) continue;
+        // Dynamic imports (including optional image codecs) are cached on request.
+        if (f.startsWith('xlsx-') || !entryHtml.includes('/_expo/static/js/web/' + f)) continue;
         if (fs.statSync(path.join(jsDir, f)).size === 0) continue;
         extraAssets.push(`/_expo/static/js/web/${f}`);
       }
@@ -94,6 +96,10 @@ const PWA_HEAD = `
       html, body, #root { overflow: visible !important; height: auto !important; max-height: none !important; }
       body { background: white !important; color: black !important; font-size: 11pt !important; }
       * { box-shadow: none !important; border-radius: 0 !important; }
+      [data-printscroll], [data-printscroll] * {
+        color: black !important; background-color: white !important;
+        border-color: currentColor !important;
+      }
       /* Let the entire agenda flow through navigation and scroll containers. */
       #root div:has([data-printscroll]), [data-printscroll] {
         position: static !important; transform: none !important; flex: none !important;
@@ -111,12 +117,18 @@ const PWA_HEAD = `
     <style>
       html, body {
         background-color: ${Colors.canvas};
+        color-scheme: dark;
         overscroll-behavior-y: contain;
         -webkit-tap-highlight-color: transparent;
       }
       button, [role="button"], a { touch-action: manipulation; }
       @media (pointer: coarse) {
         input, textarea, select { font-size: 16px !important; }
+      }
+      .mapboxgl-ctrl-scale, .mapboxgl-ctrl-attrib, .mapboxgl-ctrl-attrib a {
+        color: ${Colors.hudInk} !important;
+        background-color: ${Colors.hudSurface} !important;
+        border-color: ${Colors.hudBorder} !important;
       }
       .mapboxgl-ctrl-group button { min-width: 48px !important; min-height: 48px !important; }
       .mapboxgl-ctrl-group button .mapboxgl-ctrl-icon { background-size: 20px 20px; }

@@ -1,3 +1,4 @@
+import { photos, PhotoStrip } from '../components/ui/FieldPhoto';
 import React, { useEffect } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,7 +25,8 @@ export default function SuccessScreen({ navigation }) {
                 ? 'Premium tools are free during beta, including unlimited acreage and crops. No subscription is required.'
                 : 'We couldn’t verify a payment. Your access hasn’t changed. You can keep planning or review plan details.'}</Text>
             <ActionButton fullWidth style={s.action} label="Continue to quick start" variant="plan" icon="arrow-right" onPress={continuePlanning} />
-            <Link label="Review plans" onPress={() => navigation.replace('Pricing')} />
+            <PhotoStrip source={photos.beds} />
+                <Link label="Review plans" onPress={() => navigation.replace('Pricing')} />
         </View>
     </EntryPage>;
 }
