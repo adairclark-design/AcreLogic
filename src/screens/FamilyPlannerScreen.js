@@ -811,7 +811,7 @@ export default function FamilyPlannerScreen({ navigation, route }) {
             {step === 2 && planResult ? (
                 <PlantingPlan crops={visibleReportCrops} plan={planResult} calendarCrops={calendarCrops}
                     calendarProfile={calendarProfile} priceProfile={gardenProfile}
-                    view={viewMode} onView={setViewMode} onBack={goBack} onHome={() => navigation.popToTop()}
+                    view={viewMode} onView={setViewMode} onBack={goBack} onHome={() => navigation.navigate('Hero')}
                     onLocation={() => setStep(0)} onReset={() => setNewPlanModalVisible(true)}
                     onRemove={deleteCropFromPlan} undo={undoItem} onUndo={undoDelete}
                     exports={[
@@ -838,7 +838,7 @@ export default function FamilyPlannerScreen({ navigation, route }) {
                                 {!(skipLocParam && step === 1) &&
                                     <StepProgressRail compact steps={['Location', 'Crops']} currentStep={step} />}
                                 <TouchableOpacity accessibilityLabel="Home" accessibilityRole="button"
-                                    onPress={() => navigation.popToTop()} style={styles.headerTool}>
+                                    onPress={() => navigation.navigate('Hero')} style={styles.headerTool}>
                                     <BotanicalIcon name="home" color={Colors.primaryGreen} />
                                 </TouchableOpacity>
                                 <TouchableOpacity accessibilityLabel="Beta feedback" accessibilityRole="button"

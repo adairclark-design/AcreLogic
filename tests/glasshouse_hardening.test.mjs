@@ -59,6 +59,11 @@ function ratio(fg, bg) {
     assert.ok(sync.includes("activeRoute?.name === 'BlockDetail'"), 'navigationSync must prune deleted BlockDetail routes');
     assert.ok(logo.includes("navigation.navigate('Hero')"), 'HomeLogoButton must navigate directly to Hero');
     assert.ok(entry.includes("navigation.navigate('Hero')"), 'Brand logo must navigate directly to Hero');
+    for (const screen of ['src/screens/FamilyPlannerScreen.js', 'src/screens/GardenSpacePlannerScreen.js']) {
+        const s = read(screen);
+        assert.equal(s.includes('navigation.popToTop()'), false, `${screen} must not use popToTop() for Home`);
+        assert.ok(s.includes("navigation.navigate('Hero')"), `${screen} Home handler must navigate directly to Hero`);
+    }
     console.log('PASS 3: Web URL single source of truth, clearNavigationState, scalar stringify & Hero links');
 }
 

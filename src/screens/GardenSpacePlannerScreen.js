@@ -393,7 +393,7 @@ export default function GardenSpacePlannerScreen({ navigation, route }) {
         return (
             <PlantingPlan crops={planResult.supported} plan={planResult} calendarProfile={gardenFarmProfile}
                 beds={spaceResult?.totalBeds ?? 0} view={viewMode} onView={setViewMode}
-                onBack={handleBack} onHome={() => navigation.popToTop()}
+                onBack={handleBack} onHome={() => navigation.navigate('Hero')}
                 onLocation={() => { setShowReport(false); goBackward(0); }}
                 exports={[{ label: 'Export PDF', icon: 'download', action: handleExport }]} />
         );
