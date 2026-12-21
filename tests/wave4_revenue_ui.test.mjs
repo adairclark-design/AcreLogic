@@ -23,10 +23,13 @@ test('MarketModeSelectScreen and RevenuePlannerScreen exist and are registered i
   assert.ok(nav.includes('name="RevenuePlanner"'));
 });
 
-test('RoleSelectScreen routes Market Farmer to MarketModeSelector', () => {
+test('RoleSelectScreen acts as unified Quick-Start hub routing directly to RevenuePlanner and FarmDesigner', () => {
   const src = read('src/screens/RoleSelectScreen.js');
-  assert.ok(src.includes("navigation.navigate('MarketModeSelector')"));
-  assert.equal(src.includes("navigation.navigate('FarmPlanList')"), false);
+  assert.ok(src.includes('QuickLocationBar'), 'Must embed QuickLocationBar');
+  assert.ok(src.includes("navigation.navigate('RevenuePlanner'"));
+  assert.ok(src.includes("navigation.navigate('FarmDesigner'"));
+  assert.ok(src.includes("navigation.navigate('FarmPlanList')"));
+  assert.ok(src.includes("navigation.navigate('Location')"));
 });
 
 test('FarmPlanListScreen replaces dead Existing Plans card with live Revenue Goal card', () => {

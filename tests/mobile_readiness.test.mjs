@@ -120,7 +120,30 @@ await test('persistence.js handles QuotaExceededError and exports JSON backup he
     assert.ok(p.includes('QuotaExceededError'), 'persistence.js must detect QuotaExceededError');
     assert.ok(p.includes('export function exportAllDataJson()'));
     assert.ok(p.includes('export function importAllDataJson('));
+    assert.ok(p.includes('export function saveSharedLocation('));
+    assert.ok(p.includes('export function loadSharedLocation()'));
     assert.equal(p.includes('thirtyDays'), false, 'hasSavedPlan must not expire plans after 30 days');
+});
+
+await test('Unified Quick-Start Hub embeds QuickLocationBar, 4 modes, 3-choice draft modal, and skipLocationStep', () => {
+    const qlb = read('src/components/QuickLocationBar.js');
+    assert.ok(qlb.includes('fontSize: 16'), 'QuickLocationBar input must use 16px to prevent iOS zoom');
+    assert.ok(qlb.includes('fetchFarmProfileByCoords'), 'QuickLocationBar must support GPS lookup');
+    assert.ok(qlb.includes('/^\\d{5}$/'), 'QuickLocationBar must auto-resolve 5-digit ZIP codes');
+    assert.ok(qlb.includes('saveSharedLocation'), 'QuickLocationBar must persist shared location');
+
+    const rs = read('src/screens/RoleSelectScreen.js');
+    assert.ok(rs.includes('<QuickLocationBar'));
+    for (const label of ['Feed My Family', 'Plan My Garden', 'Revenue Goal', 'Full Farm Designer']) {
+        assert.ok(rs.includes(label), `RoleSelectScreen missing mode card: ${label}`);
+    }
+    assert.ok(rs.includes('Keep Existing') && rs.includes('Start Fresh') && rs.includes('Cancel'));
+    assert.ok(rs.includes('skipLocationStep: true'));
+
+    const fp = read('src/screens/FamilyPlannerScreen.js');
+    assert.ok(fp.includes('skipLocationStep') && fp.includes('initialProfile'));
+    const gs = read('src/screens/GardenSpacePlannerScreen.js');
+    assert.ok(gs.includes('skipLocationStep') && gs.includes('initialProfile'));
 });
 
 console.log(`\nMobile Readiness Summary: ${passed} passed, ${failed} failed\n`);

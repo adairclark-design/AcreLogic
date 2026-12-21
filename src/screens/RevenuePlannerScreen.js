@@ -46,6 +46,7 @@ import {
     loadRevenuePlanDraft,
     saveRevenuePlanDraft,
     loadSavedPlan,
+    loadSharedLocation,
     createFarmPlan,
     savePlanCrops,
 } from '../services/persistence';
@@ -92,7 +93,7 @@ export default function RevenuePlannerScreen({ navigation, route }) {
     const savedPlan = useMemo(() => {
         try { return loadSavedPlan(); } catch { return null; }
     }, []);
-    const farmProfile = route?.params?.farmProfile ?? savedPlan?.farmProfile ?? null;
+    const farmProfile = route?.params?.farmProfile ?? loadSharedLocation() ?? savedPlan?.farmProfile ?? null;
     const planId = route?.params?.planId ?? savedPlan?.planId ?? null;
 
     const eligibleCrops = useMemo(() => getRevenueEligibleCrops({ includeFlowers: false }), []);

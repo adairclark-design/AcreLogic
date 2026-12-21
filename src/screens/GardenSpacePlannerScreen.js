@@ -38,7 +38,7 @@ import YieldForecast from '../components/YieldForecast';
 import CROP_IMAGES from '../data/cropImages';
 import CROPS_DATA from '../data/crops.json';
 import { exportGardenPlan } from '../services/planExporter';
-import { loadSavedPlan } from '../services/persistence';
+import { loadSavedPlan, loadSharedLocation, saveSharedLocation } from '../services/persistence';
 import {
     fetchFarmProfile,
     USDA_ZONES,
@@ -266,7 +266,9 @@ export default function GardenSpacePlannerScreen({ navigation, route }) {
     const isCompactChrome = width < 600;
 
     // ── Step state ────────────────────────────────────────────────────────────
-    const [step, setStep] = useState(0);   // 0 Location | 1 Dimensions | 2 Results | 3 Crops
+    const skipLocParam = Boolean(route?.params?.skipLocationStep);
+    const initialProfileParam = route?.params?.initialProfile ?? null;
+    const [step, setStep] = useState(skipLocParam || initialProfileParam ? 1 : 0);   // 0 Location | 1 Dimensions | 2 Results | 3 Crops
 
     // ── Step 1: Dimension inputs ──────────────────────────────────────────────
     const [lengthFt, setLengthFt]       = useState('');
@@ -309,25 +311,38 @@ export default function GardenSpacePlannerScreen({ navigation, route }) {
     const [resolvedProfile, setResolvedProfile] = useState(null);
     const [gardenFarmProfile, setGardenFarmProfile] = useState(null);
 
-    // Reset to Step 0 only when explicitly launched with freshStart param
+    // Reset only when explicitly launched with freshStart param
     const freshStartToken = route?.params?.freshStart;
     useFocusEffect(
         useCallback(() => {
             if (!freshStartToken) return;
-            setStep(0);
+            setStep(route?.params?.skipLocationStep ? 1 : 0);
             setSpaceResult(null);
             setSoilResult(null);
             setPlanResult(null);
             setShowReport(false);
             setDimError(null);
             navigation?.setParams?.({ freshStart: undefined });
-        }, [freshStartToken, navigation])
+        }, [freshStartToken, navigation, route?.params?.skipLocationStep])
     );
 
     useEffect(() => {
+        if (initialProfileParam) {
+            setResolvedProfile(initialProfileParam);
+            setGardenFarmProfile(initialProfileParam);
+            if (initialProfileParam.usda_zone) setSelectedZone(initialProfileParam.usda_zone.toLowerCase());
+            return;
+        }
+        const shared = loadSharedLocation();
+        if (shared) {
+            setResolvedProfile(shared);
+            setGardenFarmProfile(shared);
+            if (shared.usda_zone) setSelectedZone(shared.usda_zone.toLowerCase());
+            return;
+        }
         const saved = loadSavedPlan();
         if (saved?.farmProfile) setGardenFarmProfile(saved.farmProfile);
-    }, []);
+    }, [initialProfileParam]);
 
     useEffect(() => {
         if (resolvedProfile) {
@@ -607,6 +622,7 @@ export default function GardenSpacePlannerScreen({ navigation, route }) {
                         subtitle="We'll use your frost dates to show exact planting dates for every crop in your plan."
                         onDone={(profile) => {
                             if (profile) {
+                                saveSharedLocation(profile);
                                 setResolvedProfile(profile);
                                 if (profile.usda_zone) setSelectedZone(profile.usda_zone.toLowerCase());
                             }
@@ -628,6 +644,23 @@ export default function GardenSpacePlannerScreen({ navigation, route }) {
                         keyboardShouldPersistTaps="handled"
                     >
                         <View style={styles.narrowInner}>
+                            <TouchableOpacity
+                                style={[
+                                    styles.presetChip,
+                                    { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
+                                ]}
+                                onPress={() => goBack(0)}
+                                activeOpacity={0.8}
+                                accessibilityRole="button"
+                                accessibilityLabel="Add or change garden location"
+                            >
+                                <BotanicalIcon name="map-pin" size={13} color={Colors.primaryGreen} />
+                                <Text style={styles.presetChipText} numberOfLines={1}>
+                                    {gardenFarmProfile?.address
+                                        ? `${gardenFarmProfile.address}${gardenFarmProfile.usda_zone ? ` · Zone ${gardenFarmProfile.usda_zone}` : ''} (Change)`
+                                        : 'Add location for exact dates'}
+                                </Text>
+                            </TouchableOpacity>
                             <Text style={styles.sectionTitle}>Space Dimensions</Text>
 
                             <View style={styles.presetRow}>

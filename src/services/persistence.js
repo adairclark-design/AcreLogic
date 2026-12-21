@@ -25,6 +25,7 @@ const KEYS = {
     PLAN_ID: 'acrelogic_plan_id',
     SAVED_AT: 'acrelogic_saved_at',
     BED_LAYOUT: 'acrelogic_bed_layout',
+    SHARED_LOCATION: 'acrelogic_shared_location',
 };
 
 const isWeb = Platform.OS === 'web' && typeof localStorage !== 'undefined';
@@ -118,11 +119,68 @@ function _removeItem(key) {
 
 // ─── Save ─────────────────────────────────────────────────────────────────────
 
+export function saveSharedLocation(profile) {
+    if (!isWeb) return;
+    if (!profile) {
+        _removeItem(KEYS.SHARED_LOCATION);
+        return;
+    }
+    const raw = profile._raw ? { ...profile._raw } : { ...profile };
+    if (profile.address && !raw.address) raw.address = profile.address;
+    if (profile._userInput && !raw._userInput) raw._userInput = profile._userInput;
+    _setItem(KEYS.SHARED_LOCATION, JSON.stringify(raw));
+}
+
+export function loadSharedLocation() {
+    if (!isWeb) return null;
+    try {
+        const direct = _getItem(KEYS.SHARED_LOCATION);
+        if (direct) {
+            const parsed = JSON.parse(direct);
+            if (parsed && typeof parsed === 'object') return parsed._raw ?? parsed;
+        }
+        const farmRaw = _getItem(KEYS.FARM_PROFILE);
+        if (farmRaw) {
+            const parsed = JSON.parse(farmRaw);
+            if (parsed && typeof parsed === 'object' && (parsed.address || parsed.last_frost_date)) {
+                return parsed._raw ?? parsed;
+            }
+        }
+        const famRaw = _getItem('acrelogic_family_planner_gardenProfile');
+        if (famRaw) {
+            const parsed = JSON.parse(famRaw);
+            if (parsed && typeof parsed === 'object') {
+                if (parsed._raw && typeof parsed._raw === 'object') return parsed._raw;
+                if (parsed.address || parsed.lastFrostDate || parsed.last_frost_date) {
+                    return {
+                        address: parsed.address ?? 'Location set',
+                        frost_free_days: parsed.frost_free_days ?? parsed.frostFreeDays,
+                        last_frost_date: parsed.last_frost_date ?? parsed.lastFrostDate,
+                        first_frost_date: parsed.first_frost_date ?? parsed.firstFrostDate,
+                        usda_zone: parsed.usda_zone ?? parsed.usdaZone,
+                        soil_type: parsed.soil_type ?? parsed.soilType,
+                        elevation_ft: parsed.elevation_ft ?? parsed.elevationFt,
+                        sun_exposure: parsed.sun_exposure ?? parsed.sunExposure,
+                        lat: parsed.lat,
+                        lon: parsed.lon,
+                    };
+                }
+            }
+        }
+    } catch (e) {
+        console.warn('[Persistence] Failed to load shared location:', e);
+    }
+    return null;
+}
+
 export function saveFarmProfile(farmProfile) {
     if (!isWeb) return;
     try {
         localStorage.setItem(KEYS.FARM_PROFILE, JSON.stringify(farmProfile));
         localStorage.setItem(KEYS.SAVED_AT, new Date().toISOString());
+        if (farmProfile && (farmProfile.address || farmProfile.last_frost_date)) {
+            saveSharedLocation(farmProfile);
+        }
     } catch (e) {
         console.warn('[Persistence] Failed to save farmProfile:', e);
     }

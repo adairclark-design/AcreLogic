@@ -38,6 +38,21 @@ import { formatVarietyLabel } from '../utils/cropDisplay';
 import LocationStep from '../components/LocationStep';
 import HomeLogoButton from '../components/HomeLogoButton';
 import CROPS_DATA from '../data/crops.json';
+import { loadSharedLocation, saveSharedLocation } from '../services/persistence';
+
+function toFamilyGardenProfile(profile) {
+    if (!profile) return null;
+    if (profile._raw && profile.frostFreeDays !== undefined) return profile;
+    const raw = profile._raw ?? profile;
+    return {
+        address:        raw.address ?? profile.address ?? 'Location set',
+        frostFreeDays:  raw.frost_free_days ?? profile.frostFreeDays,
+        lastFrostDate:  raw.last_frost_date ?? profile.lastFrostDate,
+        firstFrostDate: raw.first_frost_date ?? profile.firstFrostDate,
+        usdaZone:       raw.usda_zone ?? profile.usdaZone,
+        _raw: raw,
+    };
+}
 
 const FLOWER_CATEGORY = MEGA_CATEGORIES.find(cat => cat.label === 'Flowers');
 const FLOWER_FILTER_LABELS = new Set([
@@ -640,7 +655,13 @@ export default function FamilyPlannerScreen({ navigation, route }) {
             return parsed && Array.isArray(parsed.supported) ? parsed : null;
         } catch { return null; }
     })();
-    const [step, setStep] = useState(initialPlanResult ? 2 : 0);
+    const skipLocParam = Boolean(route?.params?.skipLocationStep);
+    const initialProfileParam = route?.params?.initialProfile ?? null;
+    const [step, setStep] = useState(
+        initialPlanResult && !route?.params?.freshStart
+            ? 2
+            : (skipLocParam || initialProfileParam ? 1 : 0)
+    );
     const [familySize, setFamilySize] = useState(() => {
         try {
             const saved = typeof localStorage !== 'undefined' && localStorage.getItem(STORAGE_KEY_FAMILY);
@@ -662,10 +683,13 @@ export default function FamilyPlannerScreen({ navigation, route }) {
     const [upgradeBlockedBy, setUpgradeBlockedBy] = useState(null);
     const [newPlanModalVisible, setNewPlanModalVisible] = useState(false);
     const [gardenProfile, setGardenProfile] = useState(() => {
+        if (initialProfileParam) return toFamilyGardenProfile(initialProfileParam);
         try {
             const saved = typeof localStorage !== 'undefined' && localStorage.getItem(STORAGE_KEY_GARDEN);
-            return saved ? JSON.parse(saved) : null;
-        } catch { return null; }
+            if (saved) return JSON.parse(saved);
+        } catch {}
+        const shared = loadSharedLocation();
+        return shared ? toFamilyGardenProfile(shared) : null;
     });
     const [planResult, setPlanResult] = useState(() => initialPlanResult);
     const [viewMode, setViewMode] = useState('calendar');
@@ -692,22 +716,30 @@ export default function FamilyPlannerScreen({ navigation, route }) {
 
     const slideAnim = useRef(new Animated.Value(0)).current;
 
-    // Reset React state when ModeSelector explicitly launches a fresh plan
+    // Reset React state when ModeSelector or Quick-Start explicitly launches a fresh plan
     const freshStartToken = route?.params?.freshStart;
     useEffect(() => {
         if (!freshStartToken) return;
-        setStep(0);
+        const nextProfile = route?.params?.initialProfile ?? loadSharedLocation() ?? null;
+        setStep(route?.params?.skipLocationStep ? 1 : 0);
         setPlanResult(null);
         setSelectedIds(new Set());
         setExcludedCropIds(new Set());
         setFamilySize(2);
-        setGardenProfile(null);
+        setGardenProfile(route?.params?.skipLocationStep && nextProfile ? toFamilyGardenProfile(nextProfile) : null);
         setCoveragePct(100);
         setFilterObj({ fn: () => true });
         setActiveFilterLabel('All');
         setSearchQuery('');
         navigation?.setParams?.({ freshStart: undefined });
     }, [freshStartToken]);
+
+    // Sync updated location passed from the unified Quick-Start hub
+    useEffect(() => {
+        if (initialProfileParam) {
+            setGardenProfile(toFamilyGardenProfile(initialProfileParam));
+        }
+    }, [initialProfileParam]);
 
     // ── Persist selections on every change ────────────────────────────────
     useEffect(() => {
@@ -1085,14 +1117,8 @@ export default function FamilyPlannerScreen({ navigation, route }) {
                         subtitle="We'll pull your local frost dates to calculate exact planting, seeding, and harvest dates."
                         onDone={(profile) => {
                             if (profile) {
-                                setGardenProfile({
-                                    address:        profile.address ?? 'Location set',
-                                    frostFreeDays:  profile.frost_free_days,
-                                    lastFrostDate:  profile.last_frost_date,
-                                    firstFrostDate: profile.first_frost_date,
-                                    usdaZone:       profile.usda_zone,
-                                    _raw: profile,
-                                });
+                                saveSharedLocation(profile);
+                                setGardenProfile(toFamilyGardenProfile(profile));
                             }
                             setStep(1);
                         }}

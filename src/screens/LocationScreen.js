@@ -26,7 +26,7 @@ import {
 } from '../theme';
 import { fetchFarmProfile, fetchFarmProfileByCoords } from '../services/climateService';
 import { createFarmPlan as createDbFarmPlan } from '../services/database';
-import { saveFarmProfile, savePlanId, createFarmPlan as createLocalPlan } from '../services/persistence';
+import { saveFarmProfile, saveSharedLocation, savePlanId, createFarmPlan as createLocalPlan } from '../services/persistence';
 import { ActionButton, BotanicalIcon, SurfaceCard } from '../components/ui';
 
 // ─── Site Profile Card ────────────────────────────────────────────────────────
@@ -177,6 +177,7 @@ export default function LocationScreen({ navigation }) {
 
     const handleContinue = async () => {
         saveFarmProfile(farmProfile._raw);
+        saveSharedLocation(farmProfile._raw);
 
         const cityName = farmProfile.address?.split(',')[0]?.trim() ?? 'My Farm';
         const planName = `${cityName} Farm Plan`;
