@@ -345,6 +345,7 @@ const styles = StyleSheet.create({
         fontFamily: FontFamily.sansRegular,
         fontSize: 14,
         color: Colors.textPrimary,
+        ...Platform.select({ web: { outlineStyle: 'none' } }),
     },
     clearBtn: {
         padding: 4,

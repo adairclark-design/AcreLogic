@@ -74,6 +74,8 @@ export default function App() {
         PlusJakartaSans_500Medium: require('./assets/fonts/PlusJakartaSans_500Medium.ttf'),
         PlusJakartaSans_600SemiBold: require('./assets/fonts/PlusJakartaSans_600SemiBold.ttf'),
         PlusJakartaSans_700Bold: require('./assets/fonts/PlusJakartaSans_700Bold.ttf'),
+        // Self-hosted Feather font avoids Cloudflare Pages dropping node_modules/ paths
+        feather: require('./assets/fonts/Feather.ttf'),
     });
 
     React.useEffect(() => {

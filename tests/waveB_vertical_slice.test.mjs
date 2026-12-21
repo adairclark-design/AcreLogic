@@ -29,10 +29,13 @@ async function test(name, fn) {
 
 console.log('\nWave B — Representative Vertical Slice');
 
-await test('BotanicalIcon uses lean @expo/vector-icons/Feather import', () => {
+await test('BotanicalIcon self-hosts Feather.ttf from assets/fonts (no node_modules path for Cloudflare Pages)', () => {
     const src = read('src/components/ui/BotanicalIcon.js');
-    assert.ok(src.includes("from '@expo/vector-icons/Feather'"), 'Must import directly from @expo/vector-icons/Feather');
+    assert.ok(src.includes("../../../assets/fonts/Feather.ttf"), 'Must load Feather.ttf from assets/fonts');
     assert.equal(src.includes("from '@expo/vector-icons'"), false);
+    assert.ok(fs.existsSync(path.join(ROOT, 'assets', 'fonts', 'Feather.ttf')), 'assets/fonts/Feather.ttf must exist');
+    const app = read('App.js');
+    assert.ok(app.includes("feather: require('./assets/fonts/Feather.ttf')"), 'App.js must preload self-hosted feather font');
 });
 
 await test('SharedCropCard uses framed #F3EFE6 photographic well and top-right check badge', () => {

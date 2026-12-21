@@ -23,6 +23,7 @@ import {
     ScrollView,
     Image as RNImage,
     useWindowDimensions,
+    Platform,
 } from 'react-native';
 import {
     Colors,
@@ -640,14 +641,18 @@ export default function RevenuePlannerScreen({ navigation, route }) {
                             icon="arrow-left"
                             onPress={handleEditCrops}
                         />
-                        <View style={styles.strategyRow}>
+                        <View style={[styles.strategyRow, isMobile && styles.strategyRowMobile]}>
                             {[
                                 { id: 'balanced', title: 'Balanced Mix', desc: 'Diversified target weighting' },
                                 { id: 'space_efficient', title: 'Space-Efficient', desc: 'Favors higher revenue per sq ft' },
                             ].map(s => (
                                 <TouchableOpacity
                                     key={s.id}
-                                    style={[styles.strategyCard, strategy === s.id && styles.strategyCardActive]}
+                                    style={[
+                                        styles.strategyCard,
+                                        isMobile && styles.strategyCardMobile,
+                                        strategy === s.id && styles.strategyCardActive,
+                                    ]}
                                     onPress={() => setStrategy(s.id)}
                                 >
                                     <Text style={[styles.strategyTitle, strategy === s.id && styles.strategyTitleActive]}>
@@ -1191,6 +1196,7 @@ const styles = StyleSheet.create({
         fontFamily: FontFamily.sansRegular,
         fontSize: 14,
         color: Colors.textPrimary,
+        ...Platform.select({ web: { outlineStyle: 'none' } }),
     },
     scopeNote: {
         ...TypeScale.meta,
@@ -1253,7 +1259,8 @@ const styles = StyleSheet.create({
         gap: 12,
         justifyContent: 'space-between',
     },
-    strategyRow: { flexDirection: 'row', gap: 10, flexWrap: 'wrap' },
+    strategyRow: { flexDirection: 'row', gap: 10, flexWrap: 'wrap', maxWidth: '100%' },
+    strategyRowMobile: { flexDirection: 'column', width: '100%' },
     strategyCard: {
         backgroundColor: Colors.surface,
         borderWidth: 1,
@@ -1261,6 +1268,9 @@ const styles = StyleSheet.create({
         borderRadius: Radius.md,
         paddingHorizontal: 14,
         paddingVertical: 9,
+    },
+    strategyCardMobile: {
+        width: '100%',
     },
     strategyCardActive: { backgroundColor: Colors.primaryGreen, borderColor: Colors.primaryGreen },
     strategyTitle: {
