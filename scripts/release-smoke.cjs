@@ -87,11 +87,21 @@ async function main() {
         await p.close();
 
         const q = await page('block');
+        const ROUTE_PATHS = { Hero: '', Success: 'success', Pricing: 'pricing', RevenuePlanner: 'revenue' };
         const route = async (name,params = {}) => {
-            await q.evaluate(({name,params}) => {
-                localStorage.setItem('acrelogic_nav_state',JSON.stringify({index:1,routes:[{name:'Hero'},{name,params}]}));
-            }, {name,params});
-            await q.goto(origin);
+            const pathSeg = ROUTE_PATHS[name] ?? '';
+            const qs = new URLSearchParams();
+            for (const [k, v] of Object.entries(params)) {
+                if (k === 'farmProfile' && v) {
+                    await q.evaluate((profile) => {
+                        localStorage.setItem('acrelogic_shared_location', JSON.stringify(profile));
+                    }, v);
+                    continue;
+                }
+                if (v != null && typeof v !== 'object') qs.set(k, String(v));
+            }
+            const suffix = qs.toString() ? `?${qs.toString()}` : '';
+            await q.goto(`${origin}${pathSeg}${suffix}`);
         };
         const click = label => q.getByText(label,{exact:true}).first().click();
         await q.evaluate(() => { localStorage.acrelogic_pending_tier = 'premium'; localStorage.acrelogic_active_tier = 'free'; });

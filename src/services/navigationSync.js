@@ -41,10 +41,18 @@ export const loadNavigationState = async () => {
     }
 };
 
+// ─── Clear Navigation State ──────────────────────────────────────────────────
+export const clearNavigationState = () => {
+    if (Platform.OS !== 'web' || typeof localStorage === 'undefined') return;
+    try {
+        localStorage.removeItem(NAVIGATION_STORAGE_KEY);
+    } catch {}
+};
+
 // ─── Save Navigation State ───────────────────────────────────────────────────
-// Serializes the active screen, history stack, and all params back to localStorage.
+// Browser URLs are the single source of truth on web; persist stack state only on native.
 export const saveNavigationState = (state) => {
-    if (Platform.OS !== 'web' || typeof localStorage === 'undefined' || !state) return;
+    if (Platform.OS === 'web' || typeof localStorage === 'undefined' || !state) return;
     try {
         // Warning: Some edge React objects cannot be safely serialized via JSON.stringify.
         // However, AcreLogic relies on pure JSON objects inside its param routing loops.

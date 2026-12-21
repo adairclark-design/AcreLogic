@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Platform, ActivityIndicator, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
-import { loadNavigationState, saveNavigationState } from '../services/navigationSync';
+import { clearNavigationState, loadNavigationState, saveNavigationState } from '../services/navigationSync';
 import { Colors, DURATION, EASING, useReducedMotion } from '../theme';
 
 import HeroScreen from '../screens/HeroScreen';
@@ -116,14 +116,11 @@ export default function AppNavigator() {
     useEffect(() => {
         const restoreState = async () => {
             try {
-                // Skip restoring saved nav state on Stripe return or explicit deep-link paths.
-                const hasExplicitWebPath =
-                    Platform.OS === 'web' &&
-                    typeof window !== 'undefined' &&
-                    window.location?.pathname &&
-                    window.location.pathname !== '/' &&
-                    window.location.pathname !== '/index.html';
-                if (!isStripeReturn() && !hasExplicitWebPath) {
+                // On web, browser URLs (via LINKING_CONFIG) are the single source of truth
+                // so visiting '/' always opens Hero. Purge any stale saved stack snapshot.
+                if (Platform.OS === 'web') {
+                    clearNavigationState();
+                } else if (!isStripeReturn()) {
                     const state = await loadNavigationState();
                     if (state) setInitialState(state);
                 }
@@ -146,7 +143,7 @@ export default function AppNavigator() {
         <NavigationContainer
             linking={LINKING_CONFIG}
             initialState={initialState}
-            onStateChange={saveNavigationState}
+            onStateChange={Platform.OS === 'web' ? undefined : saveNavigationState}
         >
             <Stack.Navigator
                 initialRouteName={INITIAL_ROUTE}

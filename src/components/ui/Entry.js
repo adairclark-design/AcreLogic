@@ -12,7 +12,7 @@ export function Brand({ navigation, small }) {
     </>;
     return navigation ? (
         <Pressable accessibilityLabel="AcreLogic home" accessibilityRole="button" style={e.line}
-            onPress={() => navigation.popToTop()}>{mark}</Pressable>
+            onPress={() => navigation.navigate('Hero')}>{mark}</Pressable>
     ) : <View style={e.line}>{mark}</View>;
 }
 

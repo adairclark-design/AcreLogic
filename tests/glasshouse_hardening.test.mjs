@@ -43,18 +43,23 @@ function ratio(fg, bg) {
     console.log('PASS 2: BlockDetailScreen live blockId resolution & missing-block recovery');
 }
 
-// 3. AppNavigator explicit URL precedence & object param stripping + navigationSync pruning
+// 3. URL as single source of truth on web, object param stripping & navigationSync pruning
 {
     const nav = read('src/navigation/AppNavigator.js');
     const sync = read('src/services/navigationSync.js');
-    assert.ok(nav.includes('hasExplicitWebPath'), 'AppNavigator must detect explicit non-root web paths');
-    assert.ok(nav.includes('!isStripeReturn() && !hasExplicitWebPath'), 'AppNavigator must skip saved nav restore on explicit URLs');
+    const logo = read('src/components/HomeLogoButton.js');
+    const entry = read('src/components/ui/Entry.js');
+    assert.ok(nav.includes('clearNavigationState()'), 'AppNavigator must clear stale acrelogic_nav_state on web');
+    assert.ok(nav.includes("onStateChange={Platform.OS === 'web' ? undefined : saveNavigationState}"), 'AppNavigator must not save web nav state');
     assert.ok(nav.includes('scalarStringify'), 'LINKING_CONFIG must strip non-scalar object params from URLs');
     for (const key of ['farmProfile', 'block', 'bedSuccessions', 'initialProfile']) {
         assert.ok(nav.includes(`'${key}'`), `LINKING_CONFIG must omit ${key} from web query string`);
     }
+    assert.ok(sync.includes('export const clearNavigationState ='), 'navigationSync must export clearNavigationState');
     assert.ok(sync.includes("activeRoute?.name === 'BlockDetail'"), 'navigationSync must prune deleted BlockDetail routes');
-    console.log('PASS 3: AppNavigator URL precedence, scalar stringify & navigationSync pruning');
+    assert.ok(logo.includes("navigation.navigate('Hero')"), 'HomeLogoButton must navigate directly to Hero');
+    assert.ok(entry.includes("navigation.navigate('Hero')"), 'Brand logo must navigate directly to Hero');
+    console.log('PASS 3: Web URL single source of truth, clearNavigationState, scalar stringify & Hero links');
 }
 
 // 4. All 24 BedMapScreen CROP_COLORS + chip metadata pass WCAG AA (>= 4.5:1)
