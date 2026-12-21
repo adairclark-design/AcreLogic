@@ -12,6 +12,10 @@ const mime = { '.js':'application/javascript', '.html':'text/html', '.json':'app
     '.ttf':'font/ttf', '.png':'image/png', '.jpg':'image/jpeg', '.webp':'image/webp', '.ico':'image/x-icon' };
 const server = http.createServer((req,res) => {
     const url = new URL(req.url, 'http://localhost');
+    if (url.pathname === '/index.html') {
+        res.writeHead(308, { 'Location': '/', 'Cache-Control': 'no-store' }).end();
+        return;
+    }
     const file = path.resolve(root, '.' + (url.pathname === '/' ? '/index.html' : url.pathname));
     if (!file.startsWith(root + path.sep) || !fs.statSync(file,{throwIfNoEntry:false})?.isFile()) {
         res.writeHead(404).end();
@@ -75,7 +79,7 @@ async function main() {
         await p.reload({ waitUntil:'domcontentloaded' });
         await p.getByText(/Saved plans are available/).waitFor();
         await p.getByText('Start a new plan',{exact:true}).first().waitFor();
-        assert.equal(await p.locator('meta[name=theme-color]').getAttribute('content'),'#F5F7F5');
+        assert.equal(await p.locator('meta[name=theme-color]').getAttribute('content'),'#0A211D');
         const restored = await p.evaluate(() => [JSON.parse(localStorage.acrelogic_farm_plans),JSON.parse(localStorage.acrelogic_family_planner_selectedIds)]);
         assert.deepEqual(restored[0].map(item=>item.id),['a','b']);
         assert.deepEqual(restored[1],['leek_giant_musselburgh','shallots_ambition']);

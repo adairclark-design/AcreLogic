@@ -76,7 +76,7 @@ const BOUNDARY_COLOR = Colors.primaryGreen;   // space boundary outline
 const BED_FILL       = Colors.successBg;
 const BED_STROKE     = Colors.primaryGreen;
 const SELECT_STROKE  = Colors.accentText;
-const TEXT_COLOR     = Colors.primaryGreen;
+const TEXT_COLOR     = Colors.textPrimary;
 
 // Per-row crop strip colours (up to 8 rows; repeats)
 const ROW_COLORS = [
@@ -211,9 +211,9 @@ function makeId() {
 }
 // Cell colour palette (shared by canvas draw + CellGridOverlay)
 const CELL_COLORS = [
-    Colors.successText,Colors.warningBg,Colors.dangerBg,Colors.infoBg,
-    Colors.infoBg,Colors.successText,Colors.accentSoft,Colors.infoBg,
-    Colors.warningText,Colors.infoBg,Colors.infoBg,Colors.accentSoft,
+    Colors.successBg, Colors.warningBg, Colors.dangerBg, Colors.infoBg,
+    Colors.selectedBg, Colors.inset, Colors.accentSoft, Colors.hudRaised,
+    Colors.warningBg, Colors.infoBg, Colors.successBg, Colors.accentSoft,
 ];
 // Deterministic colour per cropId — same crop always gets same colour
 function cropColor(cropId) {

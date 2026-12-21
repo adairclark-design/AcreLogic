@@ -153,7 +153,7 @@ export default function FarmDesignerScreen({ navigation, route }) {
                         {actions}
                     </View>}
                     {blocks.map(block => <BlockTile key={block.id} block={block} tileWidth={tileWidth}
-                        onPress={() => navigation.navigate('BlockDetail', { block, farmProfile, planId, selectedCropIds })}
+                        onPress={() => navigation.navigate('BlockDetail', { block, blockId: block.id, farmProfile, planId, selectedCropIds })}
                         onLongPress={handleLongPress} onDeleteRequest={confirmAndDeleteBlock} />)}
                 </View>
             </ScrollView>

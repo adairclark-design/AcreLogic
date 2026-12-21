@@ -4,6 +4,7 @@
  * Run after `expo export -p web` to inject PWA support into dist/.
  * Usage: node scripts/pwa-inject.js
  */
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { Colors } = require('../src/theme/planColors.js');
@@ -58,12 +59,14 @@ if (fs.existsSync(distSwPath)) {
   }
   if (extraAssets.length > 0) {
     let swCode = fs.readFileSync(distSwPath, 'utf8');
+    const swHash = crypto.createHash('sha256').update(swCode).digest('hex').slice(0, 6);
+    const cacheVersion = `acrelogic-v7-${buildHash}-${swHash}`;
     swCode = swCode.replace(
-      "const CACHE_NAME = 'acrelogic-v6';",
-      `const CACHE_NAME = 'acrelogic-v6-${buildHash}';`
+      "const CACHE_NAME = 'acrelogic-v7';",
+      `const CACHE_NAME = '${cacheVersion}';`
     );
     const fullShell = [
-      '/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png', '/maskable-192.png', '/maskable-512.png',
+      '/', '/manifest.json', '/icon-192.png', '/icon-512.png', '/maskable-192.png', '/maskable-512.png',
       ...extraAssets.sort(),
     ];
     swCode = swCode.replace(
@@ -71,7 +74,7 @@ if (fs.existsSync(distSwPath)) {
       `const SHELL_ASSETS = ${JSON.stringify(fullShell)};`
     );
     fs.writeFileSync(distSwPath, swCode, 'utf8');
-    console.log(`✓ Injected ${extraAssets.length} precached app assets into dist/sw.js (cache: acrelogic-v6-${buildHash})`);
+    console.log(`✓ Injected ${extraAssets.length} precached app assets into dist/sw.js (cache: ${cacheVersion})`);
   }
 }
 

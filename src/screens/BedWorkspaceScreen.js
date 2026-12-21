@@ -768,11 +768,11 @@ const SuccessionDrawer = ({ visible, bedNumber, blockName, currentSuccessions, a
         const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
         const GANTT_COLORS = [
             { bg: Colors.successBg, text: Colors.successText },
-            { bg: Colors.primaryGreen, text: Colors.surface },
-            { bg: Colors.successText, text: Colors.successText },
-            { bg: Colors.successText, text: Colors.surface },
-            { bg: Colors.successBg, text: Colors.successText },
-            { bg: Colors.successText, text: Colors.surface },
+            { bg: Colors.primaryGreen, text: Colors.textInverse },
+            { bg: Colors.infoBg, text: Colors.infoText },
+            { bg: Colors.warningBg, text: Colors.warningText },
+            { bg: Colors.accentSoft, text: Colors.accentText },
+            { bg: Colors.selectedBg, text: Colors.primaryGreen },
         ];
         const getMonthFraction = (isoDate) => {
             if (!isoDate) return null;
@@ -1010,7 +1010,7 @@ const SuccessionDrawer = ({ visible, bedNumber, blockName, currentSuccessions, a
                                                         }
                                                     }}
                                                 >
-                                                    <Text style={[fpStyles.ganttBarText, { color: editingIdx !== null ? Colors.infoText : (activeTarget ? Colors.successText : Colors.borderControl), fontSize: 12, fontStyle: 'italic', paddingLeft: 6 }]} numberOfLines={1}>
+                                                    <Text style={[fpStyles.ganttBarText, { color: editingIdx !== null ? Colors.infoText : (activeTarget ? Colors.successText : Colors.textSecondary), fontSize: 12, fontStyle: 'italic', paddingLeft: 6 }]} numberOfLines={1}>
                                                         {editingIdx !== null ? `Move to ${mapToYearFraction(gap.start_date) && gap.start_date.slice(5).replace('-','/')}` : (activeTarget ? `Fill ${gap.days}D gap` : `+ tap to fill ${gap.days}D`)}
                                                     </Text>
                                                 </TouchableOpacity>
@@ -4563,7 +4563,7 @@ const styles = StyleSheet.create({
     },
     shelterBtnActive: { backgroundColor: Colors.primaryGreen, borderColor: Colors.primaryGreen },
     shelterBtnText: { fontSize: 12, fontWeight: '800', color: Colors.primaryGreen, textAlign: 'center' },
-    shelterBtnTextActive: { color: Colors.accentSoft },
+    shelterBtnTextActive: { color: Colors.textInverse },
     shelterBtnExt: { fontSize: 12, color: Colors.textSecondary, fontWeight: '600' },
 
     // ── Season remaining warning banner ─────────────────────────────────────

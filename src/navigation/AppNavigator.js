@@ -56,39 +56,54 @@ function isStripeReturn() {
 
 const INITIAL_ROUTE = getInitialRoute();
 
+const OMIT_URL_PARAMS = new Set([
+    'farmProfile', 'block', 'bedSuccessions', 'initialProfile',
+    'gardenProfile', 'initialBedData', 'existingBlock', 'blockData',
+    'selectedCropIds', 'bedData',
+]);
+
+const scalarStringify = Object.fromEntries(
+    [...OMIT_URL_PARAMS].map(key => [key, () => undefined])
+);
+
+const screenLink = (path) => ({
+    path,
+    stringify: scalarStringify,
+});
+
 const LINKING_CONFIG = {
     prefixes: ['https://acrelogic.pages.dev', 'acrelogic://'],
     config: {
         screens: {
             Hero: '',
-            RoleSelector: 'role',
-            MarketModeSelector: 'market-mode',
-            ModeSelector: 'mode',
-            Location: 'location',
-            FarmPlanList: 'plans',
-            Dashboard: 'overview',
-            FarmDesigner: 'farm',
-            FarmSatellite: 'satellite',
-            FarmCanvas: 'canvas',
-            BlockSetupWizard: 'block-setup',
-            BlockDetail: 'block',
-            BedWorkspace: 'bed',
-            BedMap: 'bed-map',
-            VisualBedLayout: 'bed-layout',
-            BedDesignerSetup: 'bed-designer',
-            VegetableGrid: 'crops',
-            GardenHealth: 'garden-health',
-            SeedOrder: 'seeds',
-            CropCalendar: 'calendar',
-            FieldJournal: 'journal',
-            YieldSummary: 'yield',
-            HarvestForecast: 'forecast',
-            RevenuePlanner: 'revenue',
-            FamilyPlanner: 'family',
-            GardenSpacePlanner: 'garden-space',
-            Pricing: 'pricing',
-            Success: 'success',
-            EditFarmProfile: 'profile',
+            RoleSelector: screenLink('role'),
+            MarketModeSelector: screenLink('market-mode'),
+            ModeSelector: screenLink('mode'),
+            Location: screenLink('location'),
+            FarmPlanList: screenLink('plans'),
+            Dashboard: screenLink('overview'),
+            FarmDesigner: screenLink('farm'),
+            FarmSatellite: screenLink('satellite'),
+            FarmCanvas: screenLink('canvas'),
+            BlockSetupWizard: screenLink('block-setup'),
+            BlockDetail: screenLink('block'),
+            BedWorkspace: screenLink('bed'),
+            BedMap: screenLink('bed-map'),
+            VisualBedLayout: screenLink('bed-layout'),
+            BedDesignerSetup: screenLink('bed-designer'),
+            VegetableGrid: screenLink('crops'),
+            GardenHealth: screenLink('garden-health'),
+            SeedOrder: screenLink('seeds'),
+            CropCalendar: screenLink('calendar'),
+            FieldJournal: screenLink('journal'),
+            YieldSummary: screenLink('yield'),
+            HarvestForecast: screenLink('forecast'),
+            RevenuePlanner: screenLink('revenue'),
+            FamilyPlanner: screenLink('family'),
+            GardenSpacePlanner: screenLink('garden-space'),
+            Pricing: screenLink('pricing'),
+            Success: screenLink('success'),
+            EditFarmProfile: screenLink('profile'),
         },
     },
 };
@@ -101,10 +116,14 @@ export default function AppNavigator() {
     useEffect(() => {
         const restoreState = async () => {
             try {
-                // Skip restoring saved nav state on Stripe return.
-                // If we did restore it, the old PricingScreen stack would render
-                // on top of SuccessScreen, pushing the user back to where they came from.
-                if (!isStripeReturn()) {
+                // Skip restoring saved nav state on Stripe return or explicit deep-link paths.
+                const hasExplicitWebPath =
+                    Platform.OS === 'web' &&
+                    typeof window !== 'undefined' &&
+                    window.location?.pathname &&
+                    window.location.pathname !== '/' &&
+                    window.location.pathname !== '/index.html';
+                if (!isStripeReturn() && !hasExplicitWebPath) {
                     const state = await loadNavigationState();
                     if (state) setInitialState(state);
                 }

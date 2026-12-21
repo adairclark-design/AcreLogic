@@ -174,7 +174,7 @@ function read(rel) {
 {
     execFileSync('node', ['--check', path.join(REPO, 'pwa/sw.js')]);
     const sw = read('pwa/sw.js');
-    assert.ok(sw.includes("const CACHE_NAME = 'acrelogic-v6';"));
+    assert.ok(sw.includes("const CACHE_NAME = 'acrelogic-v7';"));
     assert.ok(sw.includes('url.origin !== self.location.origin'));
     assert.ok(sw.includes('res.ok'));
     assert.ok(sw.includes("res.type === 'basic'"));

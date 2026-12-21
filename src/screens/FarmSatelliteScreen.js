@@ -202,9 +202,9 @@ function TokenSetup({ onSave }) {
 }
 
 // ─── Stamp Panel ──────────────────────────────────────────────────────────────
-function StampPanel({ widthFt, setWidthFt, lengthFt, setLengthFt, orientation, setOrientation, stampCount, lastStampName, allowOverlap, setAllowOverlap }) {
+function StampPanel({ widthFt, setWidthFt, lengthFt, setLengthFt, orientation, setOrientation, stampCount, lastStampName, allowOverlap, setAllowOverlap, fullWidth }) {
     return (
-        <View style={styles.stampPanel}>
+        <View style={[styles.stampPanel, fullWidth && { width: '100%' }]}>
             <Text style={styles.stampPanelTitle}>Block Stamp</Text>
             <Text style={styles.stampPanelSub}>
                 {stampCount > 0 ? `${stampCount} block${stampCount > 1 ? 's' : ''} stamped` : 'Click map to stamp a block'}
@@ -4418,12 +4418,18 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         <View
                             style={[
                                 styles.stampPanelContainer,
-                                isMobileViewport && { bottom: 12, right: 12, maxWidth: '92%', maxHeight: mobilePanelMaxH },
+                                isMobileViewport && {
+                                    bottom: 52,
+                                    left: 12,
+                                    right: 12,
+                                    maxWidth: '100%',
+                                    maxHeight: Math.max(120, Math.min(260, viewportHeight - 310)),
+                                },
                             ]}
                             pointerEvents="box-none"
                         >
                             <ScrollView
-                                style={isMobileViewport ? { maxHeight: mobilePanelMaxH } : undefined}
+                                style={isMobileViewport ? { maxHeight: Math.max(120, Math.min(260, viewportHeight - 310)) } : undefined}
                                 showsVerticalScrollIndicator
                                 nestedScrollEnabled
                                 keyboardShouldPersistTaps="handled"
@@ -4431,6 +4437,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                             {Platform.OS === 'web' ? (
                                 <div onMouseDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()}>
                                     <StampPanel
+                                        fullWidth={isMobileViewport}
                                         widthFt={stampWidthFt}
                                         setWidthFt={setStampWidthFt}
                                         lengthFt={stampLengthFt}
@@ -4445,6 +4452,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                 </div>
                             ) : (
                                 <StampPanel
+                                    fullWidth={isMobileViewport}
                                     widthFt={stampWidthFt}
                                     setWidthFt={setStampWidthFt}
                                     lengthFt={stampLengthFt}
@@ -4885,7 +4893,7 @@ const styles = StyleSheet.create({
     dimLabelSub: { fontFamily: FontFamily.sansMedium, color: Colors.hudFocus, fontSize: 12 },
 
     // Stamp panel (opaque surface)
-    stampPanelContainer: { position: 'absolute', bottom: 80, right: 12, maxWidth: '92%' },
+    stampPanelContainer: { position: 'absolute', bottom: 80, right: 12, maxWidth: '92%', zIndex: 45 },
     stampPanel: { backgroundColor: Colors.surface, borderRadius: Radius.lg, borderWidth: 1, borderColor: Colors.borderDecorative, padding: Spacing.md, gap: 8, width: 320, maxWidth: '100%', ...Elevation.lifted },
     stampPanelTitle: { fontFamily: FontFamily.sansBold, fontSize: Typography.xs, color: Colors.accentText, textTransform: 'uppercase', letterSpacing: 1 },
     stampPanelSub: { fontFamily: FontFamily.sansRegular, fontSize: 10.5, color: Colors.textSecondary, marginTop: -4 },

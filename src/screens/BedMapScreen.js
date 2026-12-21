@@ -20,7 +20,7 @@ import {
 import { PlanColors as Colors, Typography, FontFamily, TypeScale, Spacing, Radius, Elevation, NATIVE_DRIVER } from '../theme';
 import { BotanicalIcon } from '../components/ui';
 import { getCropsForWindow } from '../services/database';
-import { loadRotationHistory, loadBlockBeds, saveBlockBeds, saveBedSuccessions } from '../services/persistence';
+import { loadRotationHistory, loadBlockBeds, saveBlockBeds, saveBedSuccessions, loadBlocks, loadSavedPlan, loadFarmPlans } from '../services/persistence';
 import { getSuccessionCandidatesRanked } from '../services/successionEngine';
 import { resolveCropId } from '../services/cropCatalog';
 import BedNoteModal from '../components/BedNoteModal';
@@ -32,30 +32,30 @@ const TRAY_H = 160; // approximate crop palette tray height
 // ─── Crop color palette (same as BedWorkspaceScreen) ─────────────────────────
 // 24 visually-distinct colors — no two crops in this DB will share a color
 const CROP_COLORS = [
-    { bg: Colors.successBg, text: Colors.successText }, // 0  deep green
-    { bg: Colors.warningBg, text: Colors.warningText }, // 1  warm yellow
-    { bg: Colors.accentSoft, text: Colors.accentText }, // 2  salmon
-    { bg: Colors.infoBg, text: Colors.infoText }, // 3  teal
-    { bg: Colors.borderDecorative, text: Colors.accentText }, // 4  taupe
-    { bg: Colors.dangerBg, text: Colors.dangerText }, // 5  rose
-    { bg: Colors.successBg, text: Colors.successText }, // 6  lime green
-    { bg: Colors.warningBg, text: Colors.accentText }, // 7  amber
-    { bg: Colors.infoBg, text: Colors.infoText }, // 8  sky blue
-    { bg: Colors.infoBg, text: Colors.buy }, // 9  lavender
-    { bg: Colors.warningBg, text: Colors.warningText }, // 10 chartreuse (replaces duplicate salmon)
-    { bg: Colors.successBg, text: Colors.successText }, // 11 mint
-    { bg: Colors.accentSoft, text: Colors.accentText }, // 12 peach
-    { bg: Colors.borderDecorative, text: Colors.infoText }, // 13 silver
-    { bg: Colors.dangerBg, text: Colors.dangerText }, // 14 blush
-    { bg: Colors.accentSoft, text: Colors.accentText }, // 15 tan
-    { bg: Colors.successBg, text: Colors.successText }, // 16 sage
-    { bg: Colors.infoText, text: Colors.successText }, // 17 seafoam
-    { bg: Colors.accentSoft, text: Colors.accentText }, // 18 coral
-    { bg: Colors.infoBg, text: Colors.buy }, // 19 purple
-    { bg: Colors.successBg, text: Colors.successText }, // 20 forest
-    { bg: Colors.warningBg, text: Colors.warningText }, // 21 lemon
-    { bg: Colors.infoBg, text: Colors.infoText }, // 22 periwinkle
-    { bg: Colors.borderControl, text: Colors.dangerText }, // 23 mauve
+    { bg: Colors.successBg, text: Colors.successText },   // 0  deep green
+    { bg: Colors.warningBg, text: Colors.warningText },   // 1  warm yellow
+    { bg: Colors.accentSoft, text: Colors.accentText },   // 2  salmon
+    { bg: Colors.infoBg, text: Colors.infoText },         // 3  teal
+    { bg: Colors.inset, text: Colors.accentText },        // 4  taupe
+    { bg: Colors.dangerBg, text: Colors.dangerText },     // 5  rose
+    { bg: Colors.selectedBg, text: Colors.primaryGreen }, // 6  lime green
+    { bg: Colors.warningBg, text: Colors.carrotFamily },  // 7  amber
+    { bg: Colors.infoBg, text: Colors.direct },           // 8  sky blue
+    { bg: Colors.infoBg, text: Colors.buy },              // 9  lavender
+    { bg: Colors.selectedBg, text: Colors.aster },        // 10 chartreuse
+    { bg: Colors.successBg, text: Colors.legume },        // 11 mint
+    { bg: Colors.accentSoft, text: Colors.harvest },      // 12 peach
+    { bg: Colors.inset, text: Colors.infoText },          // 13 silver
+    { bg: Colors.dangerBg, text: Colors.nightshade },     // 14 blush
+    { bg: Colors.warningBg, text: Colors.sun },           // 15 tan
+    { bg: Colors.successBg, text: Colors.indoors },       // 16 sage
+    { bg: Colors.hudRaised, text: Colors.hudActive },     // 17 seafoam
+    { bg: Colors.accentSoft, text: Colors.nightshade },   // 18 coral
+    { bg: Colors.dangerBg, text: Colors.amaranth },       // 19 purple
+    { bg: Colors.selectedBg, text: Colors.cucurbit },     // 20 forest
+    { bg: Colors.warningBg, text: Colors.transplant },    // 21 lemon
+    { bg: Colors.infoBg, text: Colors.infoText },         // 22 periwinkle
+    { bg: Colors.dangerBg, text: Colors.dangerText },     // 23 mauve
 ];
 
 function cropColor(cropId) {
@@ -122,7 +122,7 @@ const BedTile = ({ bedNum, successions, selected, pendingCrop, lastSeason, onPre
                                     {s.crop_name}
                                 </Text>
                                 {s.dtm ? (
-                                    <Text style={[styles.bedChipMeta, { color: Colors.textSecondary }]}>
+                                    <Text style={[styles.bedChipMeta, { color: Colors.textPrimary }]}>
                                         {s.dtm}d{s.variety ? ' · '+s.variety : ''}
                                     </Text>
                                 ) : null}
@@ -174,17 +174,64 @@ const CropCard = ({ crop, selected, onPress, onDragStart }) => {
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 export default function BedMapScreen({ navigation, route }) {
     const {
-        farmProfile,
-        bedSuccessions: initialSuccessions = {},
-        frostFreeDays = 170,
+        farmProfile: routeFarmProfile,
+        frostFreeDays: routeFrostFreeDays,
         selectedCropIds = [],
-        planId = null,
-        block = null,
+        planId: routePlanId = null,
+        block: routeBlock = null,
+        blockId: routeBlockId = null,
     } = route?.params ?? {};
+
+    const requestedBlockId = routeBlockId ?? routeBlock?.id ?? null;
+    const [resolvedWorkspace] = useState(() => {
+        if (requestedBlockId) {
+            const match = loadBlocks().find(b => b.id === requestedBlockId && (!routePlanId || !b.planId || b.planId === routePlanId)) ?? null;
+            if (!match) {
+                return { missingBlock: true, block: null, planId: routePlanId, initialSuccessions: {}, hydrated: false };
+            }
+            const hasParamSuccessions = Boolean(
+                route?.params &&
+                Object.prototype.hasOwnProperty.call(route.params, 'bedSuccessions') &&
+                route.params.bedSuccessions &&
+                typeof route.params.bedSuccessions === 'object'
+            );
+            let initial = {};
+            if (hasParamSuccessions) {
+                initial = route.params.bedSuccessions;
+            } else {
+                const stored = loadBlockBeds(match.id) || {};
+                for (const [k, v] of Object.entries(stored)) {
+                    initial[k] = Array.isArray(v) ? v : (v?.successions ?? []);
+                }
+            }
+            return { missingBlock: false, block: match, planId: routePlanId ?? match.planId ?? null, initialSuccessions: initial, hydrated: true };
+        }
+        const hasParamSuccessions = Boolean(
+            route?.params &&
+            Object.prototype.hasOwnProperty.call(route.params, 'bedSuccessions') &&
+            route.params.bedSuccessions &&
+            typeof route.params.bedSuccessions === 'object'
+        );
+        const saved = loadSavedPlan();
+        const initial = hasParamSuccessions ? route.params.bedSuccessions : (saved?.bedSuccessions ?? {});
+        return { missingBlock: false, block: null, planId: routePlanId ?? saved?.planId ?? null, initialSuccessions: initial, hydrated: true };
+    });
+
+    const missingBlock = resolvedWorkspace.missingBlock;
+    const hydrated = resolvedWorkspace.hydrated;
+    const block = resolvedWorkspace.block;
+    const planId = resolvedWorkspace.planId;
+    const farmProfile = routeFarmProfile
+        ?? (planId ? loadFarmPlans().find(p => p.id === planId)?.farmProfile : null)
+        ?? loadSavedPlan()?.farmProfile
+        ?? null;
+    const frostFreeDays = routeFrostFreeDays ?? farmProfile?.frost_free_days ?? 170;
 
     // Persist durably to block-bed storage (preserving shelterType) or 8-bed workspace storage
     const persistBedMap = useCallback((nextSuccessions) => {
-        if (block?.id) {
+        if (!hydrated || missingBlock) return;
+        if (requestedBlockId) {
+            if (!block?.id) return;
             const existing = loadBlockBeds(block.id) || {};
             const blockFormat = {};
             const allBedKeys = new Set([...Object.keys(existing), ...Object.keys(nextSuccessions || {})]);
@@ -200,7 +247,7 @@ export default function BedMapScreen({ navigation, route }) {
         } else {
             saveBedSuccessions(nextSuccessions ?? {});
         }
-    }, [block?.id]);
+    }, [hydrated, missingBlock, requestedBlockId, block?.id]);
 
     const [noteBed, setNoteBed] = useState(null); // null = modal closed
 
@@ -211,7 +258,7 @@ export default function BedMapScreen({ navigation, route }) {
     const [paletteOpen, setPaletteOpen] = useState(false);
     const [query, setQuery] = useState('');
 
-    const [bedSuccessions, setBedSuccessions] = useState(initialSuccessions);
+    const [bedSuccessions, setBedSuccessions] = useState(resolvedWorkspace.initialSuccessions);
     const [availableCrops, setAvailableCrops] = useState([]);
     const [selectedCrop, setSelectedCrop] = useState(null); // crop selected from tray
     const [loadingCrops, setLoadingCrops] = useState(true);
@@ -327,7 +374,9 @@ export default function BedMapScreen({ navigation, route }) {
     }, [availableCrops, handleBedPress]);
 
     const handleSaveAndBack = useCallback(() => {
-        persistBedMap(bedSuccessions);
+        if (hydrated && !missingBlock && hasChanges) {
+            persistBedMap(bedSuccessions);
+        }
         if (block?.id && navigation.canGoBack()) {
             navigation.goBack();
             return;
@@ -337,7 +386,7 @@ export default function BedMapScreen({ navigation, route }) {
             planId,
             bedSuccessions,
         });
-    }, [bedSuccessions, farmProfile, planId, block?.id, navigation, persistBedMap]);
+    }, [hydrated, missingBlock, hasChanges, bedSuccessions, farmProfile, planId, block?.id, navigation, persistBedMap]);
 
     const handleClearBed = useCallback((bedNum) => {
         const nextState = { ...bedSuccessions, [bedNum]: [] };
@@ -346,6 +395,19 @@ export default function BedMapScreen({ navigation, route }) {
         setHasChanges(true);
         flashStatus(`Bed ${bedNum} cleared`);
     }, [bedSuccessions, persistBedMap]);
+
+    if (missingBlock) {
+        return (
+            <View style={[m.page, { paddingTop: safe.top + 24, paddingBottom: safe.bottom + 24, paddingHorizontal: 20, justifyContent: 'center', alignItems: 'center' }]}>
+                <View style={[e.sheet, { maxWidth: 440, width: '100%', gap: 12 }]}>
+                    <BotanicalIcon name="alert-circle" size={28} color={Colors.warningText} />
+                    <Text style={e.title}>Block not found</Text>
+                    <Text style={e.body}>This block may have been deleted or belongs to a different device. No saved plantings were modified.</Text>
+                    <Link label="Back to Farm Layout" icon="arrow-left" onPress={() => navigation.navigate(planId ? 'FarmDesigner' : 'FarmPlanList', planId ? { planId, farmProfile } : undefined)} />
+                </View>
+            </View>
+        );
+    }
 
     const beds = Array.from({ length: Number(block?.bedCount) || 8 }, (_, i) => i + 1);
     const palette = <>

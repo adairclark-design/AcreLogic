@@ -652,7 +652,7 @@ export default function FarmCanvasScreen({ navigation, route }) {
     }, [planId]);
 
     const handleBlockClick = useCallback((block) => {
-        navigation.navigate('BlockDetail', { block, farmProfile, planId });
+        navigation.navigate('BlockDetail', { block, blockId: block.id, farmProfile, planId });
     }, [navigation, farmProfile, planId]);
 
     const onLayout = (e) => {

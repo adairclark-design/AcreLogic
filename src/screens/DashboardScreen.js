@@ -13,7 +13,7 @@ import {
     DURATION, animateTiming, useReducedMotion,
 } from '../theme';
 import { BotanicalIcon, ActionButton, CropPhoto } from '../components/ui';
-import { loadSavedPlan, loadBlocksForPlan, loadBlockBeds, saveJournalEntry } from '../services/persistence';
+import { loadSavedPlan, loadBlocksForPlan, loadBlockBeds, saveJournalEntry, loadFarmPlans } from '../services/persistence';
 import { generateFullCalendar } from '../services/calendarGenerator';
 import { getActiveCrops } from '../services/growthStageService';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -164,6 +164,7 @@ export default function DashboardScreen({ navigation, route }) {
     const fadeAnim = useRef(new Animated.Value(0)).current;
 
     const activePlanId = route?.params?.planId ?? loadSavedPlan()?.planId ?? null;
+    const validFarmPlan = activePlanId ? loadFarmPlans().find(p => p.id === activePlanId) ?? null : null;
 
     const handleToggleTask = useCallback((entry) => {
         const key = getTaskKey(activePlanId, entry);
@@ -315,7 +316,19 @@ export default function DashboardScreen({ navigation, route }) {
                         <Text style={e.title}>No crops planned yet</Text>
                         <Text style={e.body}>Schedule crops in your beds to see weekly tasks, growth stages and upcoming harvests.</Text>
                         <View style={styles.start}>
-                            <ActionButton variant="plan" label="Start Planning" iconRight="arrow-right" onPress={() => navigation.navigate('ModeSelector')} />
+                            <ActionButton
+                                variant="plan"
+                                label="Start Planning"
+                                iconRight="arrow-right"
+                                onPress={() => validFarmPlan
+                                    ? navigation.navigate('FarmDesigner', {
+                                        farmProfile: validFarmPlan.farmProfile ?? farmProfile,
+                                        planId: validFarmPlan.id,
+                                        planName: validFarmPlan.name,
+                                    })
+                                    : navigation.navigate('RoleSelector')
+                                }
+                            />
                         </View>
                     </View> : <View style={[e.sections, split && styles.split]}>
                         <View style={[e.sections, split && e.flex]}>

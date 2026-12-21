@@ -78,7 +78,7 @@ await test('scripts/pwa-inject.js and pwa/sw.js configure mobile CSS guards and 
 
     execFileSync('node', ['--check', path.join(ROOT, 'pwa/sw.js')]);
     const sw = read('pwa/sw.js');
-    assert.ok(sw.includes("const CACHE_NAME = 'acrelogic-v6';"));
+    assert.ok(sw.includes("const CACHE_NAME = 'acrelogic-v7';"));
     assert.ok(sw.includes("url.pathname.startsWith('/_expo/static/')"));
     assert.ok(sw.includes("url.pathname.startsWith('/assets/assets/fonts/')"));
 });

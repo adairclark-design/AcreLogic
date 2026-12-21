@@ -1,16 +1,17 @@
 /**
- * AcreLogic Service Worker — v6
+ * AcreLogic Service Worker — v7
  * Same-origin asset caching only (never Mapbox tiles or third-party APIs),
- * synchronous res.clone() before return with res.ok + type === 'basic' guards,
- * event.waitUntil() for cache writes, and automatic purge of stale v5 caches.
+ * canonical '/' offline shell (avoids Cloudflare Pages /index.html -> / 308 redirect),
+ * rejects redirected responses, uses event.waitUntil() for cache writes,
+ * and automatically purges stale acrelogic-* caches.
  */
-const CACHE_NAME = 'acrelogic-v6';
-const SHELL_ASSETS = ['/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png'];
+const CACHE_NAME = 'acrelogic-v7';
+const SHELL_ASSETS = ['/', '/manifest.json', '/icon-192.png', '/icon-512.png'];
 const API_HOSTNAMES = ['acrelogic-climate-worker.adair-clark.workers.dev'];
 const EXCLUDED_PATHS = ['/pricing', '/success', '/api/', '/checkout', '/billing'];
 
 function isCacheableSameOriginResponse(res) {
-    return Boolean(res && res.ok && res.type === 'basic');
+    return Boolean(res && res.ok && res.type === 'basic' && !res.redirected);
 }
 
 function cachePutSafe(event, request, res) {
@@ -69,15 +70,17 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // Navigation → network-first, /index.html offline shell fallback
+    // Navigation → network-first, canonical '/' offline shell fallback
     if (request.mode === 'navigate') {
         event.respondWith(
             fetch(request)
                 .then(res => {
-                    cachePutSafe(event, '/index.html', res);
+                    if (url.pathname === '/') {
+                        cachePutSafe(event, '/', res);
+                    }
                     return res;
                 })
-                .catch(() => caches.match('/index.html'))
+                .catch(() => caches.match('/'))
         );
         return;
     }

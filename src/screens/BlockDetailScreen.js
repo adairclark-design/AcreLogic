@@ -22,7 +22,7 @@ import {
 import { useFocusEffect } from '@react-navigation/native';
 import { PlanColors as Colors, Typography, FontFamily, TypeScale, Spacing, Radius, Elevation } from '../theme';
 import { BotanicalIcon } from '../components/ui';
-import { loadBlockBeds, saveBlockBeds, saveJournalEntry, loadJournalEntries, loadPlanCrops, getClipboardBeds, setClipboardBeds, loadBlocks, deleteBlock } from '../services/persistence';
+import { loadBlockBeds, saveBlockBeds, saveJournalEntry, loadJournalEntries, loadPlanCrops, getClipboardBeds, setClipboardBeds, loadBlocks, deleteBlock, loadFarmPlans, loadSavedPlan } from '../services/persistence';
 import { blockSummaryLine } from '../services/farmUtils';
 import cropData from '../data/crops.json';
 import { getSuccessionCandidatesRanked } from '../services/successionEngine';
@@ -614,19 +614,27 @@ const modStyles = StyleSheet.create({
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 export default function BlockDetailScreen({ navigation, route }) {
-    const { block: navBlock, farmProfile, planId: routePlanId } = route?.params ?? {};
+    const { block: navBlock, blockId: routeBlockId, farmProfile: routeFarmProfile, planId: routePlanId } = route?.params ?? {};
+    const targetBlockId = routeBlockId ?? navBlock?.id ?? null;
 
-    // Always re-read the live block from storage on focus so stale nav-param
-    // snapshots (e.g. from PWA navigation-state restoration) never bleed through.
-    const [liveBlock, setLiveBlock] = useState(navBlock ?? null);
+    // Always resolve the live block strictly from storage so deleted or stale
+    // deep-link snapshots never render editable/deletable placeholder blocks.
+    const resolveBlockFromStorage = useCallback(() => {
+        if (!targetBlockId) return null;
+        return loadBlocks().find(b => b.id === targetBlockId && (!routePlanId || !b.planId || b.planId === routePlanId)) ?? null;
+    }, [targetBlockId, routePlanId]);
+
+    const [liveBlock, setLiveBlock] = useState(() => resolveBlockFromStorage());
     useFocusEffect(useCallback(() => {
-        if (!navBlock?.id) return;
-        const fresh = loadBlocks().find(b => b.id === navBlock.id);
-        setLiveBlock(fresh ?? navBlock);
-    }, [navBlock?.id]));
+        setLiveBlock(resolveBlockFromStorage());
+    }, [resolveBlockFromStorage]));
 
     const block = liveBlock;  // single source of truth from here down
-    const planId = routePlanId ?? block?.planId;
+    const planId = routePlanId ?? block?.planId ?? null;
+    const farmProfile = routeFarmProfile
+        ?? (planId ? loadFarmPlans().find(p => p.id === planId)?.farmProfile : null)
+        ?? loadSavedPlan()?.farmProfile
+        ?? null;
 
     const [selectedCropIds, setSelectedCropIds] = useState([]);
     useFocusEffect(useCallback(() => {
@@ -893,7 +901,25 @@ export default function BlockDetailScreen({ navigation, route }) {
         }} />
         <Link label="Field journal" icon="book-open" onPress={() => { if (!wide) select(null); handleLongPress(inspect); }} />
     </>;
-    if (!block) return null;
+    if (!block) {
+        return (
+            <View style={m.page}>
+                <GlobalNavBar navigation={navigation} farmProfile={farmProfile} planId={planId} activeRoute="FarmDesigner" />
+                <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20 }}>
+                    <View style={[e.sheet, { maxWidth: 440, width: '100%', gap: 12 }]}>
+                        <BotanicalIcon name="alert-circle" size={28} color={Colors.warningText} />
+                        <Text style={e.title}>Block not found</Text>
+                        <Text style={e.body}>This block may have been deleted or belongs to a different device. Choose a block from Farm Layout.</Text>
+                        <Link
+                            label="Back to Farm Layout"
+                            icon="arrow-left"
+                            onPress={() => navigation.navigate(planId ? 'FarmDesigner' : 'FarmPlanList', planId ? { planId, farmProfile } : undefined)}
+                        />
+                    </View>
+                </View>
+            </View>
+        );
+    }
     return (
         <View style={m.page}>
             <GlobalNavBar navigation={navigation} farmProfile={farmProfile} planId={planId} activeRoute="FarmDesigner" />
