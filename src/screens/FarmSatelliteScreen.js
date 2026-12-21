@@ -4880,10 +4880,10 @@ const styles = StyleSheet.create({
     manageTokenBtn: { flexShrink: 0, minHeight: 48, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.dangerBg, borderWidth: 1, borderColor: Colors.dangerText },
     manageTokenBtnText: { fontFamily: FontFamily.sansSemiBold, fontSize: Typography.xs, color: Colors.dangerText },
 
-    instructionBannerWrapper: { position: 'absolute', top: 12, left: 0, right: 0, alignItems: 'center', pointerEvents: 'none', zIndex: 10 },
-    instructionBanner: { backgroundColor: Colors.hudSurface, borderRadius: 8, borderWidth: 1, borderColor: Colors.hudBorder, paddingVertical: 8, paddingHorizontal: 16, maxWidth: '80%', ...Elevation.card },
+    instructionBannerWrapper: { position: 'absolute', top: 12, left: 68, right: 16, alignItems: 'center', pointerEvents: 'none', zIndex: 10 },
+    instructionBanner: { backgroundColor: Colors.hudSurface, borderRadius: 8, borderWidth: 1, borderColor: Colors.hudBorder, paddingVertical: 8, paddingHorizontal: 16, maxWidth: '100%', ...Elevation.card },
     instructionText: { fontFamily: FontFamily.sansSemiBold, color: Colors.textInverse, fontSize: Typography.xs, textAlign: 'center' },
-    dimLabelBadgeWrapper: { position: 'absolute', top: 48, left: 0, right: 0, alignItems: 'center', pointerEvents: 'none', zIndex: 10 },
+    dimLabelBadgeWrapper: { position: 'absolute', top: 48, left: 68, right: 16, alignItems: 'center', pointerEvents: 'none', zIndex: 10 },
     dimLabelBadge: { backgroundColor: Colors.hudSurface, borderRadius: Radius.md, borderWidth: 1, borderColor: Colors.hudBorder, paddingVertical: 6, paddingHorizontal: 14, alignItems: 'center', gap: 2, ...Elevation.card },
     dimLabelText: { fontFamily: FontFamily.sansBold, color: Colors.textInverse, fontSize: Typography.sm, letterSpacing: 0.4, fontVariant: ['tabular-nums'] },
     dimLabelSub: { fontFamily: FontFamily.sansMedium, color: Colors.hudFocus, fontSize: 12 },

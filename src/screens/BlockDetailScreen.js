@@ -262,7 +262,7 @@ const CropDetailModal = ({
         <Modal
             visible={visible}
             transparent
-            animationType="slide"
+            animationType="fade"
             onRequestClose={() => (pendingCrop ? setPendingCrop(null) : onClose?.())}
         >
             {pendingCrop ? (
@@ -488,7 +488,7 @@ const CropDetailModal = ({
 const modStyles = StyleSheet.create({
     modalContainer: { flex: 1, justifyContent: 'flex-end' },
     backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: Colors.scrim },
-    sheet: { backgroundColor: Colors.surface, borderTopLeftRadius: Radius.lg, borderTopRightRadius: Radius.lg, padding: Spacing.lg, gap: Spacing.sm, paddingBottom: 40, maxHeight: '85%', ...Elevation.modal },
+    sheet: { width: '100%', maxWidth: 560, alignSelf: 'center', zIndex: 1, backgroundColor: Colors.surface, borderTopLeftRadius: Radius.lg, borderTopRightRadius: Radius.lg, padding: Spacing.lg, gap: Spacing.sm, paddingBottom: 40, maxHeight: '85%', ...Elevation.modal },
     handle: { width: 36, height: 4, backgroundColor: Colors.borderDecorative, borderRadius: 2, alignSelf: 'center', marginBottom: 8 },
     titleRow: { fontFamily: FontFamily.display, fontSize: 22, color: Colors.primaryGreen },
     titleSub: { fontFamily: FontFamily.sansRegular, fontSize: 14, color: Colors.textSecondary },
@@ -886,7 +886,15 @@ export default function BlockDetailScreen({ navigation, route }) {
             <Text style={e.body}>{[item.start_date, item.end_date].filter(Boolean).join(' – ')}</Text>
         </View>)}
         <Link label="Plan succession" icon="calendar" onPress={() => { if (!wide) select(null); openBed(inspect); }} />
-        <Link label="Crops and protection" icon="shield" onPress={() => { if (!wide) select(null); setModalBed(inspect); }} />
+        <Link label="Crops and protection" icon="shield" onPress={() => {
+            const bed = inspect;
+            if (!wide) {
+                select(null);
+                setTimeout(() => setModalBed(bed), 50);
+            } else {
+                setModalBed(bed);
+            }
+        }} />
         <Link label="Field journal" icon="book-open" onPress={() => { if (!wide) select(null); handleLongPress(inspect); }} />
     </>;
     if (!block) return null;
@@ -995,25 +1003,27 @@ export default function BlockDetailScreen({ navigation, route }) {
                 {!wide && inspect != null && <Inspector title="Bed details" close={() => select(null)}>{detail}</Inspector>}
             </Workspace>
             {/* Crop detail modal */}
-            <CropDetailModal
-                visible={modalBed !== null}
-                planId={planId}
-                blockId={block.id}
-                bedNum={modalBed}
-                bedLengthFt={block?.customBedLengths?.[modalBed - 1] ?? block?.bedLengthFt ?? 100}
-                successions={modalBed !== null ? getBedSuccessions(modalBed) : []}
-                shelterType={modalBed !== null ? getBedShelter(modalBed) : 'none'}
-                onClose={() => setModalBed(null)}
-                onSaveNote={() => {}}
-                onAddCrop={() => {
-                    const bedNum = modalBed;
-                    setModalBed(null);
-                    setTimeout(() => setPickerBed(bedNum), 300);
-                }}
-                onRemoveCrop={(idx) => { handleRemoveCrop(modalBed, idx); }}
-                onUpdateCoverage={(idx, coverage) => { if (modalBed !== null) handleUpdateCropCoverage(modalBed, idx, coverage); }}
-                onSetShelter={(s) => { if (modalBed !== null) handleSetShelter(modalBed, s); }}
-            />
+            {modalBed !== null && (
+                <CropDetailModal
+                    visible={true}
+                    planId={planId}
+                    blockId={block.id}
+                    bedNum={modalBed}
+                    bedLengthFt={block?.customBedLengths?.[modalBed - 1] ?? block?.bedLengthFt ?? 100}
+                    successions={getBedSuccessions(modalBed)}
+                    shelterType={getBedShelter(modalBed)}
+                    onClose={() => setModalBed(null)}
+                    onSaveNote={() => {}}
+                    onAddCrop={() => {
+                        const bedNum = modalBed;
+                        setModalBed(null);
+                        setTimeout(() => setPickerBed(bedNum), 300);
+                    }}
+                    onRemoveCrop={(idx) => { handleRemoveCrop(modalBed, idx); }}
+                    onUpdateCoverage={(idx, coverage) => { if (modalBed !== null) handleUpdateCropCoverage(modalBed, idx, coverage); }}
+                    onSetShelter={(s) => { if (modalBed !== null) handleSetShelter(modalBed, s); }}
+                />
+            )}
 
             {/* Crop Picker Modal */}
             {pickerBed !== null && (

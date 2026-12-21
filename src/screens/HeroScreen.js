@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PlanColors as Colors, PlanType as TypeScale, useReducedMotion, animateTiming, DURATION } from '../theme';
 import { ActionButton, CropPhoto } from '../components/ui';
 import { EntryPage, Link, e } from '../components/ui/Entry';
-import { loadFarmPlans, loadFarmProfile, loadSharedLocation } from '../services/persistence';
+import { loadFarmPlans, loadSavedPlan, loadSharedLocation } from '../services/persistence';
 
 const example = [['Start indoors', 'Jan 31'], ['Transplant', 'Mar 28'], ['Harvest', 'Jul 6–20']];
 
@@ -38,7 +38,7 @@ export default function HeroScreen({ navigation }) {
     const refreshResumeTarget = useCallback(() => {
         const savedFarmPlans = loadFarmPlans();
         if (savedFarmPlans.length === 1) {
-            const profile = loadFarmProfile();
+            const profile = savedFarmPlans[0].farmProfile ?? loadSavedPlan()?.farmProfile ?? loadSharedLocation();
             if (profile) {
                 setResumeTarget({ type: 'dashboard', farmProfile: profile, planId: savedFarmPlans[0].id });
                 return;

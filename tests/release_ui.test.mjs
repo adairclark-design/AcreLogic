@@ -45,5 +45,38 @@ for (const screen of ['Pricing','Success']) {
     assert.doesNotMatch(source, /buy\.stripe\.com|setActiveTier\(|localStorage\.setItem\(|Linking\.openURL\(/);
 }
 assert.match(read('src/screens/PricingScreen.js'), /LIMITS\[plan\.key\]\[key\]/);
+
+// Verify every named import from ../services/persistence in src/screens/*.js exists.
+const persistenceExports = new Set();
+const persistenceAst = babel.parseSync(read('src/services/persistence.js'), { configFile: false, babelrc: false });
+babel.traverse(persistenceAst, {
+    ExportNamedDeclaration({ node }) {
+        if (node.declaration?.id?.name) persistenceExports.add(node.declaration.id.name);
+        if (node.declaration?.declarations) {
+            for (const decl of node.declaration.declarations) {
+                if (decl.id?.name) persistenceExports.add(decl.id.name);
+            }
+        }
+        for (const spec of node.specifiers || []) {
+            if (spec.exported?.name) persistenceExports.add(spec.exported.name);
+        }
+    },
+});
+const missingPersistenceImports = [];
+for (const file of files.filter(f => f.startsWith('src/screens/'))) {
+    const ast = babel.parseSync(read(file), { configFile: false, babelrc: false, parserOpts: { plugins: ['jsx'] } });
+    babel.traverse(ast, {
+        ImportDeclaration({ node }) {
+            if (node.source.value !== '../services/persistence') return;
+            for (const spec of node.specifiers) {
+                if (spec.type === 'ImportSpecifier' && !persistenceExports.has(spec.imported.name)) {
+                    missingPersistenceImports.push(`${file} · missing persistence export ${spec.imported.name}`);
+                }
+            }
+        },
+    });
+}
+assert.deepEqual(missingPersistenceImports, []);
+
 console.log('UI audit passed for ' + files.length + ' files and beta access');
 
