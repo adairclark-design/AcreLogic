@@ -770,7 +770,7 @@ export default function FieldJournalScreen({ navigation, route }) {
             {/* Mobile floating + Log Note FAB */}
             {isMobile && !showForm && (
                 <TouchableOpacity
-                    style={[styles.mobileFab, { bottom: Math.max(20, insets.bottom + 16) }]}
+                    style={[styles.mobileFab, { bottom: Math.max(74, insets.bottom + 74) }]}
                     onPress={openForm}
                     activeOpacity={0.85}
                     accessibilityRole="button"
@@ -1017,7 +1017,7 @@ const styles = StyleSheet.create({
     saveBtn: { marginTop: Spacing.md },
 
     mobileFab: {
-        position: 'absolute',
+        position: Platform.OS === 'web' ? 'fixed' : 'absolute',
         right: 16,
         flexDirection: 'row',
         alignItems: 'center',

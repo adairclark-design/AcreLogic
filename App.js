@@ -66,6 +66,47 @@ const devStyles = StyleSheet.create({
     btnText: { color: '#fff', fontSize: 11, fontWeight: '700' },
 });
 
+function OfflineBanner() {
+    const [offline, setOffline] = useState(
+        Platform.OS === 'web' && typeof navigator !== 'undefined' ? !navigator.onLine : false
+    );
+
+    React.useEffect(() => {
+        if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+        const onOffline = () => setOffline(true);
+        const onOnline = () => setOffline(false);
+        window.addEventListener('offline', onOffline);
+        window.addEventListener('online', onOnline);
+        return () => {
+            window.removeEventListener('offline', onOffline);
+            window.removeEventListener('online', onOnline);
+        };
+    }, []);
+
+    if (!offline) return null;
+    return (
+        <View style={offlineStyles.banner} accessibilityRole="alert">
+            <Text style={offlineStyles.text}>Offline mode — cached plans remain available</Text>
+        </View>
+    );
+}
+
+const offlineStyles = StyleSheet.create({
+    banner: {
+        backgroundColor: '#5C3A00',
+        paddingVertical: 5,
+        paddingHorizontal: 12,
+        alignItems: 'center',
+        justifyContent: 'center',
+        zIndex: 9998,
+    },
+    text: {
+        color: '#FFF8E1',
+        fontSize: 12,
+        fontWeight: '600',
+    },
+});
+
 export default function App() {
     // Load bundled static faces without blocking initial render (safe system fallback on slow/failed load).
     useFonts({
@@ -80,6 +121,9 @@ export default function App() {
 
     React.useEffect(() => {
         hydrateSeedPrices();
+        if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.storage?.persist) {
+            navigator.storage.persist().catch(() => {});
+        }
     }, []);
 
     return (
@@ -87,6 +131,7 @@ export default function App() {
             <SafeAreaProvider>
                 <StatusBar style="light" />
                 <DevResetBanner />
+                <OfflineBanner />
                 <AppNavigator />
             </SafeAreaProvider>
         </ErrorBoundary>

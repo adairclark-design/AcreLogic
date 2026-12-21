@@ -107,7 +107,7 @@ export async function fetchFarmProfile(address) {
     let normalized = null;
     try {
         const url = `${WORKER_BASE_URL}/farm-profile?address=${encodeURIComponent(address)}`;
-        const res = await fetch(url);   // Note: timeout option is not supported by fetch API
+        const res = await fetchWithTimeout(url, {}, 15000);
         if (!res.ok) throw new Error(`Worker returned ${res.status}`);
         const profile = await res.json();
         normalized = normalizeFarmProfile(profile, address);
@@ -137,10 +137,23 @@ export async function fetchFarmProfile(address) {
 /**
  * Fetch farm profile by coordinates (for GPS-based location).
  */
+async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
+    if (typeof AbortController === 'undefined') {
+        return fetch(url, options);
+    }
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+        return await fetch(url, { ...options, signal: ctrl.signal });
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
 export async function fetchFarmProfileByCoords(lat, lon) {
     try {
         const url = `${WORKER_BASE_URL}/farm-profile?lat=${lat}&lon=${lon}`;
-        const res = await fetch(url, { timeout: 12000 });
+        const res = await fetchWithTimeout(url, {}, 12000);
         if (!res.ok) throw new Error(`Worker returned ${res.status}`);
         return normalizeFarmProfile(await res.json(), `${lat},${lon}`);
     } catch (err) {
@@ -319,7 +332,7 @@ export function formatDateDisplay(dateStr) {
 export async function fetchOrganicPrice(cropName, region = 'Pacific-Northwest') {
     try {
         const url = `${WORKER_BASE_URL}/pricing?crop=${encodeURIComponent(cropName)}&region=${encodeURIComponent(region)}`;
-        const res = await fetch(url, { timeout: 8000 });
+        const res = await fetchWithTimeout(url, {}, 8000);
         if (!res.ok) return null;
         return await res.json();
     } catch {

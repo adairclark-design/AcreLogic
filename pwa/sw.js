@@ -82,7 +82,21 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // JS/CSS/Expo bundles → network-first (ensures new deploys serve fresh code)
+    // Hashed immutable bundles & self-hosted fonts → cache-first (instant offline boot, zero icon flash)
+    if (url.pathname.startsWith('/_expo/static/') || url.pathname.startsWith('/assets/assets/fonts/')) {
+        event.respondWith(
+            caches.match(request).then(cached => {
+                if (cached) return cached;
+                return fetch(request).then(res => {
+                    cachePutSafe(event, request, res);
+                    return res;
+                });
+            })
+        );
+        return;
+    }
+
+    // Other Expo/asset routes → network-first with cache fallback
     if (url.pathname.startsWith('/_expo/') || url.pathname.startsWith('/assets/')) {
         event.respondWith(
             fetch(request)

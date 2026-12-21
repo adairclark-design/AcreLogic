@@ -945,7 +945,14 @@ export default function RevenuePlannerScreen({ navigation, route }) {
 
             {/* Sticky Bottom CTA on Step 1 — appears once 3+ crops selected */}
             {step === 'select' && selectedCropIds.length >= MIN_CROPS && (
-                <View style={[styles.bottomBar, { paddingBottom: Math.max(12, insets.bottom + 8) }]}>
+                <View
+                    style={[
+                        styles.bottomBar,
+                        width < 768
+                            ? { bottom: 58 + insets.bottom, paddingBottom: 12 }
+                            : { paddingBottom: Math.max(12, insets.bottom + 8) },
+                    ]}
+                >
                     <TouchableOpacity
                         style={styles.bottomCtaBtn}
                         onPress={handleGoToPlan}
@@ -1257,10 +1264,11 @@ const styles = StyleSheet.create({
     },
 
     bottomBar: {
-        position: 'absolute',
+        position: Platform.OS === 'web' ? 'fixed' : 'absolute',
         left: 0,
         right: 0,
         bottom: 0,
+        zIndex: 40,
         backgroundColor: Colors.deepForest,
         borderTopWidth: 1,
         borderTopColor: 'rgba(210,180,140,0.2)',

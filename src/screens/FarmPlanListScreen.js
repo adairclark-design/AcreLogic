@@ -26,6 +26,7 @@ import { BotanicalIcon, ResponsiveGrid } from '../components/ui';
 import HomeLogoButton from '../components/HomeLogoButton';
 import {
     loadFarmPlans, deleteFarmPlan, loadBlocksForPlan,
+    exportAllDataJson, importAllDataJson,
 } from '../services/persistence';
 
 // ─── Animated entry card ──────────────────────────────────────────────────────
@@ -205,6 +206,47 @@ export default function FarmPlanListScreen({ navigation }) {
         }
     };
 
+    const handleExportBackup = () => {
+        if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+        const json = exportAllDataJson();
+        if (!json) return;
+        const blob = new Blob([json], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const dateSlug = new Date().toISOString().slice(0, 10);
+        a.href = url;
+        a.download = `acrelogic-backup-${dateSlug}.json`;
+        a.rel = 'noopener';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 15000);
+    };
+
+    const handleImportBackup = () => {
+        if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'application/json,.json';
+        input.onchange = async (e) => {
+            const file = e.target?.files?.[0];
+            if (!file) return;
+            try {
+                const text = await file.text();
+                const res = importAllDataJson(text);
+                if (!res.ok) {
+                    Alert.alert('Import Failed', res.error || 'Could not import backup.');
+                    return;
+                }
+                refresh();
+                Alert.alert('Backup Restored', `Imported ${res.count} saved items.`);
+            } catch (err) {
+                Alert.alert('Import Failed', String(err?.message || 'Could not read file.'));
+            }
+        };
+        input.click();
+    };
+
     return (
         <View style={[styles.container, Platform.OS === 'web' && { height: '100dvh', overflow: 'hidden' }]}>
             <RNImage
@@ -310,6 +352,30 @@ export default function FarmPlanListScreen({ navigation }) {
                                 />
                                 <Text style={styles.listHint}>Tap the trash icon or long-press a plan to delete it.</Text>
                             </>
+                        )}
+                        {Platform.OS === 'web' && (
+                            <View style={styles.backupRow}>
+                                <TouchableOpacity
+                                    style={styles.backupBtn}
+                                    onPress={handleExportBackup}
+                                    activeOpacity={0.78}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Export JSON backup"
+                                >
+                                    <BotanicalIcon name="download" size={14} color={Colors.primaryGreen} />
+                                    <Text style={styles.backupBtnText}>Export Backup</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                    style={styles.backupBtn}
+                                    onPress={handleImportBackup}
+                                    activeOpacity={0.78}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Import JSON backup"
+                                >
+                                    <BotanicalIcon name="upload" size={14} color={Colors.primaryGreen} />
+                                    <Text style={styles.backupBtnText}>Import Backup</Text>
+                                </TouchableOpacity>
+                            </View>
                         )}
                     </View>
                 </View>
@@ -579,5 +645,31 @@ const styles = StyleSheet.create({
         fontSize: 12,
         color: Colors.textInverseMuted,
         marginTop: Spacing.md,
+    },
+    backupRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 10,
+        justifyContent: 'center',
+        marginTop: Spacing.md,
+    },
+    backupBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        minHeight: 42,
+        paddingHorizontal: 16,
+        paddingVertical: 10,
+        borderRadius: Radius.full,
+        backgroundColor: Colors.surface,
+        borderWidth: 1,
+        borderColor: Colors.borderDecorative,
+        ...Elevation.subtle,
+    },
+    backupBtnText: {
+        fontFamily: FontFamily.sansSemiBold,
+        fontSize: 13,
+        color: Colors.primaryGreen,
     },
 });

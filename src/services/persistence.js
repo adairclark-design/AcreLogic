@@ -39,6 +39,21 @@ function _getItem(key) {
     }
 }
 
+let _lastQuotaAlertAt = 0;
+
+function _notifyQuotaError(e) {
+    const isQuota = e && (e.name === 'QuotaExceededError' || e.code === 22 || /quota/i.test(String(e.message || '')));
+    if (!isQuota) return;
+    const now = Date.now();
+    if (now - _lastQuotaAlertAt < 30000) return;
+    _lastQuotaAlertAt = now;
+    if (typeof window !== 'undefined' && typeof window.alert === 'function') {
+        try {
+            window.alert('Browser storage is full — some recent changes could not be saved. Please export a JSON backup from My Plans and remove unused plans.');
+        } catch {}
+    }
+}
+
 function _setItem(key, value) {
     if (!isWeb) return false;
     try {
@@ -46,7 +61,47 @@ function _setItem(key, value) {
         return true;
     } catch (e) {
         console.warn(`[Persistence] Failed to write ${key}:`, e);
+        _notifyQuotaError(e);
         return false;
+    }
+}
+
+export function exportAllDataJson() {
+    if (!isWeb || typeof localStorage === 'undefined') return null;
+    const data = {};
+    for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && (k.startsWith('acrelogic_') || k === 'AcreLogic_Map_Preferences')) {
+            data[k] = localStorage.getItem(k);
+        }
+    }
+    return JSON.stringify({
+        app: 'AcreLogic',
+        schemaVersion: 2,
+        exportedAt: new Date().toISOString(),
+        entries: data,
+    }, null, 2);
+}
+
+export function importAllDataJson(jsonString) {
+    if (!isWeb || typeof localStorage === 'undefined') {
+        return { ok: false, error: 'Backup import is currently supported on web.' };
+    }
+    try {
+        const parsed = JSON.parse(jsonString);
+        const entries = parsed && typeof parsed.entries === 'object' ? parsed.entries : null;
+        if (!entries || Array.isArray(entries)) {
+            return { ok: false, error: 'Invalid AcreLogic backup file format.' };
+        }
+        let imported = 0;
+        for (const [k, v] of Object.entries(entries)) {
+            if ((k.startsWith('acrelogic_') || k === 'AcreLogic_Map_Preferences') && typeof v === 'string') {
+                if (_setItem(k, v)) imported++;
+            }
+        }
+        return { ok: true, count: imported };
+    } catch (e) {
+        return { ok: false, error: String(e?.message || 'Could not parse backup file.') };
     }
 }
 
@@ -128,12 +183,9 @@ export function hasSavedPlan() {
         // Must have a farm profile
         if (!localStorage.getItem(KEYS.FARM_PROFILE)) return false;
 
-        // Must have been saved within the last 30 days
+        // Must have a saved timestamp (no arbitrary 30-day seasonal expiry)
         const savedAt = localStorage.getItem(KEYS.SAVED_AT);
         if (!savedAt) return false;
-        const ageMs = Date.now() - new Date(savedAt).getTime();
-        const thirtyDays = 30 * 24 * 60 * 60 * 1000;
-        if (ageMs > thirtyDays) return false;
 
         // Must have meaningful data — at least one farm block OR at least one bed with a crop
         const hasBlocks = (() => {

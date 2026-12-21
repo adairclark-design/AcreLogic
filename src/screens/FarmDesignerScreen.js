@@ -522,7 +522,7 @@ const styles = StyleSheet.create({
     statBadge: { backgroundColor: Colors.selectedBg, borderWidth: 1, borderColor: Colors.borderDecorative, paddingVertical: 4, paddingHorizontal: 12, borderRadius: Radius.full },
     statBadgeText: { fontFamily: FontFamily.sansSemiBold, fontSize: 12, color: Colors.primaryGreen, fontVariant: ['tabular-nums'] },
 
-    headerButtons: { flexDirection: 'row', gap: 10, marginTop: 8, flexWrap: 'wrap' },
+    headerButtons: { flexDirection: 'row', gap: 10, marginTop: 8, flexWrap: 'wrap', flexShrink: 1, maxWidth: '100%' },
     addSatBtn: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, paddingHorizontal: 16, borderRadius: Radius.full, borderWidth: 1.5, borderColor: Colors.primaryGreen, backgroundColor: Colors.surface, gap: 6 },
     addSatBtnText: { fontFamily: FontFamily.sansSemiBold, fontSize: 12, color: Colors.primaryGreen },
 

@@ -379,7 +379,7 @@ const styles = StyleSheet.create({
         zIndex: 999,
     },
     containerPhone: {
-        paddingBottom: Platform.OS === 'ios' ? 24 : 16,
+        paddingBottom: Platform.OS === 'web' ? 74 : (Platform.OS === 'ios' ? 92 : 76),
         paddingRight: 14,
     },
     containerPhoneClosed: {

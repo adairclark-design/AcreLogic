@@ -16,20 +16,42 @@
             "src": "/icon-192.png",
             "sizes": "192x192",
             "type": "image/png",
-            "purpose": "any maskable"
+            "purpose": "any"
+        },
+        {
+            "src": "/icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "maskable"
         },
         {
             "src": "/icon-512.png",
             "sizes": "512x512",
             "type": "image/png",
-            "purpose": "any maskable"
+            "purpose": "any"
+        },
+        {
+            "src": "/icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
         }
     ],
     "shortcuts": [
         {
-            "name": "My Beds",
-            "url": "/",
-            "description": "Open bed workspace"
+            "name": "My Farm",
+            "url": "/farm",
+            "description": "Open farm blocks and beds"
+        },
+        {
+            "name": "Field Journal",
+            "url": "/journal",
+            "description": "Log field observations quickly"
+        },
+        {
+            "name": "Crop Calendar",
+            "url": "/calendar",
+            "description": "View upcoming planting tasks"
         }
     ]
 }

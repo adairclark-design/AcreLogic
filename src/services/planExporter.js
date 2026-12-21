@@ -28,24 +28,70 @@ function escHtml(val) {
         .replace(/'/g, '&#39;');
 }
 
-// ─── Platform branch ──────────────────────────────────────────────────────────
-async function printHTML(html, filename = 'acrelogic-plan') {
-    if (Platform.OS === 'web') {
+// ─── Web fallback share/download helper ───────────────────────────────────────
+async function shareOrDownloadHTML(html, filename) {
+    const fileName = `${filename}.html`;
+    const blob = new Blob([html], { type: 'text/html' });
+    try {
+        if (typeof navigator !== 'undefined' && typeof File !== 'undefined' && typeof navigator.share === 'function') {
+            const file = new File([blob], fileName, { type: 'text/html' });
+            if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+                await navigator.share({ files: [file], title: 'AcreLogic Planting Plan' });
+                return;
+            }
+        }
+    } catch (shareErr) {
+        if (shareErr && shareErr.name === 'AbortError') return;
+    }
+    const url = URL.createObjectURL(blob);
+    const a   = document.createElement('a');
+    a.href     = url;
+    a.download = fileName;
+    a.rel      = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 15000);
+}
+
+function isStandalonePWA() {
+    try {
+        return typeof window !== 'undefined' && (
+            Boolean(window.matchMedia?.('(display-mode: standalone)').matches) ||
+            Boolean(window.navigator?.standalone)
+        );
+    } catch { return false; }
+}
+
+function openPendingPrintWindow() {
+    if (Platform.OS !== 'web' || typeof window === 'undefined' || isStandalonePWA()) return null;
+    try {
         const win = window.open('', '_blank');
-        if (!win) {
-            const blob = new Blob([html], { type: 'text/html' });
-            const url  = URL.createObjectURL(blob);
-            const a    = document.createElement('a');
-            a.href     = url;
-            a.download = `${filename}.html`;
-            a.click();
-            URL.revokeObjectURL(url);
+        if (win && win.document) {
+            win.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Preparing Planting Plan...</title></head><body style="font-family:-apple-system,BlinkMacSystemFont,sans-serif;padding:32px;color:#2D4F1E;background:#F6F3EB;">Preparing your printable planting plan&hellip;</body></html>');
+            win.document.close();
+        }
+        return win || null;
+    } catch { return null; }
+}
+
+// ─── Platform branch ──────────────────────────────────────────────────────────
+async function printHTML(html, filename = 'acrelogic-plan', preOpenedWin = null) {
+    if (Platform.OS === 'web') {
+        if (isStandalonePWA() && !preOpenedWin) {
+            await shareOrDownloadHTML(html, filename);
             return;
         }
+        const win = preOpenedWin || (typeof window !== 'undefined' ? window.open('', '_blank') : null);
+        if (!win) {
+            await shareOrDownloadHTML(html, filename);
+            return;
+        }
+        win.document.open();
         win.document.write(html);
         win.document.close();
         win.focus();
-        setTimeout(() => { win.print(); }, 380);
+        setTimeout(() => { try { win.print(); } catch {} }, 380);
     } else {
         try {
             const Print   = await import('expo-print');
@@ -97,9 +143,9 @@ async function imageToDataURL(src) {
 
 // ─── Shared CSS ───────────────────────────────────────────────────────────────
 const BASE_CSS = `
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: 'Inter', system-ui, sans-serif; background: #F5F5DC; color: #1A1A1A; font-size: 11px; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background: #F5F5DC; color: #1A1A1A; font-size: 11px; }
+    h1, h2 { font-family: Georgia, 'Times New Roman', serif; }
     @media print {
         body { background: #F5F5DC; }
         .no-print { display: none !important; }
@@ -820,7 +866,7 @@ export function buildRevenuePlanHTML(planResult, meta = {}) {
             + '</tr>';
     }).join('');
 
-    return '<!DOCTYPE html><html><head><meta charset="utf-8" />'
+    return '<!DOCTYPE html><html><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />'
         + '<title>Season Planting &amp; Spacing Plan</title>'
         + '<style>'
         + 'body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#1E2A1A;margin:0;padding:28px;background:#fff;}'
@@ -858,13 +904,25 @@ export function buildRevenuePlanHTML(planResult, meta = {}) {
 
 // ─── Public exports ───────────────────────────────────────────────────────────
 export async function exportFamilyPlan(planResult, familySize) {
-    var html = await buildFamilyPlanHTML(planResult, familySize);
-    await printHTML(html, 'acrelogic-family-plan');
+    var win = openPendingPrintWindow();
+    try {
+        var html = await buildFamilyPlanHTML(planResult, familySize);
+        await printHTML(html, 'acrelogic-family-plan', win);
+    } catch (err) {
+        if (win && !win.closed) { try { win.close(); } catch {} }
+        throw err;
+    }
 }
 
 export async function exportGardenPlan(planResult, spaceResult, familySize) {
-    var html = await buildGardenPlanHTML(planResult, spaceResult, familySize);
-    await printHTML(html, 'acrelogic-garden-plan');
+    var win = openPendingPrintWindow();
+    try {
+        var html = await buildGardenPlanHTML(planResult, spaceResult, familySize);
+        await printHTML(html, 'acrelogic-garden-plan', win);
+    } catch (err) {
+        if (win && !win.closed) { try { win.close(); } catch {} }
+        throw err;
+    }
 }
 
 export async function exportRevenuePlan(planResult, meta) {

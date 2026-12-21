@@ -23,6 +23,46 @@ for (const file of filesToCopy) {
   }
 }
 
+// ─── 1b. Inject built AppEntry JS + self-hosted fonts into dist/sw.js ───────
+const distSwPath = path.join(DIST, 'sw.js');
+if (fs.existsSync(distSwPath)) {
+  const extraAssets = [];
+  let buildHash = '0';
+  const jsDir = path.join(DIST, '_expo', 'static', 'js', 'web');
+  if (fs.existsSync(jsDir)) {
+    for (const f of fs.readdirSync(jsDir)) {
+      if (f.startsWith('AppEntry-') && f.endsWith('.js')) {
+        extraAssets.push(`/_expo/static/js/web/${f}`);
+        const m = f.match(/AppEntry-([a-f0-9]{8})/);
+        if (m) buildHash = m[1];
+      }
+    }
+  }
+  const fontDir = path.join(DIST, 'assets', 'assets', 'fonts');
+  if (fs.existsSync(fontDir)) {
+    for (const f of fs.readdirSync(fontDir)) {
+      if (f.endsWith('.ttf')) extraAssets.push(`/assets/assets/fonts/${f}`);
+    }
+  }
+  if (extraAssets.length > 0) {
+    let swCode = fs.readFileSync(distSwPath, 'utf8');
+    swCode = swCode.replace(
+      "const CACHE_NAME = 'acrelogic-v6';",
+      `const CACHE_NAME = 'acrelogic-v6-${buildHash}';`
+    );
+    const fullShell = [
+      '/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png',
+      ...extraAssets.sort(),
+    ];
+    swCode = swCode.replace(
+      /const SHELL_ASSETS = \[[^\]]*\];/,
+      `const SHELL_ASSETS = ${JSON.stringify(fullShell)};`
+    );
+    fs.writeFileSync(distSwPath, swCode, 'utf8');
+    console.log(`✓ Injected ${extraAssets.length} precached JS/font assets into dist/sw.js (cache: acrelogic-v6-${buildHash})`);
+  }
+}
+
 // ─── 2. Inject PWA tags into dist/index.html ────────────────────────────────
 const indexPath = path.join(DIST, 'index.html');
 let html = fs.readFileSync(indexPath, 'utf8');

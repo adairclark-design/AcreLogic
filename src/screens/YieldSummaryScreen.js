@@ -310,9 +310,9 @@ export default function YieldSummaryScreen({ navigation, route }) {
                                             <Text style={styles.bedBreakdownTotal}>${fmtNum(Math.round(bedTotal))}</Text>
                                         </View>
                                         {bedEstimates.map((est, i) => (
-                                            <View key={i} style={[styles.bedEstRow, i < bedEstimates.length - 1 && styles.bedEstBorder]}>
-                                                <View style={styles.bedEstCropContainer}>
-                                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                                            <View key={i} style={[styles.bedEstRow, !isLargeScreen && styles.bedEstRowMobile, i < bedEstimates.length - 1 && styles.bedEstBorder]}>
+                                                <View style={[styles.bedEstCropContainer, !isLargeScreen && styles.bedEstCropContainerMobile]}>
+                                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                                                         <Text style={styles.bedEstCrop}>{est.crop_name}</Text>
                                                         {est.coverage_fraction !== undefined && (
                                                             <View style={styles.fractionBadge}>
@@ -322,7 +322,8 @@ export default function YieldSummaryScreen({ navigation, route }) {
                                                     </View>
                                                     <Text style={styles.bedEstVariety}>{est.crop_variety}</Text>
                                                 </View>
-                                                <Text style={styles.bedEstDetail}>
+                                                <Text style={[styles.bedEstRevenue, !isLargeScreen && styles.bedEstRevenueMobile]}>${fmtNum(Math.round(est.gross_revenue_mid ?? 0))}</Text>
+                                                <Text style={[styles.bedEstDetail, !isLargeScreen && styles.bedEstDetailMobile]}>
                                                     {est.yield_lbs_low != null && est.yield_lbs_high != null
                                                         ? est.yield_lbs_low === est.yield_lbs_high ? `${fmtNum(est.yield_lbs_high)} lbs` : `${fmtNum(est.yield_lbs_low)}–${fmtNum(est.yield_lbs_high)} lbs`
                                                         : est.estimated_yield_lbs ? `${fmtNum(est.estimated_yield_lbs)} lbs` : ''
@@ -334,7 +335,6 @@ export default function YieldSummaryScreen({ navigation, route }) {
                                                     {` total`}
                                                     {(est.harvest_count ?? 1) > 1 ? ` · ${est.harvest_count} ${harvestTerm(est.category, est.harvest_count)}` : ''}
                                                 </Text>
-                                                <Text style={styles.bedEstRevenue}>${fmtNum(Math.round(est.gross_revenue_mid ?? 0))}</Text>
                                             </View>
                                         ))}
                                     </View>
@@ -545,14 +545,18 @@ const styles = StyleSheet.create({
     bedBreakdownTitle: { fontFamily: FontFamily.sansBold, fontSize: 14, color: Colors.primaryGreen },
     bedBreakdownTotal: { fontFamily: FontFamily.sansBold, fontSize: 14, color: Colors.accentText, fontVariant: ['tabular-nums'] },
     bedEstRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Spacing.md, paddingVertical: 10, gap: Spacing.sm },
+    bedEstRowMobile: { flexWrap: 'wrap', alignItems: 'flex-start', rowGap: 4 },
     bedEstBorder: { borderBottomWidth: 1, borderBottomColor: Colors.borderDecorative },
-    bedEstCropContainer: { flex: 1, gap: 2 },
+    bedEstCropContainer: { flex: 1, minWidth: 120, gap: 2 },
+    bedEstCropContainerMobile: { flexBasis: '68%', minWidth: 0 },
     bedEstCrop: { fontFamily: FontFamily.sansSemiBold, fontSize: 13, color: Colors.primaryGreen },
     bedEstVariety: { fontFamily: FontFamily.sansRegular, fontSize: 11, color: Colors.textSecondary },
     fractionBadge: { backgroundColor: Colors.selectedBg, paddingHorizontal: 5, paddingVertical: 2, borderRadius: 4 },
     fractionBadgeText: { fontFamily: FontFamily.sansBold, fontSize: 11, color: Colors.primaryGreen },
     bedEstDetail: { fontFamily: FontFamily.sansMedium, fontSize: 11, color: Colors.textSecondary, fontVariant: ['tabular-nums'] },
+    bedEstDetailMobile: { width: '100%' },
     bedEstRevenue: { fontFamily: FontFamily.sansBold, fontSize: 13, color: Colors.primaryGreen, fontVariant: ['tabular-nums'] },
+    bedEstRevenueMobile: { marginLeft: 'auto', textAlign: 'right' },
 
     exportSection: { gap: Spacing.sm },
     exportRowWrap: { flexDirection: 'row', gap: Spacing.md },

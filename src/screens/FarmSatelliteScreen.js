@@ -532,6 +532,13 @@ export default function FarmSatelliteScreen({ navigation, route }) {
     const [gpsPointCount, setGpsPointCount] = useState(0);
     const [gpsWarning, setGpsWarning] = useState(null);
     const [gpsPendingResult, setGpsPendingResult] = useState(null);
+    const [gpsAutoFollow, setGpsAutoFollow] = useState(true);
+    const gpsAutoFollowRef = useRef(true);
+    useEffect(() => { gpsAutoFollowRef.current = gpsAutoFollow; }, [gpsAutoFollow]);
+
+    // ── M3 Crosshair "Drop Pin at Center" mobile draw mode ───────────────────
+    const [crosshairActive, setCrosshairActive] = useState(false);
+    const [crosshairPoints, setCrosshairPoints] = useState([]);
 
     const mapContainerRef = useRef(null);
     const mapRef = useRef(null);   // mapboxgl.Map instance
@@ -2286,6 +2293,60 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         paint: { 'circle-radius': 5, 'circle-color': '#AB47BC', 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 2 },
                     });
                 }
+                if (!map.getSource('gps-live-pos')) {
+                    map.addSource('gps-live-pos', {
+                        type: 'geojson',
+                        data: { type: 'FeatureCollection', features: [] },
+                    });
+                    map.addLayer({
+                        id: 'gps-live-accuracy-fill',
+                        type: 'fill',
+                        source: 'gps-live-pos',
+                        filter: ['==', '$type', 'Polygon'],
+                        paint: { 'fill-color': '#1E88E5', 'fill-opacity': 0.18 },
+                    });
+                    map.addLayer({
+                        id: 'gps-live-accuracy-ring',
+                        type: 'line',
+                        source: 'gps-live-pos',
+                        filter: ['==', '$type', 'Polygon'],
+                        paint: { 'line-color': '#1E88E5', 'line-width': 1.5, 'line-opacity': 0.55 },
+                    });
+                    map.addLayer({
+                        id: 'gps-live-dot',
+                        type: 'circle',
+                        source: 'gps-live-pos',
+                        filter: ['==', '$type', 'Point'],
+                        paint: { 'circle-radius': 7, 'circle-color': '#1565C0', 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 2.5 },
+                    });
+                }
+                if (!map.getSource('crosshair-preview')) {
+                    map.addSource('crosshair-preview', {
+                        type: 'geojson',
+                        data: { type: 'FeatureCollection', features: [] },
+                    });
+                    map.addLayer({
+                        id: 'crosshair-preview-fill',
+                        type: 'fill',
+                        source: 'crosshair-preview',
+                        filter: ['==', '$type', 'Polygon'],
+                        paint: { 'fill-color': '#43A047', 'fill-opacity': 0.22 },
+                    });
+                    map.addLayer({
+                        id: 'crosshair-preview-line',
+                        type: 'line',
+                        source: 'crosshair-preview',
+                        filter: ['==', '$type', 'LineString'],
+                        paint: { 'line-color': '#F5F5DC', 'line-width': 2.5, 'line-dasharray': [4, 3] },
+                    });
+                    map.addLayer({
+                        id: 'crosshair-preview-pts',
+                        type: 'circle',
+                        source: 'crosshair-preview',
+                        filter: ['==', '$type', 'Point'],
+                        paint: { 'circle-radius': 6, 'circle-color': '#F5F5DC', 'circle-stroke-color': '#2D4F1E', 'circle-stroke-width': 2 },
+                    });
+                }
                 // Always prepare stamp layers (hidden until mode activated)
                 ensureStampLayers(map);
 
@@ -3528,6 +3589,22 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     timestamp: pos.timestamp,
                 });
                 setGpsAccuracyM(Math.round(accuracy * 10) / 10);
+                // Update live blue position dot + translucent accuracy ring
+                const liveSrc = mapRef.current?.getSource('gps-live-pos');
+                if (liveSrc) {
+                    const liveFeatures = [turf.point([longitude, latitude])];
+                    if (Number.isFinite(accuracy) && accuracy > 0) {
+                        try {
+                            liveFeatures.push(turf.circle([longitude, latitude], Math.max(accuracy, 1) / 1000, { units: 'kilometers', steps: 24 }));
+                        } catch (_) {}
+                    }
+                    liveSrc.setData({ type: 'FeatureCollection', features: liveFeatures });
+                }
+                if (gpsAutoFollowRef.current && mapRef.current?.easeTo) {
+                    try {
+                        mapRef.current.easeTo({ center: [longitude, latitude], duration: 400 });
+                    } catch (_) {}
+                }
                 if (res.status === 'rejected_accuracy') {
                     setGpsWarning(`Fix ignored: poor accuracy (±${Math.round(accuracy)} m > 15 m limit).`);
                 } else if (res.accuracyWarning) {
@@ -3573,6 +3650,79 @@ export default function FarmSatelliteScreen({ navigation, route }) {
         }
         syncGpsTrackLayer();
         showToast(`Corner pin dropped (averaged ${res.sampleCount} fix(es)).`, 'success');
+    };
+
+    const undoGpsPoint = () => {
+        if (!gpsTrackerRef.current) return;
+        const removed = typeof gpsTrackerRef.current.undoLastPoint === 'function'
+            ? gpsTrackerRef.current.undoLastPoint()
+            : null;
+        if (!removed) {
+            showToast('No GPS points to undo.', 'info');
+            return;
+        }
+        syncGpsTrackLayer();
+    };
+
+    const syncCrosshairPreview = useCallback((pts) => {
+        const src = mapRef.current?.getSource('crosshair-preview');
+        if (!src) return;
+        const features = pts.map((p) => turf.point(p));
+        if (pts.length >= 2) {
+            features.push(turf.lineString(pts.length >= 3 ? [...pts, pts[0]] : pts));
+        }
+        if (pts.length >= 3) {
+            features.push(turf.polygon([[...pts, pts[0]]]));
+        }
+        src.setData({ type: 'FeatureCollection', features });
+    }, []);
+
+    useEffect(() => {
+        syncCrosshairPreview(crosshairActive ? crosshairPoints : []);
+    }, [crosshairActive, crosshairPoints, syncCrosshairPreview]);
+
+    const addCrosshairCorner = () => {
+        const c = mapRef.current?.getCenter?.();
+        if (!c) return;
+        setCrosshairPoints((prev) => [...prev, [c.lng, c.lat]]);
+    };
+
+    const undoCrosshairCorner = () => {
+        setCrosshairPoints((prev) => prev.slice(0, -1));
+    };
+
+    const closeCrosshairShape = () => {
+        if (crosshairPoints.length < 3 || !drawRef.current) {
+            showToast('Drop at least 3 corners to close a boundary.', 'warn');
+            return;
+        }
+        const ring = [...crosshairPoints, crosshairPoints[0]];
+        const geom = { type: 'Polygon', coordinates: [ring] };
+        let areaSqFt = 0;
+        try {
+            areaSqFt = Math.round(turf.area({ type: 'Feature', properties: {}, geometry: geom }) * 10.7639);
+        } catch (_) {}
+        pushHistory();
+        isProgrammaticAdd.current = true;
+        let ids = [];
+        try {
+            ids = drawRef.current.add({ type: 'Feature', properties: {}, geometry: geom });
+        } finally {
+            isProgrammaticAdd.current = false;
+        }
+        farmBoundaryRef.current = { id: ids?.[0] ?? null, type: 'Feature', properties: {}, geometry: geom };
+        lastValidBoundaryRef.current = geom;
+        savePolygon(farmKeyRef.current, geom);
+        setDrawnSqFt(areaSqFt);
+        setShowPanel(true);
+        setCrosshairPoints([]);
+        setCrosshairActive(false);
+        showToast('Boundary created from crosshair pins.', 'success');
+    };
+
+    const cancelCrosshairDraw = () => {
+        setCrosshairPoints([]);
+        setCrosshairActive(false);
     };
 
     const finishGpsWalk = () => {
@@ -3734,13 +3884,32 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 >
                     <TouchableOpacity
                         id="mode-draw-boundary"
-                        style={[styles.modeToggleBtn, mapMode === 'draw' && styles.modeToggleBtnActive]}
-                        onPress={() => setMapMode('draw')}
+                        style={[styles.modeToggleBtn, mapMode === 'draw' && !crosshairActive && styles.modeToggleBtnActive]}
+                        onPress={() => { setCrosshairActive(false); setMapMode('draw'); }}
                     >
-                        <Text style={[styles.modeToggleBtnText, mapMode === 'draw' && styles.modeToggleBtnTextActive]} numberOfLines={1}>
+                        <Text style={[styles.modeToggleBtnText, mapMode === 'draw' && !crosshairActive && styles.modeToggleBtnTextActive]} numberOfLines={1}>
                             ✏️ Draw
                         </Text>
                     </TouchableOpacity>
+                    {isMobileViewport && (
+                        <TouchableOpacity
+                            id="mode-crosshair-draw"
+                            style={[styles.modeToggleBtn, crosshairActive && { backgroundColor: '#2D4F1E', borderColor: '#2D4F1E' }]}
+                            onPress={() => {
+                                if (crosshairActive) {
+                                    cancelCrosshairDraw();
+                                } else {
+                                    setMapMode('draw');
+                                    setCrosshairPoints([]);
+                                    setCrosshairActive(true);
+                                }
+                            }}
+                        >
+                            <Text style={[styles.modeToggleBtnText, crosshairActive && styles.modeToggleBtnTextActive]} numberOfLines={1}>
+                                ⊕ Crosshair
+                            </Text>
+                        </TouchableOpacity>
+                    )}
                     <TouchableOpacity
                         id="mode-stamp-blocks"
                         style={[styles.modeToggleBtn, mapMode === 'stamp' && styles.modeToggleBtnActive]}
@@ -4359,20 +4528,61 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                     </TouchableOpacity>
                                 ) : (
                                     <>
-                                        <TouchableOpacity onPress={toggleGpsPause} style={{ flex: 1, borderWidth: 1, borderColor: '#7B1FA2', paddingVertical: 10, borderRadius: 8, alignItems: 'center' }}>
+                                        <TouchableOpacity onPress={toggleGpsPause} style={{ flex: 1, minHeight: 40, borderWidth: 1, borderColor: '#7B1FA2', paddingVertical: 10, borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
                                             <Text style={{ color: '#7B1FA2', fontWeight: '700', fontSize: 12 }}>{gpsPaused ? 'Resume' : 'Pause'}</Text>
                                         </TouchableOpacity>
-                                        <TouchableOpacity onPress={dropGpsCornerPin} style={{ flex: 1, backgroundColor: '#4A148C', paddingVertical: 10, borderRadius: 8, alignItems: 'center' }}>
+                                        <TouchableOpacity onPress={dropGpsCornerPin} style={{ flex: 1, minHeight: 40, backgroundColor: '#4A148C', paddingVertical: 10, borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
                                             <Text style={{ color: '#FFF', fontWeight: '700', fontSize: 12 }}>Drop Pin</Text>
+                                        </TouchableOpacity>
+                                        <TouchableOpacity onPress={undoGpsPoint} style={{ flex: 1, minHeight: 40, borderWidth: 1, borderColor: '#6A1B9A', paddingVertical: 10, borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
+                                            <Text style={{ color: '#6A1B9A', fontWeight: '700', fontSize: 12 }}>Undo Pt</Text>
+                                        </TouchableOpacity>
+                                        <TouchableOpacity
+                                            onPress={() => setGpsAutoFollow((v) => !v)}
+                                            style={{ flexBasis: '100%', minHeight: 38, borderRadius: 8, borderWidth: 1, borderColor: gpsAutoFollow ? '#1565C0' : '#B8B0A0', backgroundColor: gpsAutoFollow ? '#E3F2FD' : '#FFFFFF', alignItems: 'center', justifyContent: 'center', marginTop: 2 }}
+                                        >
+                                            <Text style={{ color: gpsAutoFollow ? '#1565C0' : '#5A6454', fontWeight: '700', fontSize: 12 }}>
+                                                {gpsAutoFollow ? 'Auto-Follow: ON' : 'Auto-Follow: OFF'}
+                                            </Text>
                                         </TouchableOpacity>
                                     </>
                                 )}
-                                <TouchableOpacity onPress={finishGpsWalk} style={{ flexBasis: '100%', backgroundColor: '#2E7D32', paddingVertical: 10, borderRadius: 8, alignItems: 'center', marginTop: 4 }}>
+                                <TouchableOpacity onPress={finishGpsWalk} style={{ flexBasis: '100%', minHeight: 42, backgroundColor: '#2E7D32', paddingVertical: 10, borderRadius: 8, alignItems: 'center', justifyContent: 'center', marginTop: 4 }}>
                                     <Text style={{ color: '#FFF', fontWeight: '700', fontSize: 13 }}>Finish Boundary</Text>
                                 </TouchableOpacity>
                             </View>
                             </ScrollView>
                         </View>
+                    )}
+
+                    {/* M3 Crosshair "Drop Pin at Center" mobile drawing reticle & thumb bar */}
+                    {crosshairActive && (
+                        <>
+                            <View pointerEvents="none" style={{ position: 'absolute', top: '50%', left: '50%', marginLeft: -22, marginTop: -22, width: 44, height: 44, alignItems: 'center', justifyContent: 'center', zIndex: 42 }}>
+                                <View style={{ position: 'absolute', width: 28, height: 2, backgroundColor: '#F5F5DC', borderWidth: 0.5, borderColor: '#1A2E0F' }} />
+                                <View style={{ position: 'absolute', width: 2, height: 28, backgroundColor: '#F5F5DC', borderWidth: 0.5, borderColor: '#1A2E0F' }} />
+                                <View style={{ width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: '#2D4F1E', backgroundColor: 'rgba(245,245,220,0.45)' }} />
+                            </View>
+                            <View style={{ position: 'absolute', left: 10, right: 10, bottom: 12, backgroundColor: '#182A11', borderRadius: 12, padding: 10, zIndex: 46, borderWidth: 1, borderColor: 'rgba(245,245,220,0.22)', gap: 8 }}>
+                                <Text style={{ color: '#F5F5DC', fontSize: 12, fontWeight: '600', textAlign: 'center' }}>
+                                    Pan map to place corner · {crosshairPoints.length} {crosshairPoints.length === 1 ? 'point' : 'points'}
+                                </Text>
+                                <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+                                    <TouchableOpacity onPress={addCrosshairCorner} style={{ flex: 1, minWidth: 96, minHeight: 44, backgroundColor: '#2D4F1E', borderRadius: 8, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(245,245,220,0.28)' }}>
+                                        <Text style={{ color: '#F5F5DC', fontSize: 12, fontWeight: '700' }}>+ Add Corner</Text>
+                                    </TouchableOpacity>
+                                    <TouchableOpacity onPress={undoCrosshairCorner} disabled={crosshairPoints.length === 0} style={{ minWidth: 74, minHeight: 44, paddingHorizontal: 10, backgroundColor: 'rgba(245,245,220,0.12)', borderRadius: 8, alignItems: 'center', justifyContent: 'center', opacity: crosshairPoints.length === 0 ? 0.45 : 1 }}>
+                                        <Text style={{ color: '#F5F5DC', fontSize: 12, fontWeight: '700' }}>Undo</Text>
+                                    </TouchableOpacity>
+                                    <TouchableOpacity onPress={closeCrosshairShape} disabled={crosshairPoints.length < 3} style={{ flex: 1, minWidth: 96, minHeight: 44, backgroundColor: '#994000', borderRadius: 8, alignItems: 'center', justifyContent: 'center', opacity: crosshairPoints.length < 3 ? 0.45 : 1 }}>
+                                        <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>Close Shape</Text>
+                                    </TouchableOpacity>
+                                    <TouchableOpacity onPress={cancelCrosshairDraw} style={{ minWidth: 64, minHeight: 44, paddingHorizontal: 10, borderRadius: 8, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(245,245,220,0.25)' }}>
+                                        <Text style={{ color: '#D2B48C', fontSize: 12, fontWeight: '600' }}>Cancel</Text>
+                                    </TouchableOpacity>
+                                </View>
+                            </View>
+                        </>
                     )}
 
                     {/* GPS Accuracy Disclosure Modal */}

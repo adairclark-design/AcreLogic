@@ -45,16 +45,35 @@ export async function exportPDF(farmProfile, calendarEntries, yieldSummary, bedS
   const html = buildPDFHTML(farmProfile, calendarEntries, yieldSummary, bedSuccessions);
 
   if (Platform.OS === 'web') {
-    // Web: open print dialog in a new window (fallback to HTML download if popup blocked)
-    const win = window.open('', '_blank');
+    const fileName = `AcreLogic_FarmPlan_${todaySlug()}.html`;
+    const isStandalone = typeof window !== 'undefined' && (
+      Boolean(window.matchMedia?.('(display-mode: standalone)').matches) ||
+      Boolean(window.navigator?.standalone)
+    );
+    // Web: open print dialog in a new window (fallback to share / deferred HTML download)
+    const win = isStandalone ? null : window.open('', '_blank');
     if (!win) {
       const blob = new Blob([html], { type: 'text/html' });
+      try {
+        if (typeof navigator !== 'undefined' && typeof File !== 'undefined' && typeof navigator.share === 'function') {
+          const file = new File([blob], fileName, { type: 'text/html' });
+          if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], title: 'AcreLogic Farm Plan' });
+            return;
+          }
+        }
+      } catch (shareErr) {
+        if (shareErr && shareErr.name === 'AbortError') return;
+      }
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `AcreLogic_FarmPlan_${todaySlug()}.html`;
+      a.download = fileName;
+      a.rel = 'noopener';
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 15000);
       return;
     }
     win.document.write(html);
@@ -167,7 +186,8 @@ export async function exportYieldCSV(yieldSummary) {
  * Uses SheetJS (xlsx package). Works on web (download) and native (share sheet).
  */
 export async function exportExcel(farmProfile, calendarEntries, yieldSummary, bedSuccessions) {
-  const XLSX = require('xlsx');
+  const xlsxMod = await import('xlsx');
+  const XLSX = xlsxMod.default || xlsxMod;
   const wb = XLSX.utils.book_new();
   wb.Props = {
     Title: `AcreLogic Farm Plan — ${farmProfile?.address ?? 'My Farm'}`,
@@ -365,6 +385,7 @@ function buildPDFHTML(farmProfile, calendarEntries, yieldSummary, bedSuccessions
 <html>
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; background: #fff; color: #1A1A1A; }

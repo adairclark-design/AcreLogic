@@ -16,6 +16,33 @@ import { Colors, Elevation, FontFamily, Layout, Radius, Spacing } from '../theme
 import HomeLogoButton from './HomeLogoButton';
 import { BotanicalIcon } from './ui';
 
+let _createPortal = null;
+if (Platform.OS === 'web') {
+    try {
+        _createPortal = require('react-dom')?.createPortal ?? null;
+    } catch {
+        _createPortal = null;
+    }
+}
+
+const HIDE_BOTTOM_NAV_ROUTES = new Set([
+    'FarmSatellite',
+    'BedWorkspace',
+    'BlockSetupWizard',
+    'BlockDetail',
+    'BedMap',
+    'VisualBedLayout',
+    'FarmCanvas',
+]);
+
+const BOTTOM_NAV_ITEMS = [
+    { key: 'Dashboard', label: 'Overview', icon: 'grid', route: 'Dashboard' },
+    { key: 'FarmDesigner', label: 'Farm', icon: 'layout', route: 'FarmDesigner' },
+    { key: 'VegetableGrid', label: 'Crops', icon: 'feather', route: 'VegetableGrid' },
+    { key: 'CropCalendar', label: 'Schedule', icon: 'calendar', route: 'CropCalendar' },
+    { key: 'More', label: 'More', icon: 'more-horizontal', route: null },
+];
+
 const NAV_TABS = [
     { label: 'Farm Layout', route: 'FarmDesigner' },
     { label: 'Crops', route: 'VegetableGrid' },
@@ -103,7 +130,62 @@ export default function GlobalNavBar({ navigation, farmProfile, planId, activeRo
         }
     };
 
+    const showBottomNav = isPhone && !HIDE_BOTTOM_NAV_ROUTES.has(activeRoute);
+    const isBottomItemActive = (itemKey) => {
+        if (itemKey === 'Dashboard') return isOverviewActive;
+        if (itemKey === 'FarmDesigner') return resolvedActive === 'FarmDesigner' && !isSatelliteActive;
+        if (itemKey === 'VegetableGrid') return resolvedActive === 'VegetableGrid' && !isGardenHealthActive;
+        if (itemKey === 'CropCalendar') return resolvedActive === 'CropCalendar';
+        if (itemKey === 'More') {
+            return isGardenHealthActive || isSatelliteActive || ['SeedOrder', 'FieldJournal', 'YieldSummary', 'RevenuePlanner'].includes(resolvedActive);
+        }
+        return false;
+    };
+
+    const bottomNavNode = showBottomNav ? (
+        <View
+            style={[
+                styles.bottomNavBar,
+                {
+                    paddingBottom: Math.max(6, insets.bottom),
+                    paddingLeft: Math.max(6, insets.left),
+                    paddingRight: Math.max(6, insets.right),
+                },
+            ]}
+            accessibilityRole="tablist"
+        >
+            {BOTTOM_NAV_ITEMS.map((item) => {
+                const active = isBottomItemActive(item.key);
+                return (
+                    <TouchableOpacity
+                        key={item.key}
+                        style={styles.bottomNavItem}
+                        onPress={() => (item.route ? navigateTo(item.route) : setMenuOpen(true))}
+                        activeOpacity={0.78}
+                        accessibilityRole="tab"
+                        accessibilityLabel={item.label}
+                        accessibilityState={{ selected: active }}
+                    >
+                        <BotanicalIcon
+                            name={item.icon}
+                            size={20}
+                            color={active ? Colors.primaryGreen : Colors.textSecondary}
+                        />
+                        <Text
+                            style={[styles.bottomNavLabel, active && styles.bottomNavLabelActive]}
+                            numberOfLines={1}
+                        >
+                            {item.label}
+                        </Text>
+                        {active && <View style={styles.bottomNavDot} />}
+                    </TouchableOpacity>
+                );
+            })}
+        </View>
+    ) : null;
+
     return (
+        <>
         <View
             style={[
                 styles.topNavContainer,
@@ -310,6 +392,10 @@ export default function GlobalNavBar({ navigation, farmProfile, planId, activeRo
                 </TouchableOpacity>
             </Modal>
         </View>
+        {bottomNavNode && Platform.OS === 'web' && _createPortal && typeof document !== 'undefined'
+            ? _createPortal(bottomNavNode, document.body)
+            : bottomNavNode}
+        </>
     );
 }
 
@@ -491,5 +577,46 @@ const styles = StyleSheet.create({
     menuItemTextActive: {
         fontFamily: FontFamily.sansBold,
         color: Colors.primaryGreen,
+    },
+    bottomNavBar: {
+        position: Platform.OS === 'web' ? 'fixed' : 'absolute',
+        left: 0,
+        right: 0,
+        bottom: 0,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-around',
+        minHeight: 58,
+        paddingTop: 6,
+        backgroundColor: Colors.surface,
+        borderTopWidth: 1,
+        borderTopColor: Colors.borderDecorative,
+        zIndex: 95,
+        ...Elevation.lifted,
+    },
+    bottomNavItem: {
+        flex: 1,
+        minHeight: 48,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 2,
+        paddingHorizontal: 2,
+    },
+    bottomNavLabel: {
+        fontFamily: FontFamily.sansMedium,
+        fontSize: 11,
+        color: Colors.textSecondary,
+    },
+    bottomNavLabelActive: {
+        fontFamily: FontFamily.sansBold,
+        color: Colors.primaryGreen,
+    },
+    bottomNavDot: {
+        position: 'absolute',
+        top: 2,
+        width: 20,
+        height: 3,
+        borderRadius: 2,
+        backgroundColor: Colors.primaryGreen,
     },
 });

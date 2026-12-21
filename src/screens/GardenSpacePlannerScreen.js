@@ -1451,7 +1451,9 @@ const styles = StyleSheet.create({
     },
     dimLabel: { flex: 1 },
     dimLabelStacked: {
-        flex: 0,
+        flexGrow: 0,
+        flexShrink: 0,
+        flexBasis: 'auto',
         width: '100%',
     },
     dimLabelText: {
