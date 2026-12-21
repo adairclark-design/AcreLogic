@@ -18,7 +18,7 @@ import {
     View, Text, TextInput, TouchableOpacity, StyleSheet,
     Modal, KeyboardAvoidingView, Platform, Animated, ActivityIndicator,
 } from 'react-native';
-import { Colors, Elevation, FontFamily, Spacing, Radius, animateTiming, useReducedMotion } from '../theme';
+import { Colors, Elevation, FontFamily, Shadows, Spacing, Radius, Typography, animateTiming, useReducedMotion } from '../theme';
 import { saveJournalEntry } from '../services/persistence';
 
 // ── Location helper ───────────────────────────────────────────────────────────

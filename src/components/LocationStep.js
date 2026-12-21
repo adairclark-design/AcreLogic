@@ -16,7 +16,7 @@ import {
     TextInput, ScrollView, ActivityIndicator,
     Animated, Platform,
 } from 'react-native';
-import { Colors, Elevation, FontFamily, Spacing, Radius, animateTiming, useReducedMotion } from '../theme';
+import { Colors, Elevation, FontFamily, Shadows, Spacing, Radius, Typography, animateTiming, useReducedMotion } from '../theme';
 import { BotanicalIcon } from './ui';
 import { fetchFarmProfile } from '../services/climateService';
 

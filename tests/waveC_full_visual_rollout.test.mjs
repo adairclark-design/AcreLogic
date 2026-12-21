@@ -99,5 +99,39 @@ await test('scripts/pwa-inject.js refines input:focus-visible inside rounded wra
     assert.ok(src.includes('box-shadow: inset'), 'Must use clean inset focus ring on inputs');
 });
 
+await test('No missing theme/UI/RN imports across all src/components and src/screens', () => {
+    const SYMBOLS = ['Typography', 'Shadows', 'Dimensions', 'Radius', 'Spacing', 'Colors', 'FontFamily', 'TypeScale', 'Elevation', 'DURATION', 'EASING', 'NATIVE_DRIVER', 'animateTiming', 'useReducedMotion', 'BotanicalIcon', 'ActionButton', 'SurfaceCard', 'ResponsiveGrid', 'StepProgressRail', 'ScreenHeader', 'ScreenContainer', 'ConfirmationModal'];
+    const walk = (dir) => {
+        const out = [];
+        for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+            const p = path.join(dir, e.name);
+            if (e.isDirectory()) out.push(...walk(p));
+            else if (e.name.endsWith('.js') || e.name.endsWith('.jsx')) out.push(p);
+        }
+        return out;
+    };
+    const missing = [];
+    for (const full of [...walk(path.join(ROOT, 'src/screens')), ...walk(path.join(ROOT, 'src/components'))]) {
+        const rel = path.relative(ROOT, full);
+        if (rel === 'src/components/ui/index.js') continue;
+        const src = fs.readFileSync(full, 'utf8');
+        const code = src.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '').replace(/(['"`])(?:\\.|(?!\1)[^\\])*\1/g, '""');
+        const imported = new Set();
+        for (const m of src.matchAll(/import\s+\{([^}]+)\}\s+from\s+['"][^'"]+['"]/g)) {
+            m[1].split(',').forEach(s => { const part = s.trim().split(/\s+as\s+/); imported.add((part[1] || part[0]).trim()); });
+        }
+        for (const m of src.matchAll(/import\s+([A-Za-z0-9_$]+)(?:\s*,\s*\{([^}]+)\})?\s+from\s+/g)) {
+            imported.add(m[1]);
+            if (m[2]) m[2].split(',').forEach(s => { const part = s.trim().split(/\s+as\s+/); imported.add((part[1] || part[0]).trim()); });
+        }
+        for (const sym of SYMBOLS) {
+            if (imported.has(sym)) continue;
+            if (new RegExp('\\b(const|let|var|function|class|export\\s+(?:const|let|var|function|class))\\s+' + sym + '\\b').test(code)) continue;
+            if (new RegExp('(?<![.\\w$])' + sym + '(?=[\\s.(\\[\\/,;})])').test(code)) missing.push(`${rel}: ${sym}`);
+        }
+    }
+    assert.deepEqual(missing, [], `Missing imports found:\n${missing.join('\n')}`);
+});
+
 console.log(`\nWave C Summary: ${passed} passed, ${failed} failed\n`);
 if (failed > 0) process.exit(1);
