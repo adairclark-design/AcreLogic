@@ -16,7 +16,7 @@ import {
     View, Text, StyleSheet, TouchableOpacity, Modal,
     TextInput, Animated, ActivityIndicator, ScrollView, Platform,
 } from 'react-native';
-import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
+import { Colors, Elevation, FontFamily, Spacing, Radius, Typography, Shadows, animateTiming, useReducedMotion } from '../theme';
 import { callAiPlanGenerator } from '../services/aiAdvisorService';
 import { getCropsForWindow, getCropById } from '../services/database';
 import { getSuccessionCandidatesRanked, autoGenerateSuccessions } from '../services/successionEngine';
@@ -32,8 +32,9 @@ export default function AIPlanGeneratorModal({ visible, farmProfile, frostFreeDa
     const [planSummary, setPlanSummary] = useState(null);
     const [errorMsg, setErrorMsg] = useState('');
 
-    const slideAnim = useRef(new Animated.Value(600)).current;
-    const opacityAnim = useRef(new Animated.Value(0)).current;
+    const reducedMotion = useReducedMotion();
+    const slideAnim = useRef(new Animated.Value(reducedMotion ? 0 : 60)).current;
+    const opacityAnim = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
     const pulseAnim = useRef(new Animated.Value(1)).current;
 
     useEffect(() => {
@@ -41,17 +42,13 @@ export default function AIPlanGeneratorModal({ visible, farmProfile, frostFreeDa
             setPhase('idle');
             setPlanSummary(null);
             setErrorMsg('');
-            Animated.parallel([
-                Animated.spring(slideAnim, { toValue: 0, tension: 60, friction: 12, useNativeDriver: true }),
-                Animated.timing(opacityAnim, { toValue: 1, duration: 220, useNativeDriver: true }),
-            ]).start();
+            animateTiming(slideAnim, { toValue: 0, duration: 220 }, reducedMotion);
+            animateTiming(opacityAnim, { toValue: 1, duration: 200 }, reducedMotion);
         } else {
-            Animated.parallel([
-                Animated.timing(slideAnim, { toValue: 600, duration: 280, useNativeDriver: true }),
-                Animated.timing(opacityAnim, { toValue: 0, duration: 200, useNativeDriver: true }),
-            ]).start();
+            animateTiming(slideAnim, { toValue: 60, duration: 180 }, reducedMotion);
+            animateTiming(opacityAnim, { toValue: 0, duration: 160 }, reducedMotion);
         }
-    }, [visible]);
+    }, [visible, reducedMotion]);
 
     // Pulse animation for the thinking indicator
     useEffect(() => {
@@ -285,17 +282,19 @@ const styles = StyleSheet.create({
     scrim: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 20 },
     sheet: {
         position: 'absolute', bottom: 0, left: 0, right: 0,
-        backgroundColor: Colors.cardBg ?? '#FAFAF7',
+        backgroundColor: Colors.surface,
         borderTopLeftRadius: 24, borderTopRightRadius: 24,
+        borderTopWidth: 1, borderColor: Colors.borderDecorative,
         zIndex: 21, paddingBottom: 36, maxHeight: '85%',
+        ...Elevation.modal,
     },
-    handle: { width: 40, height: 4, backgroundColor: 'rgba(45,79,30,0.2)', borderRadius: 2, alignSelf: 'center', marginTop: 10, marginBottom: 4 },
+    handle: { width: 40, height: 4, backgroundColor: Colors.borderDecorative, borderRadius: 2, alignSelf: 'center', marginTop: 10, marginBottom: 4 },
 
-    header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md, borderBottomWidth: 1, borderBottomColor: 'rgba(45,79,30,0.1)', gap: Spacing.sm },
+    header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md, borderBottomWidth: 1, borderBottomColor: Colors.borderDecorative, gap: Spacing.sm },
     headerIcon: { fontSize: 28 },
     headerText: { flex: 1, gap: 2 },
-    title: { fontSize: Typography.lg ?? 18, fontWeight: '700', color: Colors.primaryGreen },
-    subtitle: { fontSize: Typography.xs ?? 11, color: Colors.mutedText },
+    title: { fontFamily: FontFamily.display, fontSize: 20, color: Colors.primaryGreen },
+    subtitle: { fontFamily: FontFamily.sansMedium, fontSize: 12, color: Colors.textSecondary },
     closeBtn: { width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(45,79,30,0.1)', alignItems: 'center', justifyContent: 'center' },
     closeBtnText: { fontSize: 12, color: Colors.primaryGreen },
 

@@ -4,8 +4,12 @@ import {
     View, Text, StyleSheet, ScrollView, TouchableOpacity,
     TextInput, Animated, Platform, Alert, KeyboardAvoidingView,
 } from 'react-native';
-import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
-import { loadJournalEntries, saveJournalEntry, deleteJournalEntry, updateJournalEntryDate, saveActualHarvest, updateActualHarvestDate, loadBlocks, loadBlocksForPlan, loadBlockBeds } from '../services/persistence';
+import {
+    Colors, FontFamily, TypeScale, Spacing, Radius, Elevation,
+    DURATION, animateTiming, useReducedMotion,
+} from '../theme';
+import { BotanicalIcon, ActionButton } from '../components/ui';
+import { loadJournalEntries, saveJournalEntry, deleteJournalEntry, updateJournalEntryDate, saveActualHarvest, updateActualHarvestDate, loadBlocksForPlan, loadBlockBeds } from '../services/persistence';
 import GlobalNavBar from '../components/GlobalNavBar';
 
 function formatDate(isoString) {
@@ -21,7 +25,7 @@ function formatTime(isoString) {
 }
 
 // ─── Entry Card ───────────────────────────────────────────────────────────────
-const EntryCard = ({ entry, onDelete, onUpdateDate }) => {
+const EntryCard = ({ entry, onDelete, onUpdateDate, reducedMotion }) => {
     const scaleAnim = useRef(new Animated.Value(1)).current;
 
     const confirmDelete = () => {
@@ -35,24 +39,21 @@ const EntryCard = ({ entry, onDelete, onUpdateDate }) => {
         }
     };
 
-    const handlePressIn = () => Animated.spring(scaleAnim, { toValue: 0.98, useNativeDriver: true }).start();
-    const handlePressOut = () => Animated.spring(scaleAnim, { toValue: 1, useNativeDriver: true }).start();
+    const handlePressIn = () => animateTiming(scaleAnim, { toValue: 0.985, duration: DURATION.press }, reducedMotion);
+    const handlePressOut = () => animateTiming(scaleAnim, { toValue: 1, duration: DURATION.press }, reducedMotion);
 
-    // Default legacy colors
-    let tagColor = Colors.mutedText;
-    let bgStyle = { backgroundColor: 'rgba(45,79,30,0.07)' };
+    let tagColor = Colors.textSecondary;
+    let bgStyle = { backgroundColor: Colors.inset };
 
-    // New format (e.g. Block A - Bed 1) highlight
     if (entry.bedTag && !entry.bedTag.endsWith('General')) {
-        tagColor = Colors.burntOrange;
-        bgStyle = { backgroundColor: 'rgba(198,101,30,0.1)' };
+        tagColor = Colors.accentText;
+        bgStyle = { backgroundColor: Colors.accentSoft };
     }
 
-    // Extract YYYY-MM-DD from ISO string for the input
     const dateValue = entry.date ? entry.date.split('T')[0] : '';
 
     return (
-        <Animated.View style={[styles.entryCard, Shadows.card, { transform: [{ scale: scaleAnim }] }]}>
+        <Animated.View style={[styles.entryCard, { transform: [{ scale: scaleAnim }] }]}>
             <View style={styles.entryHeader}>
                 <View style={styles.entryMeta}>
                     {Platform.OS === 'web' ? (
@@ -86,8 +87,10 @@ const EntryCard = ({ entry, onDelete, onUpdateDate }) => {
                     onPress={confirmDelete}
                     onPressIn={handlePressIn}
                     onPressOut={handlePressOut}
+                    accessibilityRole="button"
+                    accessibilityLabel="Delete entry"
                 >
-                    <Text style={styles.deleteBtnText}>🗑</Text>
+                    <BotanicalIcon name="trash-2" size={14} color={Colors.dangerText} />
                 </TouchableOpacity>
             </View>
             <Text style={styles.entryText}>{entry.text}</Text>
@@ -97,20 +100,21 @@ const EntryCard = ({ entry, onDelete, onUpdateDate }) => {
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 export default function FieldJournalScreen({ navigation, route }) {
+    const reducedMotion = useReducedMotion();
     const [entries, setEntries] = useState([]);
     const [blocks, setBlocks] = useState([]);
     const [activeBlockId, setActiveBlockId] = useState(null);
     const [activeQuadrant, setActiveQuadrant] = useState('All');
-    const [activeBedNum, setActiveBedNum] = useState('General'); // 'General' or number
+    const [activeBedNum, setActiveBedNum] = useState('General');
 
     const [showForm, setShowForm] = useState(false);
     const [newText, setNewText] = useState('');
     const [saving, setSaving] = useState(false);
-    const [entryType, setEntryType] = useState('note'); // 'note' | 'harvest'
+    const [entryType, setEntryType] = useState('note');
     const [harvestCrop, setHarvestCrop] = useState('');
     const [harvestLbs, setHarvestLbs] = useState('');
     const [harvestUnit, setHarvestUnit] = useState('lbs');
-    const [hasIssue, setHasIssue] = useState(null);    
+    const [hasIssue, setHasIssue] = useState(null);
     const [issueCategories, setIssueCategories] = useState([]);
     const [issueNote, setIssueNote] = useState('');
     const [entryDate, setEntryDate] = useState(() => new Date().toISOString().split('T')[0]);
@@ -140,7 +144,7 @@ export default function FieldJournalScreen({ navigation, route }) {
                 setNewText(String(initialText));
                 setEntryType('note');
                 setShowForm(true);
-                Animated.spring(formAnim, { toValue: 1, tension: 60, friction: 11, useNativeDriver: true }).start();
+                animateTiming(formAnim, { toValue: 1, duration: DURATION.modal }, reducedMotion);
             }
             if (initialBedTag && typeof initialBedTag === 'string') {
                 const parts = initialBedTag.split(' - ');
@@ -163,14 +167,13 @@ export default function FieldJournalScreen({ navigation, route }) {
             navigation?.setParams?.({ initialText: undefined, initialBedTag: undefined });
         }
 
-        Animated.timing(fadeAnim, { toValue: 1, duration: 350, useNativeDriver: true }).start();
-    }, [route?.params?.planId, route?.params?.initialText, route?.params?.initialBedTag, navigation]));
+        animateTiming(fadeAnim, { toValue: 1, duration: DURATION.hero }, reducedMotion);
+    }, [route?.params?.planId, route?.params?.initialText, route?.params?.initialBedTag, navigation, reducedMotion]));
 
     const activeBlock = blocks.find(b => b.id === activeBlockId) || null;
     const currentBlockName = activeBlock?.name || 'Legacy Workspace';
     const numBeds = activeBlock?.bedCount || 8;
 
-    // Determine derived Quadrant layout
     let quadrants = ['All'];
     if (activeBlock?.bisectingRoad?.enabled) {
         if (activeBlock.bisectingRoad.orientation === 'EW') quadrants = ['All', 'North', 'South'];
@@ -181,7 +184,6 @@ export default function FieldJournalScreen({ navigation, route }) {
         if (!quadrants.includes(activeQuadrant)) setActiveQuadrant('All');
     }, [activeBlockId]);
 
-    // Calculate generic beds to list
     const midPoint = Math.ceil(numBeds / 2);
     let bedList = [];
     if (activeQuadrant === 'North' || activeQuadrant === 'West') {
@@ -192,21 +194,18 @@ export default function FieldJournalScreen({ navigation, route }) {
         for (let i = 1; i <= numBeds; i++) bedList.push(i);
     }
 
-    const currentBedTag = activeBedNum === 'General' 
-        ? `${currentBlockName} - General` 
+    const currentBedTag = activeBedNum === 'General'
+        ? `${currentBlockName} - General`
         : `${currentBlockName} - Bed ${activeBedNum}`;
 
     const filteredEntries = activeBlockId === 'ALL'
         ? [...entries].sort((a, b) => new Date(b.date || b.createdAt) - new Date(a.date || a.createdAt))
         : entries.filter(e => {
             if (activeBedNum === 'General') {
-                // Roll-up: any entry whose bedTag starts with this block name
                 if (e.bedTag && e.bedTag.startsWith(currentBlockName)) return true;
-                // Legacy fallback: bare 'General' or 'Bed X' tags with no active block
                 if (!activeBlock && (e.bedTag === 'General' || (e.bedTag && e.bedTag.startsWith('Bed ')))) return true;
                 return false;
             }
-            // Strict match for individual bed tabs
             if (e.bedTag === currentBedTag) return true;
             if (!activeBlock && e.bedTag === `Bed ${activeBedNum}`) return true;
             return false;
@@ -223,18 +222,16 @@ export default function FieldJournalScreen({ navigation, route }) {
         setIssueCategories([]);
         setIssueNote('');
         setEntryDate(new Date().toISOString().split('T')[0]);
-        Animated.spring(formAnim, { toValue: 1, tension: 60, friction: 11, useNativeDriver: true }).start();
+        animateTiming(formAnim, { toValue: 1, duration: DURATION.modal }, reducedMotion);
     };
 
     const closeForm = () => {
-        Animated.timing(formAnim, { toValue: 0, duration: 220, useNativeDriver: true }).start(() => setShowForm(false));
+        animateTiming(formAnim, { toValue: 0, duration: DURATION.modal }, reducedMotion, () => setShowForm(false));
     };
 
     const handleSave = useCallback(() => {
         setSaving(true);
         try {
-            // Append current time to the selected date string to get a valid ISO string,
-            // preserving the user's selected day but keeping sortability by time.
             const nowTime = new Date().toISOString().split('T')[1];
             const finalISODate = `${entryDate}T${nowTime}`;
 
@@ -242,7 +239,7 @@ export default function FieldJournalScreen({ navigation, route }) {
                 const crop = harvestCrop.trim();
                 const lbs = parseFloat(harvestLbs);
                 if (!crop || isNaN(lbs) || lbs <= 0) return;
-                
+
                 const bedLogNum = activeBedNum === 'General' ? 0 : parseInt(activeBedNum);
                 const actualHarvestEntry = saveActualHarvest({
                     bedNum: bedLogNum,
@@ -257,13 +254,13 @@ export default function FieldJournalScreen({ navigation, route }) {
 
                 const issueSuffix = hasIssue === true && issueCategories.length > 0
                     ? ` · Issue: ${issueCategories.join(', ')}` : '';
-                const text = `⛶️ Harvest logged: ${lbs} ${harvestUnit} of ${crop}${issueSuffix}`;
-                
-                const journalEntry = saveJournalEntry({ 
-                    bedTag: currentBedTag, 
-                    text, 
+                const text = `Harvest logged: ${lbs} ${harvestUnit} of ${crop}${issueSuffix}`;
+
+                const journalEntry = saveJournalEntry({
+                    bedTag: currentBedTag,
+                    text,
                     date: finalISODate,
-                    harvestId: actualHarvestEntry?.id 
+                    harvestId: actualHarvestEntry?.id,
                 });
                 if (journalEntry) setEntries(prev => [journalEntry, ...prev]);
             } else {
@@ -284,19 +281,16 @@ export default function FieldJournalScreen({ navigation, route }) {
             const next = [...prev];
             const idx = next.findIndex(e => e.id === id);
             if (idx >= 0) {
-                // Keep original time, just change the date part
                 const oldTime = next[idx].date.split('T')[1];
                 const newISODate = `${newDateStr}T${oldTime}`;
-                
+
                 next[idx].date = newISODate;
                 updateJournalEntryDate(id, newISODate);
-                
-                // Sync underlying harvest record if applicable
+
                 if (next[idx].harvestId) {
                     updateActualHarvestDate(next[idx].harvestId, newISODate);
                 }
             }
-            // Re-sort in place so UI updates immediately
             return next.sort((a, b) => new Date(b.date || b.createdAt) - new Date(a.date || a.createdAt));
         });
     }, []);
@@ -306,15 +300,15 @@ export default function FieldJournalScreen({ navigation, route }) {
         setEntries(prev => prev.filter(e => e.id !== id));
     }, []);
 
-    const formScale = formAnim.interpolate({ inputRange: [0, 1], outputRange: [0.95, 1] });
+    const formScale = formAnim.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] });
     const formOpacity = formAnim;
 
     const ISSUE_OPTIONS = [
-        { id: 'Fungus', label: '🍄 Fungus/Disease' },
-        { id: 'Insect', label: '🐛 Insect Pressure' },
-        { id: 'Poor Germination', label: '🌱 Poor Germination' },
-        { id: 'Irrigation', label: '💧 Irrigation Problem' },
-        { id: 'Heat', label: '🌡️ Heat / Frost' },
+        { id: 'Fungus', label: 'Fungus / Disease', iconName: 'alert-circle' },
+        { id: 'Insect', label: 'Insect Pressure', iconName: 'shield' },
+        { id: 'Poor Germination', label: 'Poor Germination', iconName: 'sun' },
+        { id: 'Irrigation', label: 'Irrigation Problem', iconName: 'droplet' },
+        { id: 'Heat', label: 'Heat / Frost', iconName: 'thermometer' },
     ];
 
     return (
@@ -323,8 +317,11 @@ export default function FieldJournalScreen({ navigation, route }) {
 
             {/* Block & Quadrant Nav Header */}
             <View style={styles.header}>
+                <View style={styles.titleRow}>
+                    <Text style={styles.pageEyebrow}>FIELD LOG</Text>
+                    <Text style={styles.pageTitle}>Field Journal</Text>
+                </View>
 
-                {/* Block Tabs */}
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.blockTabsScroll} contentContainerStyle={styles.blockTabsContainer}>
                     <TouchableOpacity
                         key="ALL"
@@ -334,8 +331,8 @@ export default function FieldJournalScreen({ navigation, route }) {
                         <Text style={[styles.blockTabBtnText, activeBlockId === 'ALL' && styles.blockTabBtnTextActive]}>ALL</Text>
                     </TouchableOpacity>
                     {blocks.map(b => (
-                        <TouchableOpacity 
-                            key={b.id} 
+                        <TouchableOpacity
+                            key={b.id}
                             style={[styles.blockTabBtn, activeBlockId === b.id && styles.blockTabBtnActive]}
                             onPress={() => { setActiveBlockId(b.id); setActiveBedNum('General'); }}
                         >
@@ -348,12 +345,11 @@ export default function FieldJournalScreen({ navigation, route }) {
                         <Text style={styles.noBlocksText}>No blocks configured.</Text>
                     )}
                 </ScrollView>
-                
-                {/* Quadrant Tabs */}
+
                 {quadrants.length > 1 && (
                     <View style={styles.quadrantTabsContainer}>
                         {quadrants.map(q => (
-                            <TouchableOpacity 
+                            <TouchableOpacity
                                 key={q}
                                 style={[styles.quadrantTabBtn, activeQuadrant === q && styles.quadrantTabBtnActive]}
                                 onPress={() => { setActiveQuadrant(q); setActiveBedNum('General'); }}
@@ -367,20 +363,17 @@ export default function FieldJournalScreen({ navigation, route }) {
 
             {/* Split Pane View */}
             <View style={styles.splitPane}>
-                {/* Left Sidebar — hidden on ALL tab */}
                 {activeBlockId !== 'ALL' && (
                 <View style={styles.sidebar}>
-
-                    {/* Beds List */}
                     <View style={styles.bedListHeader}>
                         <Text style={styles.sidebarSectionTitle}>{currentBlockName.toUpperCase()}</Text>
                     </View>
-                    <ScrollView 
-                        style={styles.bedListScroll} 
+                    <ScrollView
+                        style={styles.bedListScroll}
                         showsVerticalScrollIndicator={false}
                         contentContainerStyle={{ paddingBottom: 250 }}
                     >
-                        <TouchableOpacity 
+                        <TouchableOpacity
                             style={[styles.bedBtn, activeBedNum === 'General' && styles.bedBtnActive]}
                             onPress={() => setActiveBedNum('General')}
                         >
@@ -388,7 +381,7 @@ export default function FieldJournalScreen({ navigation, route }) {
                         </TouchableOpacity>
 
                         {bedList.map(num => (
-                            <TouchableOpacity 
+                            <TouchableOpacity
                                 key={num}
                                 style={[styles.bedBtn, activeBedNum === num && styles.bedBtnActive]}
                                 onPress={() => setActiveBedNum(num)}
@@ -400,21 +393,20 @@ export default function FieldJournalScreen({ navigation, route }) {
                 </View>
                 )}
 
-                {/* Right Main Content */}
                 <View style={[styles.mainArea, Platform.OS === 'web' && { overflowY: 'hidden' }]}>
-                    {/* Active scope header */}
                     <View style={styles.mainHeader}>
                         <Text style={styles.mainHeaderText}>
                             {activeBlockId === 'ALL' ? 'All Entries — Newest First' : `Viewing: ${currentBedTag}`}
                         </Text>
-                        
+
                         {!showForm && (
-                            <TouchableOpacity style={styles.addBtnSmall} onPress={openForm}>
-                                <Text style={styles.addBtnSmallText}>+ New Entry</Text>
+                            <TouchableOpacity style={styles.addBtnSmall} onPress={openForm} accessibilityRole="button">
+                                <BotanicalIcon name="plus" size={14} color={Colors.cream} />
+                                <Text style={styles.addBtnSmallText}>New Entry</Text>
                             </TouchableOpacity>
                         )}
                     </View>
-                    
+
                     <Animated.ScrollView
                         style={[{ flex: 1, opacity: fadeAnim }, Platform.OS === 'web' && { overflowY: 'scroll' }]}
                         contentContainerStyle={[styles.listContent, { paddingBottom: 250 }]}
@@ -423,23 +415,26 @@ export default function FieldJournalScreen({ navigation, route }) {
                     >
                         {filteredEntries.length === 0 ? (
                             <View style={styles.emptyView}>
-                                <Text style={styles.emptyIcon}>📓</Text>
+                                <View style={styles.emptyIconWrap}>
+                                    <BotanicalIcon name="book-open" size={28} color={Colors.primaryGreen} />
+                                </View>
                                 <Text style={styles.emptyTitle}>No notes for this bed</Text>
                                 <Text style={styles.emptySubtitle}>Log observations, pest tracking, and daily harvest amounts.</Text>
                                 {!showForm && (
-                                    <TouchableOpacity style={styles.emptyAddBtn} onPress={openForm}>
-                                        <Text style={styles.emptyAddBtnText}>+ Add First Note</Text>
-                                    </TouchableOpacity>
+                                    <ActionButton
+                                        label="Add First Note"
+                                        icon="plus"
+                                        onPress={openForm}
+                                        style={styles.emptyAddBtn}
+                                    />
                                 )}
                             </View>
                         ) : (() => {
                             if (activeBlockId === 'ALL' || activeBedNum !== 'General') {
-                                // ALL tab or individual bed: flat list sorted by date
                                 return filteredEntries.map(entry => (
-                                    <EntryCard key={entry.id} entry={entry} onDelete={handleDelete} onUpdateDate={handleUpdateDate} />
+                                    <EntryCard key={entry.id} entry={entry} onDelete={handleDelete} onUpdateDate={handleUpdateDate} reducedMotion={reducedMotion} />
                                 ));
                             }
-                            // Build month-grouped sections for roll-up view
                             const monthSections = [];
                             const seenKeys = {};
                             for (const e of filteredEntries) {
@@ -452,7 +447,7 @@ export default function FieldJournalScreen({ navigation, route }) {
                                     <Text style={styles.monthHeader}>{section.label}</Text>
                                     <View style={styles.listContentFlat}>
                                         {section.entries.map(entry => (
-                                            <EntryCard key={entry.id} entry={entry} onDelete={handleDelete} onUpdateDate={handleUpdateDate} />
+                                            <EntryCard key={entry.id} entry={entry} onDelete={handleDelete} onUpdateDate={handleUpdateDate} reducedMotion={reducedMotion} />
                                         ))}
                                     </View>
                                 </View>
@@ -468,36 +463,42 @@ export default function FieldJournalScreen({ navigation, route }) {
                 <View style={styles.formOverlay}>
                     <Animated.View style={[
                         styles.form,
-                        Shadows.card,
                         { opacity: formOpacity, transform: [{ scale: formScale }] },
                     ]}>
                         <View style={styles.formContentOuter}>
                             <View style={styles.formHeaderRow}>
-                                <View>
+                                <View style={{ flex: 1 }}>
                                     <Text style={styles.formTitle}>Add to {currentBedTag}</Text>
                                     {Platform.OS === 'web' && (
                                         <View style={styles.datePickerWrap}>
                                             <Text style={styles.datePickerLabel}>Date:</Text>
-                                            <input 
-                                                type="date" 
-                                                value={entryDate} 
+                                            <input
+                                                type="date"
+                                                value={entryDate}
                                                 onChange={e => setEntryDate(e.target.value)}
-                                                style={{ border: 'none', background: 'transparent', outline: 'none', color: Colors.mutedText, fontSize: 12, fontWeight: '600', cursor: 'pointer' }}
+                                                style={{ border: 'none', background: 'transparent', outline: 'none', color: Colors.textSecondary, fontSize: 12, fontWeight: '600', cursor: 'pointer' }}
                                             />
                                         </View>
                                     )}
                                 </View>
-                                <TouchableOpacity style={styles.closeX} onPress={closeForm}>
-                                    <Text style={styles.closeXText}>✕</Text>
+                                <TouchableOpacity
+                                    style={styles.closeX}
+                                    onPress={closeForm}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Close form"
+                                >
+                                    <BotanicalIcon name="x" size={18} color={Colors.textSecondary} />
                                 </TouchableOpacity>
                             </View>
 
                             <View style={styles.typeRow}>
                                 <TouchableOpacity style={[styles.typeBtn, entryType === 'note' && styles.typeBtnActive]} onPress={() => setEntryType('note')}>
-                                    <Text style={[styles.typeBtnText, entryType === 'note' && styles.typeBtnTextActive]}>📓 Note</Text>
+                                    <BotanicalIcon name="book-open" size={14} color={entryType === 'note' ? Colors.cream : Colors.primaryGreen} />
+                                    <Text style={[styles.typeBtnText, entryType === 'note' && styles.typeBtnTextActive]}>Note</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity style={[styles.typeBtn, entryType === 'harvest' && styles.typeBtnActive]} onPress={() => setEntryType('harvest')}>
-                                    <Text style={[styles.typeBtnText, entryType === 'harvest' && styles.typeBtnTextActive]}>⚖️ Log Harvest</Text>
+                                    <BotanicalIcon name="package" size={14} color={entryType === 'harvest' ? Colors.cream : Colors.primaryGreen} />
+                                    <Text style={[styles.typeBtnText, entryType === 'harvest' && styles.typeBtnTextActive]}>Log Harvest</Text>
                                 </TouchableOpacity>
                             </View>
 
@@ -509,7 +510,7 @@ export default function FieldJournalScreen({ navigation, route }) {
                                             value={harvestCrop}
                                             onChangeText={setHarvestCrop}
                                             placeholder="Crop name (e.g. Arugula)"
-                                            placeholderTextColor={Colors.mutedText}
+                                            placeholderTextColor={Colors.textSecondary}
                                             autoFocus
                                         />
                                         {(() => {
@@ -540,7 +541,7 @@ export default function FieldJournalScreen({ navigation, route }) {
                                                 value={harvestLbs}
                                                 onChangeText={setHarvestLbs}
                                                 placeholder="Weight"
-                                                placeholderTextColor={Colors.mutedText}
+                                                placeholderTextColor={Colors.textSecondary}
                                                 keyboardType="decimal-pad"
                                             />
                                         </View>
@@ -556,7 +557,6 @@ export default function FieldJournalScreen({ navigation, route }) {
                                             ))}
                                         </ScrollView>
 
-                                        {/* Issue tracking */}
                                         <View style={styles.issueSection}>
                                             <Text style={styles.issueQuestion}>Issue with this harvest?</Text>
                                             <View style={styles.issueYNRow}>
@@ -576,13 +576,14 @@ export default function FieldJournalScreen({ navigation, route }) {
                                                         {ISSUE_OPTIONS.map(opt => {
                                                             const active = issueCategories.includes(opt.id);
                                                             return (
-                                                                <TouchableOpacity key={opt.id} style={[styles.issueChip, active && styles.issueChipActive]} onPress={() => setIssueCategories(p => active ? p.filter(x=>x!==opt.id) : [...p, opt.id])}>
+                                                                <TouchableOpacity key={opt.id} style={[styles.issueChip, active && styles.issueChipActive]} onPress={() => setIssueCategories(p => active ? p.filter(x => x !== opt.id) : [...p, opt.id])}>
+                                                                    <BotanicalIcon name={opt.iconName} size={11} color={Colors.dangerText} />
                                                                     <Text style={[styles.issueChipText, active && styles.issueChipTextActive]}>{opt.label}</Text>
                                                                 </TouchableOpacity>
                                                             );
                                                         })}
                                                     </View>
-                                                    <TextInput style={styles.issueNoteInput} value={issueNote} onChangeText={setIssueNote} placeholder="Describe the issue" placeholderTextColor={Colors.mutedText} />
+                                                    <TextInput style={styles.issueNoteInput} value={issueNote} onChangeText={setIssueNote} placeholder="Describe the issue" placeholderTextColor={Colors.textSecondary} />
                                                 </View>
                                             )}
                                         </View>
@@ -593,20 +594,21 @@ export default function FieldJournalScreen({ navigation, route }) {
                                         value={newText}
                                         onChangeText={setNewText}
                                         placeholder="Observe pests, growth, soil conditions..."
-                                        placeholderTextColor={Colors.mutedText}
+                                        placeholderTextColor={Colors.textSecondary}
                                         multiline
                                         autoFocus
                                     />
                                 )}
                             </ScrollView>
 
-                            <TouchableOpacity
-                                style={[styles.saveBtn, ((entryType === 'note' ? !newText.trim() : (!harvestCrop.trim() || !harvestLbs)) || saving) && styles.saveBtnDisabled]}
+                            <ActionButton
+                                label={`Save to ${currentBedTag}`}
                                 onPress={handleSave}
                                 disabled={(entryType === 'note' ? !newText.trim() : (!harvestCrop.trim() || !harvestLbs)) || saving}
-                            >
-                                <Text style={styles.saveBtnText}>Save to {currentBedTag}</Text>
-                            </TouchableOpacity>
+                                loading={saving}
+                                fullWidth
+                                style={styles.saveBtn}
+                            />
                         </View>
                     </Animated.View>
                 </View>
@@ -616,150 +618,196 @@ export default function FieldJournalScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F0EDE6', ...Platform.select({ web: { height: '100vh', overflow: 'hidden' } }) },
+    container: { flex: 1, backgroundColor: Colors.canvas, ...Platform.select({ web: { height: '100vh', overflow: 'hidden' } }) },
     header: {
-        paddingTop: Spacing.sm, paddingHorizontal: Spacing.lg, paddingBottom: 0,
-        backgroundColor: Colors.primaryGreen,
+        paddingTop: Spacing.sm, paddingHorizontal: Spacing.lg, paddingBottom: 4,
+        backgroundColor: Colors.deepForest,
     },
-    
-    // New Header Navigation Tabs
-    blockTabsScroll: { maxHeight: 50, marginBottom: Spacing.xs },
-    blockTabsContainer: { gap: Spacing.sm, paddingBottom: Spacing.xs },
-    blockTabBtn: { paddingVertical: 8, paddingHorizontal: 16, backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: Radius.full },
-    blockTabBtnActive: { backgroundColor: Colors.cream },
-    blockTabBtnText: { color: 'rgba(255,255,255,0.7)', fontWeight: '600', fontSize: 14 },
-    blockTabBtnTextActive: { color: Colors.primaryGreen, fontWeight: '800' },
-    noBlocksText: { paddingHorizontal: Spacing.md, fontSize: 13, color: 'rgba(255,255,255,0.6)', fontStyle: 'italic', alignSelf: 'center' },
+    titleRow: { paddingBottom: 8 },
+    pageEyebrow: { ...TypeScale.eyebrow, fontSize: 10, color: Colors.warmTan },
+    pageTitle: { fontFamily: FontFamily.display, fontSize: 26, lineHeight: 32, color: Colors.cream },
 
-    quadrantTabsContainer: { flexDirection: 'row', gap: Spacing.sm, paddingBottom: Spacing.md, paddingHorizontal: 4 },
-    quadrantTabBtn: { paddingVertical: 4, paddingHorizontal: 12, borderRadius: Radius.full, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)', backgroundColor: 'rgba(0,0,0,0.1)' },
+    blockTabsScroll: { maxHeight: 46, marginBottom: Spacing.xs },
+    blockTabsContainer: { gap: Spacing.sm, paddingBottom: Spacing.xs },
+    blockTabBtn: {
+        paddingVertical: 7, paddingHorizontal: 15,
+        backgroundColor: 'rgba(245,245,220,0.12)',
+        borderRadius: Radius.full,
+        borderWidth: 1, borderColor: 'rgba(245,245,220,0.16)',
+    },
+    blockTabBtnActive: { backgroundColor: Colors.cream, borderColor: Colors.cream },
+    blockTabBtnText: { color: Colors.textInverseMuted, fontFamily: FontFamily.sansSemiBold, fontSize: 13 },
+    blockTabBtnTextActive: { color: Colors.primaryGreen, fontFamily: FontFamily.sansBold },
+    noBlocksText: { paddingHorizontal: Spacing.md, fontFamily: FontFamily.sansRegular, fontSize: 13, color: Colors.textInverseMuted, fontStyle: 'italic', alignSelf: 'center' },
+
+    quadrantTabsContainer: { flexDirection: 'row', gap: Spacing.sm, paddingBottom: Spacing.sm, paddingHorizontal: 4 },
+    quadrantTabBtn: { paddingVertical: 5, paddingHorizontal: 12, borderRadius: Radius.full, borderWidth: 1, borderColor: 'rgba(245,245,220,0.22)', backgroundColor: 'rgba(0,0,0,0.14)' },
     quadrantTabBtnActive: { backgroundColor: Colors.warmTan, borderColor: Colors.warmTan },
-    quadrantTabBtnText: { color: 'rgba(255,255,255,0.6)', fontWeight: '700', fontSize: 11 },
-    quadrantTabBtnTextActive: { color: Colors.darkText, fontWeight: '800' },
+    quadrantTabBtnText: { color: Colors.textInverseMuted, fontFamily: FontFamily.sansSemiBold, fontSize: 11 },
+    quadrantTabBtnTextActive: { color: Colors.textPrimary, fontFamily: FontFamily.sansBold },
 
     splitPane: { flex: 1, flexDirection: 'row' },
-    
-    // ── Left Sidebar (Beds Only) ──
+
     sidebar: {
-        width: Platform.OS === 'web' ? 240 : 160,
-        backgroundColor: '#EBE7DF',
+        width: Platform.OS === 'web' ? 236 : 148,
+        backgroundColor: Colors.inset,
         borderRightWidth: 1,
-        borderRightColor: 'rgba(0,0,0,0.08)',
+        borderRightColor: Colors.borderDecorative,
         display: 'flex',
         flexDirection: 'column',
-        ...Platform.select({ web: { height: 'calc(100vh - 120px)' } })
+        ...Platform.select({ web: { height: 'calc(100vh - 150px)' } }),
     },
     sidebarSectionTitle: {
-        fontSize: 10, fontWeight: '800', color: Colors.mutedText, letterSpacing: 1,
+        ...TypeScale.eyebrow,
+        fontSize: 10,
+        color: Colors.textSecondary,
         paddingHorizontal: Spacing.md, paddingTop: Spacing.md, paddingBottom: 6,
     },
 
     bedListHeader: { backgroundColor: 'transparent' },
     bedListScroll: { flex: 1 },
-    bedBtn: { paddingVertical: 12, paddingHorizontal: Spacing.md, borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.04)' },
-    bedBtnActive: { backgroundColor: Colors.white ?? '#FFF', borderLeftWidth: 3, borderLeftColor: Colors.burntOrange, paddingLeft: Spacing.md - 3 },
-    bedBtnText: { fontSize: 13, fontWeight: '500', color: Colors.darkText },
-    bedBtnTextActive: { fontWeight: '800', color: Colors.primaryGreen },
+    bedBtn: { paddingVertical: 12, paddingHorizontal: Spacing.md, borderBottomWidth: 1, borderBottomColor: Colors.borderDecorative },
+    bedBtnActive: { backgroundColor: Colors.surface, borderLeftWidth: 3, borderLeftColor: Colors.accentBg, paddingLeft: Spacing.md - 3 },
+    bedBtnText: { fontFamily: FontFamily.sansMedium, fontSize: 13, color: Colors.textPrimary },
+    bedBtnTextActive: { fontFamily: FontFamily.sansBold, color: Colors.primaryGreen },
 
-    // ── Main Content Area ──
-    mainArea: { flex: 1, backgroundColor: '#FAFAFAF0' },
-    mainHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10, paddingHorizontal: Spacing.md, backgroundColor: Colors.cardBg ?? '#FAFAF7', borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.05)' },
-    mainHeaderText: { fontSize: 13, fontWeight: '800', color: Colors.burntOrange },
-    addBtnSmall: { backgroundColor: Colors.primaryGreen, paddingVertical: 6, paddingHorizontal: 12, borderRadius: Radius.full },
-    addBtnSmallText: { color: Colors.cream, fontWeight: '700', fontSize: 11 },
-    
+    mainArea: { flex: 1, backgroundColor: Colors.canvas },
+    mainHeader: {
+        flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+        paddingVertical: 10, paddingHorizontal: Spacing.md,
+        backgroundColor: Colors.surface,
+        borderBottomWidth: 1, borderBottomColor: Colors.borderDecorative,
+    },
+    mainHeaderText: { fontFamily: FontFamily.sansBold, fontSize: 13, color: Colors.accentText },
+    addBtnSmall: {
+        flexDirection: 'row', alignItems: 'center', gap: 5,
+        backgroundColor: Colors.primaryGreen,
+        paddingVertical: 7, paddingHorizontal: 13,
+        borderRadius: Radius.full,
+        minHeight: 34,
+    },
+    addBtnSmallText: { color: Colors.cream, fontFamily: FontFamily.sansBold, fontSize: 12 },
+
     listContent: { padding: Spacing.md, gap: Spacing.sm, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start' },
     listContentFlat: { gap: Spacing.sm, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start' },
     monthHeader: {
-        fontSize: 11, fontWeight: '800', color: Colors.mutedText, letterSpacing: 0.8,
-        textTransform: 'uppercase', marginTop: Spacing.md, marginBottom: 8,
-        paddingBottom: 4, borderBottomWidth: 1, borderBottomColor: 'rgba(45,79,30,0.1)',
+        ...TypeScale.eyebrow,
+        fontSize: 11,
+        color: Colors.textSecondary,
+        marginTop: Spacing.md, marginBottom: 8,
+        paddingBottom: 4, borderBottomWidth: 1, borderBottomColor: Colors.borderDecorative,
         width: '100%',
     },
-    emptyView: { alignItems: 'center', paddingVertical: 60, gap: 10 },
-    emptyIcon: { fontSize: 48 },
-    emptyTitle: { fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.primaryGreen },
-    emptySubtitle: { fontSize: Typography.sm, color: Colors.mutedText, textAlign: 'center', paddingHorizontal: 24, lineHeight: 20 },
-    emptyAddBtn: { marginTop: 4, backgroundColor: Colors.primaryGreen, paddingVertical: 12, paddingHorizontal: 24, borderRadius: Radius.md },
-    emptyAddBtnText: { color: Colors.cream, fontWeight: Typography.bold, fontSize: Typography.sm },
+    emptyView: { alignItems: 'center', paddingVertical: 64, gap: 10, width: '100%' },
+    emptyIconWrap: {
+        width: 58, height: 58, borderRadius: 29,
+        backgroundColor: Colors.selectedBg,
+        alignItems: 'center', justifyContent: 'center',
+        borderWidth: 1, borderColor: Colors.borderDecorative,
+    },
+    emptyTitle: { fontFamily: FontFamily.display, fontSize: 24, color: Colors.primaryGreen },
+    emptySubtitle: { fontFamily: FontFamily.sansRegular, fontSize: 14, color: Colors.textSecondary, textAlign: 'center', paddingHorizontal: 24, lineHeight: 20 },
+    emptyAddBtn: { marginTop: 6 },
 
-    // ── Entry Card ──
     entryCard: {
-        backgroundColor: Colors.white ?? '#FFFFFF',
-        borderRadius: Radius.md, padding: 10, gap: Spacing.xs,
-        borderWidth: 1, borderColor: 'rgba(45,79,30,0.08)',
+        backgroundColor: Colors.surface,
+        borderRadius: Radius.md, padding: 12, gap: Spacing.xs,
+        borderWidth: 1, borderColor: Colors.borderDecorative,
         minWidth: 280, maxWidth: '100%', flexGrow: 1,
+        ...Elevation.card,
     },
     entryHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
     entryMeta: { flex: 1, gap: 1 },
-    entryDate: { fontSize: Typography.xs, fontWeight: Typography.bold, color: Colors.primaryGreen },
-    entryTime: { fontSize: 9, color: Colors.mutedText },
-    bedTag: { paddingVertical: 2, paddingHorizontal: 8, borderRadius: Radius.full, backgroundColor: 'rgba(45,79,30,0.07)' },
-    bedTagText: { fontSize: 12, fontWeight: Typography.bold, color: '#1C1C1C' },
-    deleteBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(198,40,40,0.08)', alignItems: 'center', justifyContent: 'center' },
-    deleteBtnText: { fontSize: 13 },
-    entryText: { fontSize: 12, color: Colors.darkText, lineHeight: 18 },
+    entryDate: { fontFamily: FontFamily.sansBold, fontSize: 12, color: Colors.primaryGreen, fontVariant: ['tabular-nums'] },
+    entryTime: { fontFamily: FontFamily.sansMedium, fontSize: 10, color: Colors.textSecondary, fontVariant: ['tabular-nums'] },
+    bedTag: { paddingVertical: 3, paddingHorizontal: 9, borderRadius: Radius.full },
+    bedTagText: { fontFamily: FontFamily.sansBold, fontSize: 11 },
+    deleteBtn: { width: 32, height: 32, borderRadius: 16, backgroundColor: Colors.dangerBg, alignItems: 'center', justifyContent: 'center' },
+    entryText: { fontFamily: FontFamily.sansRegular, fontSize: 13, color: Colors.textPrimary, lineHeight: 19 },
 
-    // ── Form Overlay ──
-    formOverlay: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.4)', zIndex: 100 },
-    form: { backgroundColor: Colors.cardBg ?? '#FAFAF7', borderRadius: 24, shadowColor: '#000', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.2, shadowRadius: 30, width: '92%', maxWidth: 600, ...Platform.select({ web: { maxHeight: '85vh', display: 'flex', flexDirection: 'column' } }) },
+    formOverlay: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.overlayDark, zIndex: 100 },
+    form: {
+        backgroundColor: Colors.surface,
+        borderRadius: Radius.lg,
+        borderWidth: 1, borderColor: Colors.borderDecorative,
+        width: '92%', maxWidth: 600,
+        ...Elevation.modal,
+        ...Platform.select({ web: { maxHeight: '85vh', display: 'flex', flexDirection: 'column' } }),
+    },
     formContentOuter: { paddingBottom: Spacing.lg, paddingTop: Spacing.lg, paddingHorizontal: Spacing.lg, width: '100%' },
     formHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: Spacing.sm },
-    formTitle: { fontSize: Typography.sm, fontWeight: Typography.bold, color: Colors.primaryGreen, marginBottom: 2 },
+    formTitle: { fontFamily: FontFamily.display, fontSize: 20, color: Colors.primaryGreen, marginBottom: 2 },
     datePickerWrap: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-    datePickerLabel: { fontSize: 11, color: Colors.mutedText, fontWeight: '600' },
-    closeX: { padding: 4 },
-    closeXText: { fontSize: 18, color: Colors.mutedText, fontWeight: '800' },
-    
+    datePickerLabel: { fontFamily: FontFamily.sansSemiBold, fontSize: 11, color: Colors.textSecondary },
+    closeX: { width: 34, height: 34, borderRadius: 17, backgroundColor: Colors.inset, alignItems: 'center', justifyContent: 'center' },
+
     noteInput: {
-        borderWidth: 1.5, borderColor: 'rgba(45,79,30,0.18)', borderRadius: Radius.sm, padding: Spacing.sm,
-        fontSize: Typography.sm, color: Colors.darkText, minHeight: 120, textAlignVertical: 'top',
-        backgroundColor: Colors.white ?? '#FFFFFF',
+        borderWidth: 1.5, borderColor: Colors.borderControl, borderRadius: Radius.sm, padding: Spacing.sm,
+        fontFamily: FontFamily.sansRegular, fontSize: 14, color: Colors.textPrimary,
+        minHeight: 120, textAlignVertical: 'top',
+        backgroundColor: Colors.white,
     },
-    saveBtn: { paddingVertical: 14, borderRadius: Radius.md, backgroundColor: Colors.primaryGreen, alignItems: 'center', marginTop: Spacing.md },
-    saveBtnDisabled: { opacity: 0.4 },
-    saveBtnText: { color: Colors.cream, fontWeight: Typography.bold, fontSize: Typography.sm },
+    saveBtn: { marginTop: Spacing.md },
 
     typeRow: { flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.sm },
-    typeBtn: { flex: 1, paddingVertical: 8, borderRadius: Radius.sm, borderWidth: 1.5, borderColor: 'rgba(45,79,30,0.2)', alignItems: 'center', backgroundColor: 'rgba(45,79,30,0.04)' },
+    typeBtn: {
+        flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+        paddingVertical: 10, borderRadius: Radius.sm,
+        borderWidth: 1.5, borderColor: Colors.borderDecorative,
+        backgroundColor: Colors.inset,
+        minHeight: 42,
+    },
     typeBtnActive: { backgroundColor: Colors.primaryGreen, borderColor: Colors.primaryGreen },
-    typeBtnText: { fontSize: Typography.xs, fontWeight: Typography.bold, color: Colors.primaryGreen },
+    typeBtnText: { fontFamily: FontFamily.sansBold, fontSize: 12, color: Colors.primaryGreen },
     typeBtnTextActive: { color: Colors.cream },
 
     formBodyScroll: { flex: 1, maxHeight: 420, ...Platform.select({ web: { maxHeight: '55vh', overflowY: 'scroll' } }) },
     formBodyScrollContent: { gap: Spacing.sm, paddingBottom: 20 },
     harvestForm: { gap: Spacing.sm },
-    harvestInput: { borderWidth: 1.5, borderColor: 'rgba(45,79,30,0.18)', borderRadius: Radius.sm, padding: 10, fontSize: Typography.sm, color: Colors.darkText, backgroundColor: Colors.white ?? '#FFFFFF' },
+    harvestInput: {
+        borderWidth: 1.5, borderColor: Colors.borderControl, borderRadius: Radius.sm,
+        padding: 10, fontFamily: FontFamily.sansRegular, fontSize: 14, color: Colors.textPrimary,
+        backgroundColor: Colors.white,
+        fontVariant: ['tabular-nums'],
+    },
     lbsRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
     lbsInput: { flex: 1 },
     unitChipScroll: { marginTop: 2 },
     unitChipRow: { flexDirection: 'row', gap: 6, paddingVertical: 2 },
-    unitChip: { paddingVertical: 5, paddingHorizontal: 12, borderRadius: Radius.full, borderWidth: 1.5, borderColor: 'rgba(45,79,30,0.25)', backgroundColor: 'rgba(45,79,30,0.06)' },
+    unitChip: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: Radius.full, borderWidth: 1.5, borderColor: Colors.borderDecorative, backgroundColor: Colors.inset },
     unitChipActive: { backgroundColor: Colors.primaryGreen, borderColor: Colors.primaryGreen },
-    unitChipText: { fontSize: 11, color: Colors.primaryGreen, fontWeight: '700' },
+    unitChipText: { fontFamily: FontFamily.sansBold, fontSize: 11, color: Colors.primaryGreen },
     unitChipTextActive: { color: Colors.cream },
 
-    issueSection: { borderTopWidth: 1, borderTopColor: 'rgba(45,79,30,0.1)', paddingTop: Spacing.sm, marginTop: Spacing.sm, gap: Spacing.xs },
-    issueQuestion: { fontSize: Typography.xs, fontWeight: '700', color: Colors.primaryGreen },
+    issueSection: { borderTopWidth: 1, borderTopColor: Colors.borderDecorative, paddingTop: Spacing.sm, marginTop: Spacing.sm, gap: Spacing.xs },
+    issueQuestion: { fontFamily: FontFamily.sansBold, fontSize: 12, color: Colors.primaryGreen },
     issueYNRow: { flexDirection: 'row', gap: Spacing.sm },
-    issueYNBtn: { flex: 1, paddingVertical: 8, borderRadius: Radius.sm, borderWidth: 1.5, borderColor: 'rgba(45,79,30,0.18)', alignItems: 'center', backgroundColor: 'rgba(45,79,30,0.03)' },
-    issueYNBtnNo:  { backgroundColor: '#E8F5E9', borderColor: '#2E7D32' },
-    issueYNBtnYes: { backgroundColor: '#FFEBEE', borderColor: '#C62828' },
-    issueYNText: { fontSize: Typography.xs, color: Colors.mutedText, fontWeight: Typography.bold },
-    issueYNTextActive: { color: Colors.darkText },
+    issueYNBtn: { flex: 1, paddingVertical: 9, borderRadius: Radius.sm, borderWidth: 1.5, borderColor: Colors.borderDecorative, alignItems: 'center', backgroundColor: Colors.inset },
+    issueYNBtnNo:  { backgroundColor: Colors.successBg, borderColor: Colors.successText },
+    issueYNBtnYes: { backgroundColor: Colors.dangerBg, borderColor: Colors.dangerText },
+    issueYNText: { fontFamily: FontFamily.sansBold, fontSize: 12, color: Colors.textSecondary },
+    issueYNTextActive: { color: Colors.textPrimary },
 
     issueCategoryWrap: { gap: Spacing.xs, marginTop: 4 },
     issueCategoryChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-    issueChip: { paddingVertical: 5, paddingHorizontal: 10, borderRadius: Radius.full, borderWidth: 1.5, borderColor: 'rgba(198,40,40,0.2)', backgroundColor: 'rgba(198,40,40,0.04)' },
-    issueChipActive: { backgroundColor: '#FFCDD2', borderColor: '#C62828' },
-    issueChipText: { fontSize: 10, color: '#C62828', fontWeight: Typography.bold },
-    issueChipTextActive: { color: '#B71C1C' },
+    issueChip: {
+        flexDirection: 'row', alignItems: 'center', gap: 4,
+        paddingVertical: 6, paddingHorizontal: 10, borderRadius: Radius.full,
+        borderWidth: 1.5, borderColor: 'rgba(158,31,31,0.3)', backgroundColor: Colors.dangerBg,
+    },
+    issueChipActive: { backgroundColor: '#F5CACA', borderColor: Colors.dangerText },
+    issueChipText: { fontFamily: FontFamily.sansBold, fontSize: 11, color: Colors.dangerText },
+    issueChipTextActive: { color: Colors.dangerText },
 
     cropChipScroll: { marginTop: 2 },
     cropChipRow: { flexDirection: 'row', gap: 6, paddingVertical: 2 },
-    cropChip: { paddingVertical: 5, paddingHorizontal: 12, borderRadius: Radius.full, borderWidth: 1.5, borderColor: 'rgba(45,79,30,0.25)', backgroundColor: 'rgba(45,79,30,0.06)' },
+    cropChip: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: Radius.full, borderWidth: 1.5, borderColor: Colors.borderDecorative, backgroundColor: Colors.inset },
     cropChipActive: { backgroundColor: Colors.primaryGreen, borderColor: Colors.primaryGreen },
-    cropChipText: { fontSize: 11, color: Colors.primaryGreen, fontWeight: '700' },
+    cropChipText: { fontFamily: FontFamily.sansBold, fontSize: 11, color: Colors.primaryGreen },
     cropChipTextActive: { color: Colors.cream },
-    issueNoteInput: { borderWidth: 1.5, borderColor: 'rgba(198,40,40,0.2)', borderRadius: Radius.sm, padding: 8, fontSize: 11, color: Colors.darkText, minHeight: 46, textAlignVertical: 'top', backgroundColor: 'rgba(255,235,238,0.4)', marginTop: 4 },
+    issueNoteInput: {
+        borderWidth: 1.5, borderColor: Colors.borderControl, borderRadius: Radius.sm,
+        padding: 9, fontFamily: FontFamily.sansRegular, fontSize: 12, color: Colors.textPrimary,
+        minHeight: 46, textAlignVertical: 'top', backgroundColor: Colors.dangerBg, marginTop: 4,
+    },
 });

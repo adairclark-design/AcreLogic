@@ -12,7 +12,8 @@ import {
     View, Text, StyleSheet, TouchableOpacity,
     ScrollView, Animated, Platform,
 } from 'react-native';
-import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
+import { Colors, Elevation, FontFamily, Spacing, Radius, animateTiming, useReducedMotion } from '../theme';
+import { BotanicalIcon } from './ui';
 
 const ACTION_META = {
     SEED: { icon: '🌱', color: '#C8E6C9', text: '#1B5E20', label: 'Seed' },
@@ -57,9 +58,10 @@ function formatDayLabel(iso) {
 }
 
 export default function ActionThisWeekCard({ calendarEntries = [] }) {
+    const reducedMotion = useReducedMotion();
     const [visible, setVisible] = useState(false);
-    const slideAnim = useRef(new Animated.Value(-200)).current;
-    const opacityAnim = useRef(new Animated.Value(0)).current;
+    const slideAnim = useRef(new Animated.Value(reducedMotion ? 0 : -16)).current;
+    const opacityAnim = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
 
     // Filter entries for the next 7 days
     const now = new Date(); now.setHours(0, 0, 0, 0);
@@ -91,32 +93,32 @@ export default function ActionThisWeekCard({ calendarEntries = [] }) {
             return;
         }
         setVisible(true);
-        Animated.parallel([
-            Animated.spring(slideAnim, { toValue: 0, tension: 55, friction: 11, useNativeDriver: true }),
-            Animated.timing(opacityAnim, { toValue: 1, duration: 280, useNativeDriver: true }),
-        ]).start();
-    }, [calendarEntries]);
+        animateTiming(slideAnim, { toValue: 0, duration: 200 }, reducedMotion);
+        animateTiming(opacityAnim, { toValue: 1, duration: 200 }, reducedMotion);
+    }, [calendarEntries, reducedMotion]);
 
     const handleDismiss = () => {
         setDismissedWeek(weekStart);
-        Animated.parallel([
-            Animated.timing(slideAnim, { toValue: -200, duration: 260, useNativeDriver: true }),
-            Animated.timing(opacityAnim, { toValue: 0, duration: 220, useNativeDriver: true }),
-        ]).start(() => setVisible(false));
+        animateTiming(slideAnim, { toValue: -16, duration: 180 }, reducedMotion);
+        animateTiming(opacityAnim, { toValue: 0, duration: 160 }, reducedMotion, () => setVisible(false));
     };
 
     if (!visible || days.length === 0) return null;
 
     return (
         <Animated.View style={[
-            styles.card, Shadows.card,
+            styles.card,
             { opacity: opacityAnim, transform: [{ translateY: slideAnim }] },
         ]}>
             {/* Header */}
             <View style={styles.header}>
-                <Text style={styles.headerTitle}>📅 This Week on the Farm</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <BotanicalIcon name="calendar" size={14} color={Colors.primaryGreen} />
+                    <Text style={styles.headerTitle}>This Week on the Farm</Text>
+                </View>
                 <TouchableOpacity style={styles.dismissBtn} onPress={handleDismiss}>
-                    <Text style={styles.dismissText}>Done ✓</Text>
+                    <BotanicalIcon name="check" size={12} color={Colors.primaryGreen} />
+                    <Text style={styles.dismissText}>Done</Text>
                 </TouchableOpacity>
             </View>
 
@@ -157,24 +159,26 @@ export default function ActionThisWeekCard({ calendarEntries = [] }) {
 
 const styles = StyleSheet.create({
     card: {
-        backgroundColor: Colors.cardBg ?? '#FAFAF7',
+        backgroundColor: Colors.surface,
         borderRadius: Radius.md, marginHorizontal: Spacing.md,
         marginTop: Spacing.sm, overflow: 'hidden',
-        borderWidth: 1, borderColor: 'rgba(45,79,30,0.12)',
+        borderWidth: 1, borderColor: Colors.borderDecorative,
+        ...Elevation.card,
     },
     header: {
         flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
         paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm,
-        borderBottomWidth: 1, borderBottomColor: 'rgba(45,79,30,0.08)',
+        borderBottomWidth: 1, borderBottomColor: Colors.borderDecorative,
+        backgroundColor: Colors.inset,
     },
-    headerTitle: { fontSize: Typography.sm, fontWeight: Typography.bold, color: Colors.primaryGreen },
-    dismissBtn: { paddingVertical: 3, paddingHorizontal: 8, borderRadius: Radius.full, backgroundColor: 'rgba(45,79,30,0.1)' },
-    dismissText: { fontSize: Typography.xs, color: Colors.primaryGreen, fontWeight: Typography.bold },
+    headerTitle: { fontFamily: FontFamily.sansBold, fontSize: 13, color: Colors.primaryGreen },
+    dismissBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4, paddingHorizontal: 10, borderRadius: Radius.full, backgroundColor: Colors.selectedBg, borderWidth: 1, borderColor: Colors.selectedBorder },
+    dismissText: { fontFamily: FontFamily.sansBold, fontSize: 11, color: Colors.primaryGreen },
 
     scrollContent: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, gap: Spacing.sm },
 
-    dayCol: { gap: 5, minWidth: 110, maxWidth: 130 },
-    dayLabel: { fontSize: Typography.xs, fontWeight: Typography.bold, color: Colors.primaryGreen, marginBottom: 2 },
+    dayCol: { gap: 5, minWidth: 116, maxWidth: 140 },
+    dayLabel: { fontFamily: FontFamily.sansBold, fontSize: 11.5, color: Colors.primaryGreen, marginBottom: 2 },
 
     taskPill: {
         flexDirection: 'row', alignItems: 'flex-start', gap: 5,
@@ -182,16 +186,16 @@ const styles = StyleSheet.create({
     },
     taskIcon: { fontSize: 14, marginTop: 1 },
     taskText: { flex: 1, gap: 1 },
-    taskType: { fontSize: 9, fontWeight: '800', letterSpacing: 0.3 },
-    taskCrop: { fontSize: Typography.xs, fontWeight: Typography.semiBold ?? '600', color: Colors.darkText },
-    taskBed: { fontSize: 9, color: Colors.mutedText },
+    taskType: { fontFamily: FontFamily.sansBold, fontSize: 9.5, letterSpacing: 0.3 },
+    taskCrop: { fontFamily: FontFamily.sansSemiBold, fontSize: 12, color: Colors.textPrimary },
+    taskBed: { fontFamily: FontFamily.sansMedium, fontSize: 10, color: Colors.textSecondary },
 
-    moreText: { fontSize: 9, color: Colors.mutedText, fontStyle: 'italic', paddingLeft: 6 },
+    moreText: { fontFamily: FontFamily.sansMedium, fontSize: 10, color: Colors.textSecondary, fontStyle: 'italic', paddingLeft: 6 },
 
     summaryCol: {
-        minWidth: 70, alignItems: 'center', justifyContent: 'center',
+        minWidth: 74, alignItems: 'center', justifyContent: 'center',
         backgroundColor: Colors.primaryGreen, borderRadius: Radius.sm, padding: Spacing.sm,
     },
-    summaryNum: { fontSize: 28, fontWeight: '900', color: Colors.cream, lineHeight: 30 },
-    summaryLabel: { fontSize: 9, color: Colors.warmTan, textAlign: 'center', lineHeight: 13 },
+    summaryNum: { fontFamily: FontFamily.sansBold, fontSize: 28, color: Colors.cream, lineHeight: 30, fontVariant: ['tabular-nums'] },
+    summaryLabel: { fontFamily: FontFamily.sansMedium, fontSize: 10, color: Colors.warmTan, textAlign: 'center', lineHeight: 13 },
 });

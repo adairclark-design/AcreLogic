@@ -9,17 +9,21 @@
  */
 import React, { useEffect, useState, useRef } from 'react';
 import {
-    View, Text, StyleSheet, ScrollView, TouchableOpacity,
+    View, Text, StyleSheet, TouchableOpacity,
     Animated, ActivityIndicator, Platform,
 } from 'react-native';
-import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
+import {
+    Colors, FontFamily, TypeScale, Spacing, Radius, Elevation,
+    DURATION, animateTiming, useReducedMotion,
+} from '../theme';
+import { BotanicalIcon, ActionButton } from '../components/ui';
 import { calculateFarmYield, buildMonthlyForecast } from '../services/yieldCalculator';
 import HomeLogoButton from '../components/HomeLogoButton';
 import GlobalNavBar from '../components/GlobalNavBar';
 
 const MONTH_COLORS = [
-    '#C8E6C9', '#B2EBF2', '#FFF9C4', '#FFCCBC',
-    '#D7CCC8', '#F8BBD0', '#DCEDC8', '#FFE082', '#B3E5FC', '#E1BEE7', '#FFCCBC', '#C8F7C5',
+    '#C9D9C3', '#D4C5AE', '#E5D5AE', '#E2C4B4',
+    '#CBC7BE', '#BED0C2', '#D8DEC1', '#E7D1A4', '#C0D4D8', '#D1C7D6', '#E4C2B3', '#C4D7BF',
 ];
 
 function fmtNum(n) {
@@ -27,6 +31,7 @@ function fmtNum(n) {
 }
 
 export default function HarvestForecastScreen({ navigation, route }) {
+    const reducedMotion = useReducedMotion();
     const { farmProfile = {}, bedSuccessions = {} } = route?.params ?? {};
 
     const [months, setMonths] = useState([]);
@@ -34,7 +39,7 @@ export default function HarvestForecastScreen({ navigation, route }) {
     const [expanded, setExpanded] = useState({});
 
     const fadeAnim = useRef(new Animated.Value(0)).current;
-    const slideAnim = useRef(new Animated.Value(24)).current;
+    const slideAnim = useRef(new Animated.Value(18)).current;
 
     useEffect(() => {
         buildForecast();
@@ -50,14 +55,11 @@ export default function HarvestForecastScreen({ navigation, route }) {
             const allEstimates = Object.values(yieldData.byBed ?? {}).flat();
             const monthData = buildMonthlyForecast(allEstimates);
             setMonths(monthData);
-            // Auto-expand the first month
             if (monthData.length > 0) {
                 setExpanded({ [monthData[0].month_key]: true });
             }
-            Animated.parallel([
-                Animated.timing(fadeAnim, { toValue: 1, duration: 500, useNativeDriver: true }),
-                Animated.spring(slideAnim, { toValue: 0, tension: 55, friction: 10, useNativeDriver: true }),
-            ]).start();
+            animateTiming(fadeAnim, { toValue: 1, duration: DURATION.hero }, reducedMotion);
+            animateTiming(slideAnim, { toValue: 0, duration: DURATION.hero }, reducedMotion);
         } catch (e) {
             console.error('[HarvestForecast]', e);
         } finally {
@@ -76,8 +78,13 @@ export default function HarvestForecastScreen({ navigation, route }) {
             <GlobalNavBar navigation={navigation} farmProfile={farmProfile} planId={route?.params?.planId ?? farmProfile?.planId ?? null} activeRoute="YieldSummary" />
             {/* Header */}
             <View style={styles.header}>
-                <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-                    <Text style={styles.backArrow}>‹</Text>
+                <TouchableOpacity
+                    style={styles.backBtn}
+                    onPress={() => navigation.goBack()}
+                    accessibilityRole="button"
+                    accessibilityLabel="Go back"
+                >
+                    <BotanicalIcon name="chevron-left" size={22} color={Colors.cream} />
                 </TouchableOpacity>
                 <HomeLogoButton navigation={navigation} />
                 <View style={styles.headerText}>
@@ -93,12 +100,18 @@ export default function HarvestForecastScreen({ navigation, route }) {
                 </View>
             ) : months.length === 0 ? (
                 <View style={styles.centerView}>
-                    <Text style={styles.emptyIcon}>🌱</Text>
+                    <View style={styles.emptyIconWrap}>
+                        <BotanicalIcon name="sun" size={28} color={Colors.primaryGreen} />
+                    </View>
                     <Text style={styles.emptyTitle}>No harvest data yet</Text>
                     <Text style={styles.emptySubtitle}>Assign crops to beds to see your season forecast</Text>
-                    <TouchableOpacity style={styles.backLink} onPress={() => navigation.goBack()}>
-                        <Text style={styles.backLinkText}>← Back to Workspace</Text>
-                    </TouchableOpacity>
+                    <ActionButton
+                        label="Back to Workspace"
+                        icon="arrow-left"
+                        variant="secondary"
+                        onPress={() => navigation.goBack()}
+                        style={styles.backLink}
+                    />
                 </View>
             ) : (
                 <Animated.ScrollView
@@ -109,21 +122,21 @@ export default function HarvestForecastScreen({ navigation, route }) {
                     contentContainerStyle={styles.scrollContent}
                     showsVerticalScrollIndicator={false}
                 >
-                    {/* Season summary pills */}
-                    <View style={[styles.seasonCard, Shadows.card]}>
+                    {/* Season summary card */}
+                    <View style={styles.seasonCard}>
                         <Text style={styles.seasonCardLabel}>FULL SEASON TOTAL</Text>
                         <Text style={styles.seasonRevenue}>${fmtNum(totalSeasonRevenue)}</Text>
                         <View style={styles.seasonPills}>
                             <View style={styles.pill}>
-                                <Text style={styles.pillIcon}>📦</Text>
+                                <BotanicalIcon name="package" size={13} color={Colors.warmTan} />
                                 <Text style={styles.pillText}>{fmtNum(totalSeasonLbs)} lbs</Text>
                             </View>
                             <View style={styles.pill}>
-                                <Text style={styles.pillIcon}>📅</Text>
+                                <BotanicalIcon name="calendar" size={13} color={Colors.warmTan} />
                                 <Text style={styles.pillText}>{months.length} active months</Text>
                             </View>
                             <View style={styles.pill}>
-                                <Text style={styles.pillIcon}>🔪</Text>
+                                <BotanicalIcon name="scissors" size={13} color={Colors.warmTan} />
                                 <Text style={styles.pillText}>{months.reduce((s, m) => s + m.harvest_count, 0)} harvests</Text>
                             </View>
                         </View>
@@ -131,7 +144,7 @@ export default function HarvestForecastScreen({ navigation, route }) {
 
                     {/* Revenue bar chart */}
                     <Text style={styles.sectionTitle}>Revenue Timeline</Text>
-                    <View style={[styles.chartCard, Shadows.card]}>
+                    <View style={styles.chartCard}>
                         {months.map((m, i) => {
                             const barPct = (m.total_revenue / maxRevenue) * 100;
                             return (
@@ -150,12 +163,12 @@ export default function HarvestForecastScreen({ navigation, route }) {
                     {/* Month-by-month breakdown */}
                     <Text style={styles.sectionTitle}>Month by Month</Text>
                     {months.map((m, i) => (
-                        <View key={m.month_key} style={[styles.monthCard, Shadows.card]}>
-                            {/* Month header */}
+                        <View key={m.month_key} style={styles.monthCard}>
                             <TouchableOpacity
                                 style={styles.monthHeader}
                                 onPress={() => toggle(m.month_key)}
                                 activeOpacity={0.8}
+                                accessibilityRole="button"
                             >
                                 <View style={[styles.monthBadge, { backgroundColor: MONTH_COLORS[i % MONTH_COLORS.length] }]}>
                                     <Text style={styles.monthBadgeText}>{m.month_label.split(' ')[0]}</Text>
@@ -167,10 +180,13 @@ export default function HarvestForecastScreen({ navigation, route }) {
                                 <View style={styles.monthRevenue}>
                                     <Text style={styles.monthRevenueAmount}>${fmtNum(m.total_revenue)}</Text>
                                 </View>
-                                <Text style={styles.chevron}>{expanded[m.month_key] ? '▲' : '▼'}</Text>
+                                <BotanicalIcon
+                                    name={expanded[m.month_key] ? 'chevron-up' : 'chevron-down'}
+                                    size={16}
+                                    color={Colors.textSecondary}
+                                />
                             </TouchableOpacity>
 
-                            {/* Expanded crop breakdown */}
                             {expanded[m.month_key] && (
                                 <View style={styles.monthBody}>
                                     {m.crop_breakdown.map((crop, ci) => (
@@ -183,7 +199,6 @@ export default function HarvestForecastScreen({ navigation, route }) {
                                         </View>
                                     ))}
 
-                                    {/* Active weeks this month */}
                                     <View style={styles.weeksRow}>
                                         {m.weeks.map((w, wi) => (
                                             <View key={wi} style={[
@@ -209,73 +224,165 @@ export default function HarvestForecastScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F0EDE6' },
+    container: { flex: 1, backgroundColor: Colors.canvas },
 
     header: {
         flexDirection: 'row', alignItems: 'center',
-        paddingTop: 56, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.md,
-        backgroundColor: Colors.primaryGreen, gap: Spacing.sm,
+        paddingTop: Platform.OS === 'ios' ? 54 : 16,
+        paddingHorizontal: Spacing.lg, paddingBottom: Spacing.md,
+        backgroundColor: Colors.deepForest, gap: Spacing.sm,
     },
-    backBtn: { padding: 4 },
-    backArrow: { fontSize: 28, color: Colors.cream, lineHeight: 30 },
+    backBtn: {
+        width: 40, height: 40, borderRadius: 20,
+        alignItems: 'center', justifyContent: 'center',
+        backgroundColor: 'rgba(245,245,220,0.12)',
+        borderWidth: 1, borderColor: 'rgba(245,245,220,0.2)',
+    },
     headerText: { flex: 1, gap: 2 },
-    stepLabel: { fontSize: Typography.xs, fontWeight: Typography.bold, color: Colors.warmTan, letterSpacing: 2 },
-    heading: { fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.cream },
+    stepLabel: { ...TypeScale.eyebrow, fontSize: 10, color: Colors.warmTan },
+    heading: { fontFamily: FontFamily.display, fontSize: 24, lineHeight: 30, color: Colors.cream },
 
     centerView: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 12 },
-    loadingText: { color: Colors.mutedText, fontSize: Typography.sm },
-    emptyIcon: { fontSize: 48 },
-    emptyTitle: { fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.primaryGreen },
-    emptySubtitle: { fontSize: Typography.sm, color: Colors.mutedText, textAlign: 'center' },
+    loadingText: { fontFamily: FontFamily.sansMedium, color: Colors.textSecondary, fontSize: 14 },
+    emptyIconWrap: {
+        width: 58, height: 58, borderRadius: 29,
+        backgroundColor: Colors.selectedBg,
+        alignItems: 'center', justifyContent: 'center',
+        borderWidth: 1, borderColor: Colors.borderDecorative,
+    },
+    emptyTitle: { fontFamily: FontFamily.display, fontSize: 24, color: Colors.primaryGreen },
+    emptySubtitle: { fontFamily: FontFamily.sansRegular, fontSize: 14, color: Colors.textSecondary, textAlign: 'center' },
     backLink: { marginTop: 8 },
-    backLinkText: { color: Colors.primaryGreen, fontWeight: Typography.bold },
 
     scrollContent: { padding: Spacing.lg, gap: Spacing.md, paddingBottom: 40 },
-    sectionTitle: { fontSize: Typography.sm, fontWeight: Typography.bold, color: Colors.primaryGreen, letterSpacing: 0.5, marginBottom: -4 },
+    sectionTitle: {
+        fontFamily: FontFamily.sansBold,
+        fontSize: 17,
+        color: Colors.textPrimary,
+        marginBottom: -4,
+    },
 
     // Season summary
     seasonCard: {
-        backgroundColor: Colors.primaryGreen, borderRadius: Radius.md,
-        padding: Spacing.lg, gap: 6, alignItems: 'center',
+        backgroundColor: Colors.primaryGreen,
+        borderRadius: Radius.lg,
+        padding: Spacing.lg,
+        gap: 8,
+        alignItems: 'center',
+        borderWidth: 1,
+        borderColor: Colors.deepForest,
+        ...Elevation.card,
     },
-    seasonCardLabel: { fontSize: 9, letterSpacing: 2, color: Colors.warmTan, fontWeight: Typography.bold },
-    seasonRevenue: { fontSize: 36, fontWeight: '900', color: Colors.cream, letterSpacing: -1 },
+    seasonCardLabel: { ...TypeScale.eyebrow, color: Colors.warmTan },
+    seasonRevenue: {
+        fontFamily: FontFamily.display,
+        fontSize: 40,
+        lineHeight: 46,
+        color: Colors.cream,
+        fontVariant: ['tabular-nums'],
+    },
     seasonPills: { flexDirection: 'row', gap: Spacing.sm, flexWrap: 'wrap', justifyContent: 'center' },
-    pill: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(255,255,255,0.15)', paddingVertical: 5, paddingHorizontal: 10, borderRadius: Radius.full },
-    pillIcon: { fontSize: 12 },
-    pillText: { fontSize: Typography.xs, color: Colors.cream, fontWeight: Typography.medium },
+    pill: {
+        flexDirection: 'row', alignItems: 'center', gap: 6,
+        backgroundColor: 'rgba(245,245,220,0.14)',
+        paddingVertical: 6, paddingHorizontal: 12,
+        borderRadius: Radius.full,
+    },
+    pillText: {
+        fontFamily: FontFamily.sansMedium,
+        fontSize: 12,
+        color: Colors.cream,
+        fontVariant: ['tabular-nums'],
+    },
 
     // Revenue bar chart
-    chartCard: { backgroundColor: Colors.cardBg ?? '#FAFAF7', borderRadius: Radius.md, padding: Spacing.md, gap: 8 },
-    chartRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    chartLabel: { width: 36, fontSize: Typography.xs, color: Colors.mutedText, fontWeight: Typography.medium },
-    chartTrack: { flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(45,79,30,0.06)', borderRadius: 4, overflow: 'hidden', height: 22 },
+    chartCard: {
+        backgroundColor: Colors.surface,
+        borderRadius: Radius.md,
+        padding: Spacing.md,
+        gap: 8,
+        borderWidth: 1,
+        borderColor: Colors.borderDecorative,
+        ...Elevation.card,
+    },
+    chartRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    chartLabel: {
+        width: 40,
+        fontFamily: FontFamily.sansSemiBold,
+        fontSize: 12,
+        color: Colors.textSecondary,
+    },
+    chartTrack: {
+        flex: 1, flexDirection: 'row', alignItems: 'center',
+        backgroundColor: Colors.inset,
+        borderRadius: 4, overflow: 'hidden', height: 24,
+    },
     chartBar: { height: '100%', borderRadius: 4, minWidth: 4 },
-    chartValue: { position: 'absolute', right: 4, fontSize: 9, fontWeight: Typography.bold, color: Colors.primaryGreen },
-    chartLbs: { width: 52, fontSize: 9, color: Colors.mutedText, textAlign: 'right' },
+    chartValue: {
+        position: 'absolute', right: 6,
+        fontFamily: FontFamily.sansBold,
+        fontSize: 11,
+        color: Colors.textPrimary,
+        fontVariant: ['tabular-nums'],
+    },
+    chartLbs: {
+        width: 58,
+        fontFamily: FontFamily.sansMedium,
+        fontSize: 11,
+        color: Colors.textSecondary,
+        textAlign: 'right',
+        fontVariant: ['tabular-nums'],
+    },
 
     // Month cards
-    monthCard: { backgroundColor: Colors.cardBg ?? '#FAFAF7', borderRadius: Radius.md, overflow: 'hidden' },
+    monthCard: {
+        backgroundColor: Colors.surface,
+        borderRadius: Radius.md,
+        overflow: 'hidden',
+        borderWidth: 1,
+        borderColor: Colors.borderDecorative,
+        ...Elevation.card,
+    },
     monthHeader: { flexDirection: 'row', alignItems: 'center', padding: Spacing.md, gap: Spacing.sm },
-    monthBadge: { width: 42, height: 42, borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center' },
-    monthBadgeText: { fontSize: Typography.sm, fontWeight: Typography.bold, color: '#2C3E50' },
+    monthBadge: { width: 44, height: 44, borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center' },
+    monthBadgeText: { fontFamily: FontFamily.sansBold, fontSize: 12, color: Colors.textPrimary },
     monthHeaderMid: { flex: 1, gap: 2 },
-    monthLabel: { fontSize: Typography.sm, fontWeight: Typography.bold, color: Colors.primaryGreen },
-    monthStat: { fontSize: Typography.xs, color: Colors.mutedText },
-    monthRevenue: { alignItems: 'flex-end' },
-    monthRevenueAmount: { fontSize: Typography.md, fontWeight: '800', color: Colors.burntOrange },
-    chevron: { fontSize: Typography.xs, color: Colors.mutedText, width: 14, textAlign: 'center' },
+    monthLabel: { fontFamily: FontFamily.sansBold, fontSize: 15, color: Colors.primaryGreen },
+    monthStat: { fontFamily: FontFamily.sansMedium, fontSize: 12, color: Colors.textSecondary, fontVariant: ['tabular-nums'] },
+    monthRevenue: { alignItems: 'flex-end', marginRight: 4 },
+    monthRevenueAmount: { fontFamily: FontFamily.sansBold, fontSize: 17, color: Colors.accentText, fontVariant: ['tabular-nums'] },
 
-    monthBody: { paddingHorizontal: Spacing.md, paddingBottom: Spacing.md, gap: Spacing.sm, borderTopWidth: 1, borderTopColor: 'rgba(45,79,30,0.08)' },
-    cropBreakdownRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 5, gap: 4 },
-    cropBreakdownName: { flex: 1, fontSize: Typography.xs, fontWeight: Typography.semiBold, color: Colors.primaryGreen },
-    cropBreakdownLbs: { fontSize: Typography.xs, fontWeight: Typography.bold, color: Colors.burntOrange, width: 60, textAlign: 'right' },
-    cropBreakdownCuts: { fontSize: Typography.xs, color: Colors.mutedText, width: 64, textAlign: 'right' },
+    monthBody: {
+        paddingHorizontal: Spacing.md, paddingBottom: Spacing.md, gap: Spacing.sm,
+        borderTopWidth: 1, borderTopColor: Colors.borderDecorative,
+        backgroundColor: Colors.inset,
+    },
+    cropBreakdownRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6, gap: 6 },
+    cropBreakdownName: { flex: 1, fontFamily: FontFamily.sansSemiBold, fontSize: 13, color: Colors.primaryGreen },
+    cropBreakdownLbs: {
+        fontFamily: FontFamily.sansBold,
+        fontSize: 12,
+        color: Colors.accentText,
+        width: 68,
+        textAlign: 'right',
+        fontVariant: ['tabular-nums'],
+    },
+    cropBreakdownCuts: {
+        fontFamily: FontFamily.sansMedium,
+        fontSize: 12,
+        color: Colors.textSecondary,
+        width: 72,
+        textAlign: 'right',
+        fontVariant: ['tabular-nums'],
+    },
 
     weeksRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
-    weekPill: { paddingVertical: 4, paddingHorizontal: 8, borderRadius: Radius.full, backgroundColor: '#F5F5F5', borderWidth: 1, borderColor: '#E0E0E0', alignItems: 'center' },
-    weekPillFull: { backgroundColor: '#C8E6C9', borderColor: '#A5D6A7' },
-    weekPillGood: { backgroundColor: '#FFF9C4', borderColor: '#FFF176' },
-    weekPillLabel: { fontSize: 9, fontWeight: Typography.bold, color: '#2C3E50' },
-    weekPillCrops: { fontSize: 8, color: Colors.mutedText },
+    weekPill: {
+        paddingVertical: 5, paddingHorizontal: 10, borderRadius: Radius.full,
+        backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.borderDecorative, alignItems: 'center',
+    },
+    weekPillFull: { backgroundColor: Colors.successBg, borderColor: Colors.successText },
+    weekPillGood: { backgroundColor: Colors.warningBg, borderColor: Colors.warningText },
+    weekPillLabel: { fontFamily: FontFamily.sansBold, fontSize: 10, color: Colors.textPrimary, fontVariant: ['tabular-nums'] },
+    weekPillCrops: { fontFamily: FontFamily.sansMedium, fontSize: 9, color: Colors.textSecondary, fontVariant: ['tabular-nums'] },
 });

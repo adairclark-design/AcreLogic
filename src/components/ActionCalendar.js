@@ -37,7 +37,7 @@
  */
 import React from 'react';
 import { View, Text, ScrollView, StyleSheet, Platform } from 'react-native';
-import { Colors, Typography, Spacing, Radius } from '../theme';
+import { Colors, FontFamily, Typography, Spacing, Radius } from '../theme';
 
 // ─── Event type config ────────────────────────────────────────────────────────
 const EVENT_TYPES = {
@@ -841,17 +841,17 @@ const styles = StyleSheet.create({
     },
     emptyEmoji:  { fontSize: 48, marginBottom: 16 },
     emptyTitle: {
-        fontSize: Typography.lg, fontWeight: Typography.bold,
+        fontFamily: FontFamily.display, fontSize: Typography.lg,
         color: Colors.primaryGreen, textAlign: 'center', marginBottom: 10,
     },
     emptySub: {
-        fontSize: Typography.sm, color: Colors.mutedText,
+        fontFamily: FontFamily.sansRegular, fontSize: Typography.sm, color: Colors.textSecondary,
         textAlign: 'center', lineHeight: 20,
     },
 
     footer:     { paddingTop: Spacing.md, paddingBottom: Spacing.sm },
     footerText: {
-        fontSize: Typography.xs, color: Colors.mutedText,
+        fontFamily: FontFamily.sansMedium, fontSize: Typography.xs, color: Colors.textSecondary,
         textAlign: 'center', fontStyle: 'italic',
     },
 });

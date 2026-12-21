@@ -16,38 +16,37 @@ import {
     TextInput, ScrollView, ActivityIndicator,
     Animated, Platform,
 } from 'react-native';
-import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
+import { Colors, Elevation, FontFamily, Spacing, Radius, animateTiming, useReducedMotion } from '../theme';
+import { BotanicalIcon } from './ui';
 import { fetchFarmProfile } from '../services/climateService';
 
 // ─── Site Profile Card (mirrors LocationScreen.js) ───────────────────────────
 function SiteProfileCard({ profile }) {
-    const slideAnim = useRef(new Animated.Value(24)).current;
-    const fadeAnim  = useRef(new Animated.Value(0)).current;
+    const reducedMotion = useReducedMotion();
+    const slideAnim = useRef(new Animated.Value(reducedMotion ? 0 : 12)).current;
+    const fadeAnim  = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
 
     React.useEffect(() => {
-        Animated.parallel([
-            Animated.timing(fadeAnim,  { toValue: 1, duration: 400, useNativeDriver: true }),
-            Animated.spring(slideAnim, { toValue: 0, tension: 55, friction: 9, useNativeDriver: true }),
-        ]).start();
-    }, []);
+        animateTiming(fadeAnim, { toValue: 1, duration: 200 }, reducedMotion);
+        animateTiming(slideAnim, { toValue: 0, duration: 200 }, reducedMotion);
+    }, [reducedMotion]);
 
     const rows = [
-        { label: 'USDA Zone',        value: profile.usda_zone   ? `Zone ${profile.usda_zone.toUpperCase()}` : '--', icon: '🌡️' },
-        { label: 'Last Frost',        value: profile.last_frost_date  ?? '--', icon: '❄️' },
-        { label: 'First Frost',       value: profile.first_frost_date ?? '--', icon: '🍂' },
-        { label: 'Frost-Free Days',   value: profile.frost_free_days  ? `${profile.frost_free_days} days` : '--', icon: '☀️' },
+        { label: 'USDA Zone',        value: profile.usda_zone   ? `Zone ${profile.usda_zone.toUpperCase()}` : '--', icon: 'thermometer' },
+        { label: 'Last Frost',        value: profile.last_frost_date  ?? '--', icon: 'cloud-snow' },
+        { label: 'First Frost',       value: profile.first_frost_date ?? '--', icon: 'wind' },
+        { label: 'Frost-Free Days',   value: profile.frost_free_days  ? `${profile.frost_free_days} days` : '--', icon: 'sun' },
     ];
 
     return (
         <Animated.View
             style={[
                 ls.profileCard,
-                Shadows.card,
                 { opacity: fadeAnim, transform: [{ translateY: slideAnim }] },
             ]}
         >
             <View style={ls.profileCardHeader}>
-                <View style={ls.profilePulse} />
+                <BotanicalIcon name="map-pin" size={15} color={Colors.warmTan} />
                 <Text style={ls.profileCardTitle}>Site Profile</Text>
                 <Text style={ls.profileCardSubtitle} numberOfLines={1}>
                     {profile.address ?? profile.city ?? ''}
@@ -56,7 +55,7 @@ function SiteProfileCard({ profile }) {
             {rows.map((row, i) => (
                 <View key={i} style={[ls.profileRow, i < rows.length - 1 && ls.profileRowBorder]}>
                     <View style={ls.profileRowLeft}>
-                        <Text style={ls.profileIcon}>{row.icon}</Text>
+                        <BotanicalIcon name={row.icon} size={14} color={Colors.textSecondary} />
                         <Text style={ls.profileLabel}>{row.label}</Text>
                     </View>
                     <Text style={ls.profileValue}>{row.value}</Text>
@@ -119,8 +118,8 @@ export default function LocationStep({
             </View>
 
             {/* Address input */}
-            <View style={[ls.inputWrapper, inputFocused && ls.inputWrapperFocused, Shadows.card]}>
-                <Text style={ls.inputIcon}>🔍</Text>
+            <View style={[ls.inputWrapper, inputFocused && ls.inputWrapperFocused]}>
+                <BotanicalIcon name="map-pin" size={16} color={inputFocused ? Colors.primaryGreen : Colors.textSecondary} />
                 <TextInput
                     style={ls.input}
                     placeholder="Enter zip code or city, state"
@@ -261,11 +260,12 @@ const ls = StyleSheet.create({
 
     // Site profile card
     profileCard: {
-        backgroundColor: Colors.cardBg ?? '#FAFAF7',
+        backgroundColor: Colors.surface,
         borderRadius: Radius.lg,
         overflow: 'hidden',
         borderWidth: 1,
-        borderColor: 'rgba(45,79,30,0.15)',
+        borderColor: Colors.borderDecorative,
+        ...Elevation.card,
     },
     profileCardHeader: {
         backgroundColor: Colors.primaryGreen,
@@ -274,16 +274,16 @@ const ls = StyleSheet.create({
         alignItems: 'center',
         gap: Spacing.sm,
     },
-    profilePulse: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#7DFF6B' },
     profileCardTitle: {
+        fontFamily: FontFamily.sansBold,
         color: Colors.cream,
-        fontSize: Typography.md,
-        fontWeight: Typography.bold,
-        letterSpacing: 1,
+        fontSize: 15,
+        letterSpacing: 0.4,
     },
     profileCardSubtitle: {
-        color: Colors.warmTan ?? '#D4B896',
-        fontSize: Typography.sm,
+        fontFamily: FontFamily.sansMedium,
+        color: Colors.warmTan,
+        fontSize: 12,
         marginLeft: 'auto',
         maxWidth: 180,
     },
@@ -295,12 +295,11 @@ const ls = StyleSheet.create({
     },
     profileRowBorder: {
         borderBottomWidth: 1,
-        borderBottomColor: 'rgba(45,79,30,0.08)',
+        borderBottomColor: Colors.borderDecorative,
     },
     profileRowLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-    profileIcon: { fontSize: 15 },
-    profileLabel: { fontSize: Typography.sm, color: Colors.mutedText },
-    profileValue: { fontSize: Typography.sm, fontWeight: Typography.semiBold, color: Colors.primaryGreen },
+    profileLabel: { fontFamily: FontFamily.sansMedium, fontSize: 13.5, color: Colors.textSecondary },
+    profileValue: { fontFamily: FontFamily.sansSemiBold, fontSize: 13.5, color: Colors.primaryGreen, fontVariant: ['tabular-nums'] },
 
     // Continue
     continueBtn: {

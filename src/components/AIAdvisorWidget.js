@@ -12,13 +12,11 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
     View, Text, StyleSheet, TouchableOpacity, TextInput, Animated,
     ScrollView, ActivityIndicator, KeyboardAvoidingView, Platform,
-    Dimensions,
+    useWindowDimensions,
 } from 'react-native';
-import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
+import { Colors, Elevation, FontFamily, Spacing, Radius, animateTiming, useReducedMotion } from '../theme';
+import { BotanicalIcon } from './ui';
 import { askAdvisor, getStarterQuestions, askAdvisorWithImage } from '../services/aiAdvisorService';
-
-const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
-const PANEL_W = Math.min(SCREEN_W * 0.88, 400);
 
 // ─── Message Bubble ───────────────────────────────────────────────────────────
 const MessageBubble = ({ message }) => {
@@ -72,6 +70,9 @@ const TypingIndicator = () => {
 
 // ─── Main Widget ──────────────────────────────────────────────────────────────
 export default function AIAdvisorWidget({ farmProfile = {}, selectedCrops = [], bedSuccessions = {} }) {
+    const { width: screenW, height: screenH } = useWindowDimensions();
+    const reducedMotion = useReducedMotion();
+    const panelW = Math.min(screenW * 0.9, 400);
     const [isOpen, setIsOpen] = useState(false);
     const [messages, setMessages] = useState([]);
     const [input, setInput] = useState('');
@@ -112,17 +113,13 @@ export default function AIAdvisorWidget({ farmProfile = {}, selectedCrops = [], 
                 }]);
             }, 300);
         }
-        Animated.parallel([
-            Animated.spring(panelAnim, { toValue: 1, tension: 65, friction: 11, useNativeDriver: true }),
-            Animated.timing(fabAnim, { toValue: 0, duration: 200, useNativeDriver: true }),
-        ]).start();
+        animateTiming(panelAnim, { toValue: 1, duration: 200 }, reducedMotion);
+        animateTiming(fabAnim, { toValue: 0, duration: 160 }, reducedMotion);
     };
 
     const closePanel = () => {
-        Animated.parallel([
-            Animated.timing(panelAnim, { toValue: 0, duration: 220, useNativeDriver: true }),
-            Animated.timing(fabAnim, { toValue: 1, duration: 250, delay: 150, useNativeDriver: true }),
-        ]).start(() => setIsOpen(false));
+        animateTiming(panelAnim, { toValue: 0, duration: 180 }, reducedMotion);
+        animateTiming(fabAnim, { toValue: 1, duration: 180 }, reducedMotion, () => setIsOpen(false));
     };
 
     const sendMessage = useCallback(async (text) => {
@@ -208,8 +205,8 @@ export default function AIAdvisorWidget({ farmProfile = {}, selectedCrops = [], 
             {/* ── Chat Panel ── */}
             {isOpen && (
                 <Animated.View style={[
-                    styles.panel, Shadows.card,
-                    { opacity: panelAnim, transform: [{ translateY: panelTranslateY }] },
+                    styles.panel,
+                    { width: panelW, maxHeight: screenH * 0.65, opacity: panelAnim, transform: [{ translateY: panelTranslateY }] },
                 ]}>
                     {/* Header */}
                     <View style={styles.panelHeader}>
@@ -309,11 +306,11 @@ export default function AIAdvisorWidget({ farmProfile = {}, selectedCrops = [], 
             {/* ── FAB ── */}
             <Animated.View style={[styles.fab, { opacity: fabAnim, transform: [{ scale: fabAnim }] }]}>
                 <TouchableOpacity
-                    style={[styles.fabButton, Shadows.button]}
+                    style={styles.fabButton}
                     onPress={openPanel}
-                    activeOpacity={0.85}
+                    activeOpacity={0.88}
                 >
-                    <Text style={styles.fabIcon}>🌱</Text>
+                    <BotanicalIcon name="message-circle" size={18} color={Colors.cream} />
                     <Text style={styles.fabLabel}>Ask Max</Text>
                 </TouchableOpacity>
             </Animated.View>
@@ -334,31 +331,30 @@ const styles = StyleSheet.create({
 
     // ── Panel ──────────────────────────────────────────────────────────────────
     panel: {
-        width: PANEL_W,
-        maxHeight: SCREEN_H * 0.65,
-        backgroundColor: Colors.cream,
+        backgroundColor: Colors.surface,
         borderRadius: Radius.xl,
         overflow: 'hidden',
         marginBottom: Spacing.sm,
         borderWidth: 1,
-        borderColor: 'rgba(45,79,30,0.12)',
+        borderColor: Colors.borderDecorative,
+        ...Elevation.modal,
     },
     panelHeader: {
         flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-        backgroundColor: Colors.primaryGreen,
-        paddingVertical: Spacing.sm, paddingHorizontal: Spacing.md,
+        backgroundColor: Colors.deepForest,
+        paddingVertical: Spacing.sm + 2, paddingHorizontal: Spacing.md,
     },
     panelHeaderLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
     panelAvatar: {
         width: 34, height: 34, borderRadius: 17,
-        backgroundColor: 'rgba(255,255,255,0.15)',
+        backgroundColor: 'rgba(245,245,220,0.14)',
         alignItems: 'center', justifyContent: 'center',
     },
     panelAvatarText: { fontSize: 18 },
-    panelName: { fontSize: Typography.sm, fontWeight: Typography.bold, color: Colors.cream },
-    panelSubtitle: { fontSize: 10, color: 'rgba(245,240,225,0.75)' },
+    panelName: { fontFamily: FontFamily.sansBold, fontSize: 14, color: Colors.cream },
+    panelSubtitle: { fontFamily: FontFamily.sansRegular, fontSize: 11, color: Colors.warmTan },
     closeBtn: { padding: 6 },
-    closeBtnText: { color: Colors.cream, fontSize: Typography.sm, opacity: 0.8 },
+    closeBtnText: { color: Colors.cream, fontSize: 14, opacity: 0.9 },
 
     // ── Messages ───────────────────────────────────────────────────────────────
     messages: { flex: 1 },
@@ -366,10 +362,10 @@ const styles = StyleSheet.create({
     bubbleRow: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.xs },
     bubbleRowUser: { justifyContent: 'flex-end' },
     avatarLabel: { fontSize: 18, marginBottom: 2 },
-    bubble: { maxWidth: PANEL_W * 0.72, borderRadius: 16, padding: Spacing.sm },
-    bubbleMax: { backgroundColor: 'white', borderWidth: 1, borderColor: 'rgba(45,79,30,0.1)' },
+    bubble: { maxWidth: '78%', borderRadius: 16, padding: Spacing.sm + 2 },
+    bubbleMax: { backgroundColor: Colors.canvas, borderWidth: 1, borderColor: Colors.borderDecorative },
     bubbleUser: { backgroundColor: Colors.primaryGreen },
-    bubbleText: { fontSize: Typography.sm, color: Colors.darkText, lineHeight: 20 },
+    bubbleText: { fontFamily: FontFamily.sansRegular, fontSize: 13.5, color: Colors.textPrimary, lineHeight: 20 },
     bubbleTextUser: { color: Colors.cream },
 
     // ── Typing ─────────────────────────────────────────────────────────────────
@@ -379,23 +375,24 @@ const styles = StyleSheet.create({
     // ── Starters ───────────────────────────────────────────────────────────────
     starters: { gap: 6, marginTop: Spacing.xs },
     starterChip: {
-        backgroundColor: 'white', borderRadius: Radius.md,
-        paddingVertical: 8, paddingHorizontal: Spacing.sm,
-        borderWidth: 1, borderColor: 'rgba(45,79,30,0.15)',
+        backgroundColor: Colors.canvas, borderRadius: Radius.md,
+        paddingVertical: 8, paddingHorizontal: Spacing.sm + 2,
+        borderWidth: 1, borderColor: Colors.borderDecorative,
     },
-    starterText: { fontSize: Typography.xs, color: Colors.primaryGreen, fontWeight: Typography.medium },
+    starterText: { fontFamily: FontFamily.sansMedium, fontSize: 12, color: Colors.primaryGreen },
 
     // ── Input ──────────────────────────────────────────────────────────────────
     inputRow: {
         flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.xs,
-        borderTopWidth: 1, borderTopColor: 'rgba(45,79,30,0.1)',
+        borderTopWidth: 1, borderTopColor: Colors.borderDecorative,
         padding: Spacing.sm,
+        backgroundColor: Colors.surface,
     },
     input: {
-        flex: 1, fontSize: Typography.sm, color: Colors.darkText,
-        backgroundColor: 'white', borderRadius: Radius.md,
-        paddingHorizontal: Spacing.sm, paddingVertical: 8,
-        maxHeight: 80, borderWidth: 1, borderColor: 'rgba(45,79,30,0.15)',
+        flex: 1, fontFamily: FontFamily.sansRegular, fontSize: 13.5, color: Colors.textPrimary,
+        backgroundColor: '#FFFFFF', borderRadius: Radius.md,
+        paddingHorizontal: Spacing.sm + 2, paddingVertical: 8,
+        maxHeight: 80, borderWidth: 1, borderColor: Colors.borderControl,
     },
     sendBtn: {
         width: 36, height: 36, borderRadius: 18,
@@ -405,22 +402,22 @@ const styles = StyleSheet.create({
     sendBtnDisabled: { opacity: 0.4 },
     cameraBtn: {
         width: 36, height: 36, borderRadius: 18,
-        backgroundColor: 'rgba(45,79,30,0.12)',
+        backgroundColor: Colors.inset,
         alignItems: 'center', justifyContent: 'center',
-        borderWidth: 1.5, borderColor: 'rgba(45,79,30,0.2)',
+        borderWidth: 1, borderColor: Colors.borderDecorative,
     },
     cameraBtnText: { fontSize: 18 },
-    sendBtnText: { color: Colors.cream, fontSize: 18, fontWeight: Typography.bold },
+    sendBtnText: { color: Colors.cream, fontSize: 16, fontFamily: FontFamily.sansBold },
 
     // ── FAB ───────────────────────────────────────────────────────────────────
     fab: {},
     fabButton: {
-        flexDirection: 'row', alignItems: 'center', gap: 6,
-        backgroundColor: Colors.primaryGreen,
+        flexDirection: 'row', alignItems: 'center', gap: 7,
+        backgroundColor: Colors.deepForest,
         paddingVertical: 12, paddingHorizontal: 18,
         borderRadius: 30,
-        borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.15)',
+        borderWidth: 1, borderColor: 'rgba(210,180,140,0.3)',
+        ...Elevation.lifted,
     },
-    fabIcon: { fontSize: 20 },
-    fabLabel: { color: Colors.cream, fontSize: Typography.sm, fontWeight: Typography.bold, letterSpacing: 0.5 },
+    fabLabel: { fontFamily: FontFamily.sansBold, color: Colors.cream, fontSize: 13.5, letterSpacing: 0.3 },
 });

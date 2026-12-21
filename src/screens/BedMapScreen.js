@@ -10,9 +10,10 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
     View, Text, StyleSheet, TouchableOpacity, ScrollView,
-    Animated, Platform, ActivityIndicator, useWindowDimensions, Dimensions, Image as RNImage,
+    Animated, Platform, ActivityIndicator, useWindowDimensions, Image as RNImage,
 } from 'react-native';
-import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
+import { Colors, Typography, FontFamily, TypeScale, Spacing, Radius, Elevation, NATIVE_DRIVER } from '../theme';
+import { BotanicalIcon } from '../components/ui';
 import CROP_IMAGES from '../data/cropImages';
 import { getCropsForWindow } from '../services/database';
 import { loadRotationHistory, loadBlockBeds, saveBlockBeds, saveBedSuccessions } from '../services/persistence';
@@ -21,8 +22,6 @@ import { resolveCropId } from '../services/cropCatalog';
 import BedNoteModal from '../components/BedNoteModal';
 import HomeLogoButton from '../components/HomeLogoButton';
 
-// SCREEN_W still used for crop card sizing
-const SCREEN_W = Dimensions.get('window').width;
 const HEADER_H = 130; // approx header + status bar height in px
 const TRAY_H = 160; // approximate crop palette tray height
 
@@ -241,7 +240,7 @@ export default function BedMapScreen({ navigation, route }) {
         }
         Animated.spring(trayAnim, {
             toValue: 0, tension: 55, friction: 11,
-            useNativeDriver: Platform.OS !== 'web',  // useNativeDriver unsupported on web
+            useNativeDriver: NATIVE_DRIVER,
         }).start();
     }, []);
 
@@ -264,9 +263,9 @@ export default function BedMapScreen({ navigation, route }) {
     const flashStatus = (msg) => {
         setStatusMsg(msg);
         Animated.sequence([
-            Animated.timing(statusOpacity, { toValue: 1, duration: 0, useNativeDriver: Platform.OS !== 'web' }),
-            Animated.timing(statusOpacity, { toValue: 0.3, duration: 2000, useNativeDriver: Platform.OS !== 'web' }),
-            Animated.timing(statusOpacity, { toValue: 1, duration: 500, useNativeDriver: Platform.OS !== 'web' }),
+            Animated.timing(statusOpacity, { toValue: 1, duration: 0, useNativeDriver: NATIVE_DRIVER }),
+            Animated.timing(statusOpacity, { toValue: 0.3, duration: 2000, useNativeDriver: NATIVE_DRIVER }),
+            Animated.timing(statusOpacity, { toValue: 1, duration: 500, useNativeDriver: NATIVE_DRIVER }),
         ]).start();
     };
 
@@ -377,7 +376,7 @@ export default function BedMapScreen({ navigation, route }) {
             {/* Header */}
             <View style={styles.header}>
                 <TouchableOpacity style={styles.backBtn} onPress={handleSaveAndBack}>
-                    <Text style={styles.backArrow}>‹</Text>
+                    <BotanicalIcon name="chevron-left" size={24} color={Colors.cream} />
                 </TouchableOpacity>
                 <HomeLogoButton navigation={navigation} />
                 <View style={styles.headerText}>
@@ -386,7 +385,8 @@ export default function BedMapScreen({ navigation, route }) {
                 </View>
                 {hasChanges && (
                     <TouchableOpacity style={styles.saveBtn} onPress={handleSaveAndBack}>
-                        <Text style={styles.saveBtnText}>Save →</Text>
+                        <Text style={styles.saveBtnText}>Save</Text>
+                        <BotanicalIcon name="arrow-right" size={14} color={Colors.textInverse} />
                     </TouchableOpacity>
                 )}
             </View>
@@ -420,7 +420,7 @@ export default function BedMapScreen({ navigation, route }) {
                             />
                             {(bedSuccessions[bedNum]?.length ?? 0) > 0 && (
                                 <TouchableOpacity style={styles.clearBtn} onPress={() => handleClearBed(bedNum)}>
-                                    <Text style={styles.clearBtnText}>✕</Text>
+                                    <BotanicalIcon name="x" size={11} color={Colors.dangerText} />
                                 </TouchableOpacity>
                             )}
                             {plantingBed === bedNum && (
@@ -446,7 +446,10 @@ export default function BedMapScreen({ navigation, route }) {
             >
                 <View style={styles.trayHandle} />
                 <View style={styles.trayHeader}>
-                    <Text style={styles.trayTitle}>🌱 Crop Palette</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <BotanicalIcon name="feather" size={14} color={Colors.primaryGreen} />
+                        <Text style={styles.trayTitle}>Crop Palette</Text>
+                    </View>
                     {selectedCrop && (
                         <TouchableOpacity onPress={() => setSelectedCrop(null)} style={styles.cancelSelect}>
                             <Text style={styles.cancelSelectText}>Cancel</Text>
@@ -483,7 +486,7 @@ export default function BedMapScreen({ navigation, route }) {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#F0EDE6',
+        backgroundColor: Colors.canvas,
         // maxHeight (not minHeight) gives flex:1 children a bounded height,
         // so the ScrollView inside actually has something to scroll against.
         ...(Platform.OS === 'web' ? { maxHeight: '100dvh', overflow: 'hidden' } : {}),
@@ -492,22 +495,23 @@ const styles = StyleSheet.create({
 
     header: {
         flexDirection: 'row', alignItems: 'center',
-        paddingTop: 56, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.md,
+        paddingTop: Platform.OS === 'web' ? Spacing.md : 56, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.md,
         backgroundColor: Colors.primaryGreen, gap: Spacing.sm,
     },
     backBtn: { padding: 4 },
     backArrow: { fontSize: 28, color: Colors.cream, lineHeight: 30 },
     headerText: { flex: 1, gap: 2 },
-    stepLabel: { fontSize: Typography.xs, fontWeight: Typography.bold, color: Colors.warmTan, letterSpacing: 2 },
-    heading: { fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.cream },
-    saveBtn: { backgroundColor: Colors.burntOrange, paddingVertical: 6, paddingHorizontal: 14, borderRadius: Radius.full },
-    saveBtnText: { color: Colors.white, fontWeight: Typography.bold, fontSize: Typography.sm },
+    stepLabel: { ...TypeScale.eyebrow, color: Colors.warmTan },
+    heading: { fontFamily: FontFamily.display, fontSize: 22, color: Colors.cream },
+    saveBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: Colors.accentBg, paddingVertical: 7, paddingHorizontal: 14, borderRadius: Radius.full },
+    saveBtnText: { color: Colors.textInverse, fontFamily: FontFamily.sansBold, fontSize: Typography.sm },
 
     statusBar: {
-        backgroundColor: 'rgba(45,79,30,0.1)', paddingVertical: 6,
+        backgroundColor: Colors.inset, paddingVertical: 7,
         paddingHorizontal: Spacing.lg, alignItems: 'center',
+        borderBottomWidth: 1, borderBottomColor: Colors.borderDecorative,
     },
-    statusText: { fontSize: Typography.xs, color: Colors.primaryGreen, fontWeight: Typography.medium },
+    statusText: { fontFamily: FontFamily.sansMedium, fontSize: Typography.xs, color: Colors.primaryGreen },
 
     mapArea: {
         flex: 1,
@@ -523,7 +527,7 @@ const styles = StyleSheet.create({
     mapContent: { paddingHorizontal: Spacing.md, paddingTop: Spacing.md, paddingBottom: 240 },
 
     pathRow: { alignItems: 'center', marginBottom: Spacing.sm },
-    pathLabel: { fontSize: 9, color: Colors.mutedText, letterSpacing: 1, fontStyle: 'italic' },
+    pathLabel: { fontFamily: FontFamily.sansMedium, fontSize: 10, color: Colors.textSecondary, letterSpacing: 0.8, fontStyle: 'italic' },
 
     bedGrid: {
         flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm,
@@ -536,76 +540,76 @@ const styles = StyleSheet.create({
         width: '100%',
         // Reduced aspect ratio so more beds fit in the visible area without needing to scroll
         aspectRatio: Platform.OS === 'web' ? 4.5 : 2.2,
-        backgroundColor: '#E8E0D5',
-        borderRadius: Radius.md, borderWidth: 2.5, borderColor: 'rgba(45,79,30,0.15)',
+        backgroundColor: Colors.inset,
+        borderRadius: Radius.md, borderWidth: 2, borderColor: Colors.borderDecorative,
         padding: Spacing.sm, justifyContent: 'center', gap: 3,
         overflow: 'hidden',
     },
     bedTilePending: {
-        borderColor: Colors.primaryGreen, borderWidth: 3,
+        borderColor: Colors.primaryGreen, borderWidth: 2.5,
         borderStyle: 'dashed',
     },
     bedTileHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 3 },
-    bedTileNum: { fontSize: 9, fontWeight: '700', color: Colors.mutedText, letterSpacing: 0.5 },
-    bedTileRemaining: { fontSize: 8, fontWeight: '700', color: Colors.primaryGreen, backgroundColor: 'rgba(45,79,30,0.12)', borderRadius: 4, paddingHorizontal: 4, paddingVertical: 1 },
-    bedTileRemainingLow: { color: Colors.burntOrange, backgroundColor: 'rgba(198,101,30,0.12)' },
+    bedTileNum: { fontFamily: FontFamily.sansBold, fontSize: 10, color: Colors.textSecondary, letterSpacing: 0.4, fontVariant: ['tabular-nums'] },
+    bedTileRemaining: { fontFamily: FontFamily.sansBold, fontSize: 9, color: Colors.primaryGreen, backgroundColor: Colors.selectedBg, borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1, fontVariant: ['tabular-nums'] },
+    bedTileRemainingLow: { color: Colors.accentText, backgroundColor: Colors.accentSoft },
     bedTileChips: { flex: 1, gap: 2, justifyContent: 'flex-start' },
     bedChip: { borderRadius: 4, paddingHorizontal: 5, paddingVertical: 2, marginBottom: 1 },
-    bedChipName: { fontSize: 9, fontWeight: '800', lineHeight: 11 },
-    bedChipMeta: { fontSize: 7, lineHeight: 9 },
+    bedChipName: { fontFamily: FontFamily.sansBold, fontSize: 10, lineHeight: 12 },
+    bedChipMeta: { fontFamily: FontFamily.sansMedium, fontSize: 8, lineHeight: 10, fontVariant: ['tabular-nums'] },
     bedTileEmptyBlock: { flex: 1, justifyContent: 'center', gap: 2 },
-    bedTileEmpty: { fontSize: Typography.xs, color: Colors.mutedText, fontStyle: 'italic' },
-    bedTileLastSeason: { fontSize: 8, color: Colors.mutedText, fontStyle: 'italic' },
-    bedTileCrop: { fontSize: Typography.sm, fontWeight: '700', lineHeight: 16 },
+    bedTileEmpty: { fontFamily: FontFamily.sansRegular, fontSize: Typography.xs, color: Colors.textSecondary, fontStyle: 'italic' },
+    bedTileLastSeason: { fontFamily: FontFamily.sansRegular, fontSize: 9, color: Colors.textSecondary, fontStyle: 'italic' },
+    bedTileCrop: { fontFamily: FontFamily.sansBold, fontSize: Typography.sm, lineHeight: 16 },
     bedTileMore: { fontSize: 9 },
 
     clearBtn: {
         position: 'absolute', top: 4, right: 4,
-        width: 18, height: 18, borderRadius: 9,
-        backgroundColor: 'rgba(198,40,40,0.15)', alignItems: 'center', justifyContent: 'center',
+        width: 20, height: 20, borderRadius: 10,
+        backgroundColor: Colors.dangerBg, alignItems: 'center', justifyContent: 'center',
     },
-    clearBtnText: { fontSize: 8, color: '#C62828', fontWeight: '900' },
+    clearBtnText: { fontSize: 8, color: Colors.dangerText, fontFamily: FontFamily.sansBold },
 
     plantingOverlay: {
         ...StyleSheet.absoluteFillObject,
-        backgroundColor: 'rgba(255,255,255,0.6)',
+        backgroundColor: 'rgba(253,251,247,0.7)',
         alignItems: 'center', justifyContent: 'center', borderRadius: Radius.md,
     },
 
     legend: { marginTop: Spacing.md, alignItems: 'center' },
-    legendText: { fontSize: 9, color: Colors.mutedText },
+    legendText: { fontFamily: FontFamily.sansMedium, fontSize: 10, color: Colors.textSecondary },
 
     // – Crop tray –
     // On web: static flex child at bottom (flexShrink:0) so it's always visible.
     // On native: keep absolute positioning for the slide-up overlay.
     tray: {
         position: 'absolute', bottom: 0, left: 0, right: 0,
-        backgroundColor: Colors.cardBg ?? '#FAFAF7',
-        borderTopLeftRadius: 20, borderTopRightRadius: 20,
-        paddingBottom: 32, shadowColor: '#000', shadowOffset: { width: 0, height: -3 },
-        shadowOpacity: 0.12, shadowRadius: 8, elevation: 12,
+        backgroundColor: Colors.surface,
+        borderTopLeftRadius: Radius.lg, borderTopRightRadius: Radius.lg,
+        borderTopWidth: 1, borderTopColor: Colors.borderDecorative,
+        paddingBottom: 24, ...Elevation.lifted,
     },
     trayStatic: {
         // Web-only tray: sits in normal flow at bottom, always visible
-        flexShrink: 0, backgroundColor: Colors.cardBg ?? '#FAFAF7',
-        borderTopWidth: 1, borderTopColor: 'rgba(45,79,30,0.1)',
+        flexShrink: 0, backgroundColor: Colors.surface,
+        borderTopWidth: 1, borderTopColor: Colors.borderDecorative,
         paddingBottom: 12,
     },
-    trayHandle: { width: 36, height: 4, backgroundColor: 'rgba(45,79,30,0.2)', borderRadius: 2, alignSelf: 'center', marginTop: 8, marginBottom: 4 },
+    trayHandle: { width: 36, height: 4, backgroundColor: Colors.borderDecorative, borderRadius: 2, alignSelf: 'center', marginTop: 8, marginBottom: 4 },
     trayHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.lg, paddingBottom: Spacing.xs },
-    trayTitle: { fontSize: Typography.sm, fontWeight: '700', color: Colors.primaryGreen },
-    cancelSelect: { backgroundColor: 'rgba(45,79,30,0.1)', paddingVertical: 4, paddingHorizontal: 10, borderRadius: Radius.full },
-    cancelSelectText: { fontSize: Typography.xs, color: Colors.primaryGreen, fontWeight: '600' },
+    trayTitle: { fontFamily: FontFamily.sansBold, fontSize: Typography.sm, color: Colors.primaryGreen },
+    cancelSelect: { backgroundColor: Colors.inset, paddingVertical: 4, paddingHorizontal: 10, borderRadius: Radius.full },
+    cancelSelectText: { fontFamily: FontFamily.sansSemiBold, fontSize: Typography.xs, color: Colors.primaryGreen },
 
     trayScroll: { paddingHorizontal: Spacing.md, paddingBottom: Spacing.sm, gap: Spacing.sm },
     cropCard: {
         width: 72, height: 80, borderRadius: Radius.sm,
-        borderWidth: 2, padding: Spacing.xs,
+        borderWidth: 1.5, padding: Spacing.xs,
         alignItems: 'center', justifyContent: 'center', gap: 2,
     },
-    cropCardSelected: { borderWidth: 3, borderColor: Colors.primaryGreen, transform: [{ scale: 1.08 }] },
+    cropCardSelected: { borderWidth: 2.5, borderColor: Colors.primaryGreen, transform: [{ scale: 1.06 }] },
     cropCardEmoji: { fontSize: 20 },
-    cropCardImage: { width: 48, height: 44, borderRadius: Radius.xs, marginBottom: 1 },
-    cropCardName: { fontSize: 8, fontWeight: '700', textAlign: 'center', lineHeight: 10 },
-    cropCardDtm: { fontSize: 7, opacity: 0.7 },
+    cropCardImage: { width: 48, height: 44, borderRadius: 4, marginBottom: 1 },
+    cropCardName: { fontFamily: FontFamily.sansBold, fontSize: 9, textAlign: 'center', lineHeight: 11 },
+    cropCardDtm: { fontFamily: FontFamily.sansMedium, fontSize: 8, opacity: 0.85, fontVariant: ['tabular-nums'] },
 });

@@ -1,25 +1,25 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Modal, Linking, Platform } from 'react-native';
-import { Colors, Typography, Spacing, Radius } from '../theme';
+import { Colors, Elevation, FontFamily, Radius, Spacing, TypeScale } from '../theme';
+import { BotanicalIcon } from './ui';
 import { buildCartUrl } from '../services/seedCostOptimizer';
 
 const VENDOR_COLORS = {
-    Johnnys: '#FFD700',
-    BakerCreek: '#D32F2F',
-    Territorial: '#388E3C',
+    Johnnys: '#C49A00',
+    BakerCreek: '#9E1F1F',
+    Territorial: '#2D4F1E',
 };
 
 const VENDOR_NAMES = {
     Johnnys: "Johnny's Seeds",
-    BakerCreek: "Baker Creek",
-    Territorial: "Territorial Seed",
+    BakerCreek: 'Baker Creek',
+    Territorial: 'Territorial Seed',
 };
 
 export default function QuickShopModal({ visible, cropName, priceData, onClose }) {
     if (!visible || !priceData) return null;
 
     const handleBuy = (vendor) => {
-        // Build affiliate cart URL for this single crop
         const url = buildCartUrl(vendor, [priceData.cropId]);
         if (Platform.OS === 'web') {
             window.open(url, '_blank', 'noopener,noreferrer');
@@ -33,16 +33,19 @@ export default function QuickShopModal({ visible, cropName, priceData, onClose }
         <Modal
             visible={visible}
             transparent={true}
-            animationType="slide"
+            animationType="fade"
             onRequestClose={onClose}
         >
             <View style={styles.overlay}>
                 <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose} />
                 <View style={styles.panel}>
                     <View style={styles.dragHandle} />
-                    
-                    <Text style={styles.title}>🛒 Shop {cropName} Seeds</Text>
-                    <Text style={styles.subtitle}>Direct affiliate links open securely in a new tab.</Text>
+
+                    <View style={styles.titleRow}>
+                        <BotanicalIcon name="shopping-bag" size={20} color={Colors.primaryGreen} />
+                        <Text style={styles.title}>Shop {cropName} Seeds</Text>
+                    </View>
+                    <Text style={styles.subtitle}>Direct vendor links open securely in a new tab.</Text>
 
                     <View style={styles.vendorList}>
                         {['Johnnys', 'BakerCreek', 'Territorial'].map(vendor => {
@@ -65,13 +68,14 @@ export default function QuickShopModal({ visible, cropName, priceData, onClose }
                                         ) : isOOS ? (
                                             <Text style={styles.oosText}>Out of Stock</Text>
                                         ) : (
-                                            <TouchableOpacity 
+                                            <TouchableOpacity
                                                 style={[styles.buyBtn, { backgroundColor: VENDOR_COLORS[vendor] }]}
                                                 onPress={() => handleBuy(vendor)}
+                                                activeOpacity={0.85}
                                             >
                                                 <Text style={[
-                                                    styles.buyBtnText, 
-                                                    vendor === 'Johnnys' && { color: '#000' }
+                                                    styles.buyBtnText,
+                                                    vendor === 'Johnnys' && { color: Colors.textPrimary },
                                                 ]}>
                                                     Buy ~${vData.price.toFixed(2)}
                                                 </Text>
@@ -103,48 +107,58 @@ const styles = StyleSheet.create({
     },
     backdrop: {
         ...StyleSheet.absoluteFillObject,
-        backgroundColor: 'rgba(0,0,0,0.5)',
+        backgroundColor: 'rgba(26,46,15,0.52)',
     },
     panel: {
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.surface,
         borderTopLeftRadius: Radius.xl,
         borderTopRightRadius: Radius.xl,
         padding: Spacing.xl,
         paddingBottom: Platform.OS === 'web' ? 40 : 60,
         alignItems: 'center',
+        borderTopWidth: 1,
+        borderColor: Colors.borderDecorative,
+        ...Elevation.modal,
     },
     dragHandle: {
         width: 40,
         height: 4,
-        backgroundColor: '#CCC',
+        backgroundColor: Colors.borderDecorative,
         borderRadius: 2,
         marginBottom: Spacing.lg,
     },
-    title: {
-        fontSize: Typography.xl,
-        fontWeight: Typography.bold,
-        color: Colors.primaryGreen,
+    titleRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
         marginBottom: 4,
     },
+    title: {
+        ...TypeScale.sectionHeading,
+        fontFamily: FontFamily.display,
+        fontSize: 22,
+        color: Colors.primaryGreen,
+    },
     subtitle: {
-        fontSize: Typography.sm,
-        color: Colors.mutedText,
+        ...TypeScale.meta,
+        color: Colors.textSecondary,
         marginBottom: Spacing.xl,
     },
     vendorList: {
         width: '100%',
-        gap: Spacing.md,
-        marginBottom: Spacing.xl,
+        maxWidth: 460,
+        gap: Spacing.sm + 2,
+        marginBottom: Spacing.lg,
     },
     vendorRow: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
         padding: Spacing.md,
-        backgroundColor: Colors.backgroundGrey,
+        backgroundColor: Colors.canvas,
         borderRadius: Radius.md,
         borderWidth: 1,
-        borderColor: 'rgba(45,79,30,0.1)',
+        borderColor: Colors.borderDecorative,
     },
     vendorInfo: {
         flexDirection: 'row',
@@ -152,22 +166,23 @@ const styles = StyleSheet.create({
         gap: Spacing.sm,
     },
     vendorDot: {
-        width: 12,
-        height: 12,
-        borderRadius: 6,
+        width: 10,
+        height: 10,
+        borderRadius: 5,
     },
     vendorName: {
-        fontSize: Typography.md,
-        fontWeight: Typography.semiBold,
-        color: Colors.darkText,
+        fontFamily: FontFamily.sansSemiBold,
+        fontSize: 15,
+        color: Colors.textPrimary,
     },
     vendorAction: {
         minWidth: 100,
-        alignItems: 'flex-end', // Add this to align button text to the right correctly
+        alignItems: 'flex-end',
     },
     oosText: {
-        fontSize: Typography.sm,
-        color: Colors.mutedText,
+        fontFamily: FontFamily.sansMedium,
+        fontSize: 13,
+        color: Colors.textSecondary,
         fontStyle: 'italic',
         paddingVertical: 8,
     },
@@ -177,22 +192,24 @@ const styles = StyleSheet.create({
         borderRadius: Radius.full,
     },
     buyBtnText: {
-        color: Colors.white,
-        fontWeight: Typography.bold,
-        fontSize: Typography.sm,
+        fontFamily: FontFamily.sansBold,
+        color: Colors.textInverse,
+        fontSize: 13,
+        fontVariant: ['tabular-nums'],
     },
     closeBtn: {
-        paddingVertical: 12,
+        paddingVertical: 10,
         paddingHorizontal: 24,
     },
     closeBtnText: {
-        color: Colors.mutedText,
-        fontSize: Typography.md,
-        fontWeight: Typography.semiBold,
+        fontFamily: FontFamily.sansSemiBold,
+        color: Colors.textSecondary,
+        fontSize: 14,
     },
     disclaimerText: {
         fontSize: 11,
-        color: Colors.mutedText,
+        fontFamily: FontFamily.sansRegular,
+        color: Colors.textSecondary,
         textAlign: 'center',
         marginTop: 8,
     },

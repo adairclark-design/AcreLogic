@@ -18,15 +18,18 @@ import React, { useState, useCallback, useMemo } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import {
     View, Text, StyleSheet, ScrollView, TouchableOpacity,
-    ActivityIndicator, Platform, Clipboard, Image as RNImage, Modal, Linking,
+    ActivityIndicator, Platform, Clipboard, Image as RNImage, Linking,
 } from 'react-native';
-import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
+import {
+    Colors, FontFamily, TypeScale, Spacing, Radius, Elevation,
+} from '../theme';
+import { BotanicalIcon, ActionButton } from '../components/ui';
 import cropData from '../data/crops.json';
 import CROP_IMAGES from '../data/cropImages';
 import GlobalNavBar from '../components/GlobalNavBar';
 import { loadBlocksForPlan, loadBlockBeds } from '../services/persistence';
 import { getSortedVendors, vendorCarriesCrop } from '../services/seedProcurementService';
-import { VENDOR_CONFIG, solveOptimalCart } from '../services/seedCostOptimizer';
+import { VENDOR_CONFIG } from '../services/seedCostOptimizer';
 import { computeCropSeedRequirement } from '../services/seedRateCalculator';
 
 const CROPS_MAP = Object.fromEntries(cropData.crops.map(c => [c.id, c]));
@@ -315,7 +318,10 @@ const NeedSoonBanner = ({ urgentItems }) => {
     if (!urgentItems.length) return null;
     return (
         <View style={styles.urgentBanner}>
-            <Text style={styles.urgentTitle}>⚡ Order Soon</Text>
+            <View style={styles.urgentTitleRow}>
+                <BotanicalIcon name="zap" size={15} color={Colors.warningText} />
+                <Text style={styles.urgentTitle}>Order Soon</Text>
+            </View>
             <Text style={styles.urgentBody}>
                 {urgentItems.map(i => i.name).join(', ')} — buy by{' '}
                 {urgentItems.map(i => fmtDate(i.earliestBuyDate)).join(' / ')}
@@ -327,7 +333,7 @@ const NeedSoonBanner = ({ urgentItems }) => {
 const WaveHeader = ({ label, waveNum, itemCount }) => (
     <View style={styles.waveHeader}>
         <View style={styles.waveHeaderLeft}>
-            <Text style={styles.waveNum}>Wave {waveNum}</Text>
+            <Text style={styles.waveNum}>WAVE {waveNum}</Text>
             <Text style={styles.waveLabel}>{label}</Text>
         </View>
         <Text style={styles.waveCount}>{itemCount} crop{itemCount !== 1 ? 's' : ''}</Text>
@@ -340,7 +346,6 @@ const SeedCard = ({ item, precomputedVendors }) => {
     const isUrgent = daysUntilBuy !== null && daysUntilBuy <= 14;
     const [vendorOpen, setVendorOpen] = useState(false);
 
-    // Vendors are pre-computed by the parent via useMemo — no recalculation on open
     const sortedVendors = precomputedVendors;
 
     const handleVendorToggle = useCallback(() => {
@@ -348,8 +353,6 @@ const SeedCard = ({ item, precomputedVendors }) => {
     }, []);
 
     const handleVendorTap = useCallback((vendor) => {
-        // Build search query solely from the broader crop name to guarantee search hits.
-        // Ultra-specific varieties (e.g. cherry tomato names) often trigger 404s/0-results on vendor sites.
         const query = item.name.trim();
         const encoded = encodeURIComponent(query);
         const url = vendor.searchBase + encoded;
@@ -370,7 +373,12 @@ const SeedCard = ({ item, precomputedVendors }) => {
                         resizeMode="cover"
                     />
                 ) : (
-                    <Text style={styles.cardEmoji}>{item.emoji}</Text>
+                    <View style={styles.cardImgPlaceholder}>
+                        {item.emoji
+                            ? <Text style={styles.cardEmoji}>{item.emoji}</Text>
+                            : <BotanicalIcon name="sun" size={20} color={Colors.primaryGreen} />
+                        }
+                    </View>
                 )}
                 <View style={styles.cardHeaderInfo}>
                     <Text style={styles.cardName} numberOfLines={1}>{item.name}</Text>
@@ -382,23 +390,31 @@ const SeedCard = ({ item, precomputedVendors }) => {
                 <Text style={styles.cardSectionTitle}>SEED REQUIREMENT</Text>
                 <View style={styles.cardBadgesRow}>
                     <View style={styles.cardOzBadge}>
-                        <Text style={styles.cardOzText}>🌱 {fmtReq(item)}</Text>
-                        {item.seedType === 'TP' && <Text style={styles.cardTpText}> (Transplants)</Text>}
+                        <Text style={styles.cardOzText}>{fmtReq(item)}</Text>
+                        {item.seedType === 'TP' && <Text style={styles.cardTpText}> (TP)</Text>}
                     </View>
-                    
+
                     {packets && (
                         <View style={styles.cardPacketBadge}>
-                            <Text style={styles.cardPacketText}>📦 {packets}</Text>
+                            <BotanicalIcon name="package" size={11} color={Colors.warningText} />
+                            <Text style={styles.cardPacketText}>{packets}</Text>
                         </View>
                     )}
                 </View>
 
                 {item.earliestBuyDate && (
                     <View style={styles.cardDeadlineRow}>
-                        <Text style={styles.cardSectionTitle}>ORDER DEADLINE:</Text>
-                        <Text style={[styles.cardDateText, isUrgent && styles.cardDateUrgent]}>
-                            {isUrgent ? '⚡ BEST ORDER DATE:' : '📅 BEST ORDER DATE:'} {fmtDate(item.earliestBuyDate)}
-                        </Text>
+                        <Text style={styles.cardSectionTitle}>ORDER DEADLINE</Text>
+                        <View style={styles.cardDateInline}>
+                            <BotanicalIcon
+                                name={isUrgent ? 'zap' : 'calendar'}
+                                size={12}
+                                color={isUrgent ? Colors.accentText : Colors.primaryGreen}
+                            />
+                            <Text style={[styles.cardDateText, isUrgent && styles.cardDateUrgent]}>
+                                Best order date: {fmtDate(item.earliestBuyDate)}
+                            </Text>
+                        </View>
                     </View>
                 )}
 
@@ -411,8 +427,8 @@ const SeedCard = ({ item, precomputedVendors }) => {
                                 <View key={i} style={styles.cardBreakdownRow}>
                                     <View style={styles.cardBreakdownDot} />
                                     <Text style={styles.cardBreakdownText}>
-                                        <Text style={{ fontWeight: '800' }}>Sow {fmtDate(pd.date)}</Text>
-                                        <Text style={{ color: Colors.mutedText }}> — {pd.blockName} • Bed {pd.bedNum}</Text>
+                                        <Text style={{ fontFamily: FontFamily.sansBold }}>Sow {fmtDate(pd.date)}</Text>
+                                        <Text style={{ color: Colors.textSecondary }}> — {pd.blockName} · Bed {pd.bedNum}</Text>
                                     </Text>
                                     <Text style={styles.cardBreakdownVal}>
                                         {fmtReq({ reqType: pd.req.type, totalOz: pd.req.val, totalSeeds: pd.req.val, cropId: item.cropId })}
@@ -427,15 +443,21 @@ const SeedCard = ({ item, precomputedVendors }) => {
                     style={styles.vendorDropdownToggle}
                     onPress={handleVendorToggle}
                     activeOpacity={0.8}
+                    accessibilityRole="button"
                 >
-                    <Text style={styles.vendorDropdownToggleText}>
-                        🛍️ Find Vendor — {item.name} {vendorOpen ? '▲' : '▼'}
+                    <BotanicalIcon name="shopping-bag" size={13} color={Colors.primaryGreen} />
+                    <Text style={styles.vendorDropdownToggleText} numberOfLines={1}>
+                        Find Vendor — {item.name}
                     </Text>
+                    <BotanicalIcon
+                        name={vendorOpen ? 'chevron-up' : 'chevron-down'}
+                        size={14}
+                        color={Colors.primaryGreen}
+                    />
                 </TouchableOpacity>
 
                 {vendorOpen && (
                     <View style={styles.vendorDropdownList}>
-                        {/* Column header */}
                         <View style={styles.vendorDropdownHeader}>
                             <Text style={styles.vendorColHdrCarries}>~CARRIES</Text>
                             <Text style={styles.vendorColHdrName}>VENDOR</Text>
@@ -454,7 +476,6 @@ const SeedCard = ({ item, precomputedVendors }) => {
                                         onPress={() => handleVendorTap(vendor)}
                                         activeOpacity={0.75}
                                     >
-                                        {/* YES / NO badge */}
                                         <View style={[
                                             styles.vendorCarriesBadge,
                                             carries ? styles.vendorCarriesBadgeYes : styles.vendorCarriesBadgeNo,
@@ -467,7 +488,6 @@ const SeedCard = ({ item, precomputedVendors }) => {
                                             </Text>
                                         </View>
 
-                                        {/* Vendor name + LOCAL tag */}
                                         <View style={styles.vendorNameWrap}>
                                             <Text
                                                 style={[
@@ -480,15 +500,14 @@ const SeedCard = ({ item, precomputedVendors }) => {
                                             </Text>
                                             {vendor.isLocal && (
                                                 <View style={styles.vendorLocalPill}>
-                                                    <Text style={styles.vendorLocalPillText}>[LOCAL]</Text>
+                                                    <Text style={styles.vendorLocalPillText}>LOCAL</Text>
                                                 </View>
                                             )}
                                         </View>
 
-                                        {/* Distance pill */}
                                         {vendor.distanceMiles !== null ? (
                                             <Text style={styles.vendorDropdownDist}>
-                                                {vendor.distanceMiles} mi →
+                                                {vendor.distanceMiles} mi
                                             </Text>
                                         ) : (
                                             <Text style={styles.vendorDropdownDist}>—</Text>
@@ -624,19 +643,31 @@ export default function SeedOrderScreen({ navigation, route }) {
 
     return (
         <View style={styles.container}>
-            <GlobalNavBar 
-                navigation={navigation} 
-                farmProfile={farmProfile} 
-                planId={planId} 
-                activeRoute="SeedOrder" 
+            <GlobalNavBar
+                navigation={navigation}
+                farmProfile={farmProfile}
+                planId={planId}
+                activeRoute="SeedOrder"
                 rightAction={
                     seedList.length > 0 ? (
-                        <TouchableOpacity style={[styles.copyBtn, copied && styles.copyBtnDone]} onPress={handleCopy}>
-                            <Text style={styles.copyBtnText}>{copied ? '✓ Copied' : '📋 Copy'}</Text>
+                        <TouchableOpacity
+                            style={[styles.copyBtn, copied && styles.copyBtnDone]}
+                            onPress={handleCopy}
+                            accessibilityRole="button"
+                            accessibilityLabel="Copy seed order list"
+                        >
+                            <BotanicalIcon name={copied ? 'check' : 'copy'} size={14} color={Colors.cream} />
+                            <Text style={styles.copyBtnText}>{copied ? 'Copied' : 'Copy'}</Text>
                         </TouchableOpacity>
                     ) : null
                 }
             />
+
+            {/* Header Band */}
+            <View style={styles.headerBand}>
+                <Text style={styles.stepLabel}>PROCUREMENT</Text>
+                <Text style={styles.heading}>Seed Order</Text>
+            </View>
 
             {/* Summary bar */}
             <View style={styles.summaryBar}>
@@ -645,7 +676,7 @@ export default function SeedOrderScreen({ navigation, route }) {
                     <Text style={styles.summaryChipLabel}>Crops</Text>
                 </View>
                 <View style={[styles.summaryChip, { flex: 1.5 }]}>
-                    <Text style={[styles.summaryChipNum, { fontSize: Typography.xs }]}>
+                    <Text style={[styles.summaryChipNum, { fontSize: 12 }]}>
                         {totalOzAll > 0 ? `${Math.round(totalOzAll * 10) / 10}oz` : ''}
                         {totalOzAll > 0 && totalTPSeedsAll > 0 ? ' / ' : ''}
                         {totalTPSeedsAll > 0 ? `${totalTPSeedsAll.toLocaleString()} TP seeds` : ''}
@@ -672,14 +703,18 @@ export default function SeedOrderScreen({ navigation, route }) {
                 </View>
             ) : seedList.length === 0 ? (
                 <View style={styles.emptyWrap}>
-                    <Text style={styles.emptyEmoji}>🌾</Text>
+                    <View style={styles.emptyIconWrap}>
+                        <BotanicalIcon name="shopping-cart" size={28} color={Colors.primaryGreen} />
+                    </View>
                     <Text style={styles.emptyTitle}>No seed data yet</Text>
                     <Text style={styles.emptyBody}>
                         Plan crops in your beds first. Your seed order list builds automatically from your planting plan.
                     </Text>
-                    <TouchableOpacity style={styles.emptyBtn} onPress={() => navigation.goBack()}>
-                        <Text style={styles.emptyBtnText}>← Back to Plan</Text>
-                    </TouchableOpacity>
+                    <ActionButton
+                        label="Back to Plan"
+                        icon="arrow-left"
+                        onPress={() => navigation.goBack()}
+                    />
                 </View>
             ) : (
                 <ScrollView
@@ -687,7 +722,6 @@ export default function SeedOrderScreen({ navigation, route }) {
                     showsVerticalScrollIndicator={false}
                     style={Platform.OS === 'web' ? { overflowY: 'scroll' } : undefined}
                 >
-                    {/* Need-soon banner */}
                     <NeedSoonBanner urgentItems={urgentItems} />
 
                     <Text style={styles.sectionHint}>
@@ -716,8 +750,6 @@ export default function SeedOrderScreen({ navigation, route }) {
                     <View style={{ height: 100 }} />
                 </ScrollView>
             )}
-
-
         </View>
     );
 }
@@ -726,145 +758,172 @@ export default function SeedOrderScreen({ navigation, route }) {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#F0EDE6',
+        backgroundColor: Colors.canvas,
         ...Platform.select({ web: { maxHeight: '100vh', overflow: 'hidden' } }),
     },
-
-    header: {
-        flexDirection: 'row', alignItems: 'center', gap: Spacing.sm,
-        paddingTop: 56, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.md,
-        backgroundColor: Colors.primaryGreen,
+    headerBand: {
+        backgroundColor: Colors.deepForest,
+        paddingHorizontal: Spacing.lg,
+        paddingTop: Spacing.sm,
+        paddingBottom: Spacing.md,
+        gap: 2,
     },
-    backBtn: { padding: 4 },
-    backArrow: { fontSize: 28, color: Colors.cream, lineHeight: 30 },
-    stepLabel: { fontSize: 9, fontWeight: '800', color: 'rgba(255,255,255,0.6)', letterSpacing: 2 },
-    heading: { fontSize: 22, fontWeight: '800', color: Colors.cream },
+    stepLabel: { ...TypeScale.eyebrow, fontSize: 10, color: Colors.warmTan },
+    heading: { fontFamily: FontFamily.display, fontSize: 26, lineHeight: 32, color: Colors.cream },
     copyBtn: {
-        backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: Radius.full,
-        paddingVertical: 7, paddingHorizontal: 14, borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.3)',
+        flexDirection: 'row', alignItems: 'center', gap: 5,
+        backgroundColor: 'rgba(245,245,220,0.16)', borderRadius: Radius.full,
+        paddingVertical: 7, paddingHorizontal: 13, borderWidth: 1,
+        borderColor: 'rgba(245,245,220,0.28)',
     },
-    copyBtnDone: { backgroundColor: 'rgba(255,255,255,0.32)' },
-    copyBtnText: { fontSize: Typography.xs, fontWeight: '800', color: Colors.cream },
+    copyBtnDone: { backgroundColor: 'rgba(245,245,220,0.28)' },
+    copyBtnText: { fontFamily: FontFamily.sansBold, fontSize: 12, color: Colors.cream },
 
     summaryBar: {
-        flexDirection: 'row', backgroundColor: 'rgba(45,79,30,0.08)',
-        paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, gap: 0,
+        flexDirection: 'row',
+        backgroundColor: Colors.inset,
+        paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm,
+        borderBottomWidth: 1, borderBottomColor: Colors.borderDecorative,
     },
     summaryChip: { flex: 1, alignItems: 'center', gap: 2 },
-    summaryChipNum: { fontSize: Typography.sm, fontWeight: '800', color: Colors.primaryGreen },
-    summaryChipLabel: { fontSize: 8, fontWeight: '600', color: Colors.mutedText, textAlign: 'center' },
+    summaryChipNum: {
+        fontFamily: FontFamily.sansBold,
+        fontSize: 14,
+        color: Colors.primaryGreen,
+        fontVariant: ['tabular-nums'],
+    },
+    summaryChipLabel: {
+        fontFamily: FontFamily.sansMedium,
+        fontSize: 10,
+        color: Colors.textSecondary,
+        textAlign: 'center',
+        fontVariant: ['tabular-nums'],
+    },
 
     loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.md },
-    loadingText: { fontSize: Typography.sm, color: Colors.mutedText, fontStyle: 'italic' },
+    loadingText: { fontFamily: FontFamily.sansMedium, fontSize: 14, color: Colors.textSecondary },
 
     emptyWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.xl, gap: Spacing.md },
-    emptyEmoji: { fontSize: 48 },
-    emptyTitle: { fontSize: Typography.lg, fontWeight: '800', color: Colors.primaryGreen },
-    emptyBody: { fontSize: Typography.sm, color: Colors.mutedText, textAlign: 'center', lineHeight: 20 },
-    emptyBtn: { backgroundColor: Colors.primaryGreen, paddingVertical: 12, paddingHorizontal: 24, borderRadius: Radius.full },
-    emptyBtnText: { color: Colors.cream, fontWeight: '800', fontSize: Typography.sm },
+    emptyIconWrap: {
+        width: 58, height: 58, borderRadius: 29,
+        backgroundColor: Colors.selectedBg,
+        alignItems: 'center', justifyContent: 'center',
+        borderWidth: 1, borderColor: Colors.borderDecorative,
+    },
+    emptyTitle: { fontFamily: FontFamily.display, fontSize: 24, color: Colors.primaryGreen },
+    emptyBody: { fontFamily: FontFamily.sansRegular, fontSize: 14, color: Colors.textSecondary, textAlign: 'center', lineHeight: 21, maxWidth: 380 },
 
     listContent: { padding: Spacing.lg, gap: Spacing.md },
-    sectionHint: { fontSize: Typography.xs, color: Colors.mutedText, fontStyle: 'italic', marginBottom: 4, lineHeight: 16 },
+    sectionHint: { fontFamily: FontFamily.sansRegular, fontSize: 12, color: Colors.textSecondary, marginBottom: 4, lineHeight: 18 },
 
     // ── Need Soon Banner ──────────────────────────────────────────────────────
     urgentBanner: {
-        backgroundColor: '#FFF3CD', borderRadius: Radius.md, padding: Spacing.md,
-        borderWidth: 1.5, borderColor: '#F59E0B', gap: 4, marginBottom: 4,
+        backgroundColor: Colors.warningBg, borderRadius: Radius.md, padding: Spacing.md,
+        borderWidth: 1, borderColor: 'rgba(138,75,0,0.35)', gap: 4, marginBottom: 4,
     },
-    urgentTitle: { fontSize: Typography.sm, fontWeight: '800', color: '#92400E' },
-    urgentBody: { fontSize: Typography.xs, color: '#92400E', lineHeight: 16 },
+    urgentTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    urgentTitle: { fontFamily: FontFamily.sansBold, fontSize: 14, color: Colors.warningText },
+    urgentBody: { fontFamily: FontFamily.sansRegular, fontSize: 12, color: Colors.textPrimary, lineHeight: 18, fontVariant: ['tabular-nums'] },
 
     // ── Wave Grouping ─────────────────────────────────────────────────────────
     waveBlock: { gap: Spacing.xs },
     waveHeader: {
         flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
         backgroundColor: Colors.primaryGreen, borderRadius: Radius.sm,
-        paddingVertical: 10, paddingHorizontal: Spacing.md,
+        paddingVertical: 11, paddingHorizontal: Spacing.md,
     },
     waveGrid: {
         flexDirection: 'row',
         flexWrap: 'wrap',
-        gap: 8,
+        gap: 10,
         marginTop: 4,
     },
     waveHeaderLeft: { gap: 1 },
-    waveNum: { fontSize: 9, fontWeight: '800', color: 'rgba(255,255,255,0.65)', letterSpacing: 1.5 },
-    waveLabel: { fontSize: Typography.base, fontWeight: '800', color: Colors.cream },
-    waveCount: { fontSize: Typography.xs, color: 'rgba(255,255,255,0.7)', fontWeight: '600' },
+    waveNum: { ...TypeScale.eyebrow, fontSize: 9, color: Colors.warmTan },
+    waveLabel: { fontFamily: FontFamily.display, fontSize: 19, lineHeight: 24, color: Colors.cream },
+    waveCount: { fontFamily: FontFamily.sansSemiBold, fontSize: 12, color: Colors.textInverseMuted, fontVariant: ['tabular-nums'] },
 
-    // ── Narrower Seed Card (Reduced ~30%) ──────────────────────────────────────────
+    // ── Seed Card ──────────────────────────────────────────────────────────────
     seedCard: {
-        backgroundColor: '#FCFCF9', 
-        borderRadius: Radius.md, 
-        padding: 10,
+        backgroundColor: Colors.surface,
+        borderRadius: Radius.md,
+        padding: 12,
         flex: 1,
-        minWidth: 210,
-        maxWidth: 320, // Prevents a single card stretching entirely across ultra-wides, maintaining nice columns
-        borderWidth: 1.5, 
-        borderColor: 'rgba(45,79,30,0.1)',
+        minWidth: 230,
+        maxWidth: 340,
+        borderWidth: 1,
+        borderColor: Colors.borderDecorative,
+        ...Elevation.card,
     },
-    seedCardUrgent: { borderColor: '#F59E0B', backgroundColor: '#FFFBF0' },
-    
+    seedCardUrgent: { borderColor: Colors.warningText, backgroundColor: Colors.warningBg },
+
     cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
-    cardImage: { width: 40, height: 40, borderRadius: 6, backgroundColor: 'rgba(45,79,30,0.06)' },
-    cardEmoji: { fontSize: 26, lineHeight: 32, textAlign: 'center' },
+    cardImage: { width: 42, height: 42, borderRadius: Radius.sm, backgroundColor: Colors.inset },
+    cardImgPlaceholder: {
+        width: 42, height: 42, borderRadius: Radius.sm,
+        backgroundColor: Colors.inset, alignItems: 'center', justifyContent: 'center',
+    },
+    cardEmoji: { fontSize: 22 },
     cardHeaderInfo: { flex: 1, justifyContent: 'center' },
-    cardName: { fontSize: 16, fontWeight: '900', color: Colors.primaryGreen },
-    cardVariety: { fontSize: 11, color: Colors.mutedText },
-    
+    cardName: { fontFamily: FontFamily.sansBold, fontSize: 16, color: Colors.primaryGreen },
+    cardVariety: { fontFamily: FontFamily.sansRegular, fontSize: 11, color: Colors.textSecondary },
+
     cardBody: { gap: 6 },
-    cardSectionTitle: { fontSize: 9, fontWeight: '800', color: Colors.mutedText, letterSpacing: 1.2, marginTop: 4 },
-    
-    cardBadgesRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 4 },
+    cardSectionTitle: { ...TypeScale.eyebrow, fontSize: 9, color: Colors.textSecondary, marginTop: 4 },
+
+    cardBadgesRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 4 },
     cardOzBadge: {
-        flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.primaryGreen, 
+        flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.primaryGreen,
         paddingHorizontal: 8, paddingVertical: 4, borderRadius: Radius.sm,
     },
-    cardOzText: { fontSize: 12, fontWeight: '900', color: Colors.cream },
-    cardTpText: { fontSize: 10, fontWeight: '700', color: 'rgba(255,255,255,0.7)' },
-    
-    cardPacketBadge: {
-        backgroundColor: 'rgba(255,165,0,0.15)', paddingHorizontal: 8, paddingVertical: 4, 
-        borderRadius: Radius.sm, borderWidth: 1, borderColor: 'rgba(255,165,0,0.3)',
-    },
-    cardPacketText: { fontSize: 11, fontWeight: '800', color: '#92400E' },
-    
-    cardDeadlineRow: { marginTop: 4, paddingVertical: 6, paddingHorizontal: 10, backgroundColor: 'rgba(0,0,0,0.03)', borderRadius: Radius.sm },
-    cardDateText: { fontSize: 12, color: Colors.primaryGreen, fontWeight: '800', marginTop: 2 },
-    cardDateUrgent: { color: '#B45309', fontWeight: '900' },
+    cardOzText: { fontFamily: FontFamily.sansBold, fontSize: 12, color: Colors.cream, fontVariant: ['tabular-nums'] },
+    cardTpText: { fontFamily: FontFamily.sansSemiBold, fontSize: 10, color: Colors.textInverseMuted },
 
-    cardBreakdownWrapper: { marginTop: 6, borderTopWidth: 1, borderTopColor: 'rgba(45,79,30,0.06)', paddingTop: 10 },
+    cardPacketBadge: {
+        flexDirection: 'row', alignItems: 'center', gap: 4,
+        backgroundColor: Colors.warningBg, paddingHorizontal: 8, paddingVertical: 4,
+        borderRadius: Radius.sm, borderWidth: 1, borderColor: 'rgba(138,75,0,0.28)',
+    },
+    cardPacketText: { fontFamily: FontFamily.sansBold, fontSize: 11, color: Colors.warningText, fontVariant: ['tabular-nums'] },
+
+    cardDeadlineRow: { marginTop: 4, paddingVertical: 7, paddingHorizontal: 10, backgroundColor: Colors.inset, borderRadius: Radius.sm, gap: 2 },
+    cardDateInline: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+    cardDateText: { fontFamily: FontFamily.sansBold, fontSize: 12, color: Colors.primaryGreen, fontVariant: ['tabular-nums'] },
+    cardDateUrgent: { color: Colors.accentText },
+
+    cardBreakdownWrapper: { marginTop: 6, borderTopWidth: 1, borderTopColor: Colors.borderDecorative, paddingTop: 8 },
     cardBreakdownRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4, gap: 6 },
-    cardBreakdownDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: Colors.primaryGreen, opacity: 0.6 },
-    cardBreakdownText: { flex: 1, fontSize: 11, color: Colors.primaryGreen },
-    cardBreakdownVal: { fontSize: 11, fontWeight: '800', color: Colors.burntOrange },
+    cardBreakdownDot: { width: 5, height: 5, borderRadius: 2.5, backgroundColor: Colors.primaryGreen, opacity: 0.65 },
+    cardBreakdownText: { flex: 1, fontFamily: FontFamily.sansRegular, fontSize: 11, color: Colors.primaryGreen, fontVariant: ['tabular-nums'] },
+    cardBreakdownVal: { fontFamily: FontFamily.sansBold, fontSize: 11, color: Colors.accentText, fontVariant: ['tabular-nums'] },
 
     // ─── Find Vendor dropdown ────────────────────────────────────────────────
     vendorDropdownToggle: {
         marginTop: 10,
-        paddingVertical: 8,
+        paddingVertical: 9,
         paddingHorizontal: 10,
-        borderRadius: 8,
+        borderRadius: Radius.sm,
         borderWidth: 1,
-        borderColor: 'rgba(45,79,30,0.18)',
-        backgroundColor: 'rgba(45,79,30,0.05)',
-        alignSelf: 'stretch',
+        borderColor: Colors.borderDecorative,
+        backgroundColor: Colors.selectedBg,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        minHeight: 40,
     },
     vendorDropdownToggleText: {
+        flex: 1,
+        fontFamily: FontFamily.sansBold,
         fontSize: 12,
-        fontWeight: '700',
         color: Colors.primaryGreen,
-        letterSpacing: 0.3,
     },
     vendorDropdownList: {
         marginTop: 6,
-        borderRadius: 10,
+        borderRadius: Radius.sm,
         overflow: 'hidden',
         borderWidth: 1,
-        borderColor: 'rgba(45,79,30,0.12)',
-        backgroundColor: '#FAFAF7',
+        borderColor: Colors.borderDecorative,
+        backgroundColor: Colors.surface,
     },
     vendorDropdownHeader: {
         flexDirection: 'row',
@@ -874,111 +933,48 @@ const styles = StyleSheet.create({
         backgroundColor: Colors.primaryGreen,
         gap: 8,
     },
-    vendorColHdrCarries: {
-        width: 36,
-        fontSize: 7,
-        fontWeight: '800',
-        color: 'rgba(255,255,255,0.7)',
-        letterSpacing: 0.8,
-        textAlign: 'center',
-    },
-    vendorColHdrName: {
-        flex: 1,
-        fontSize: 7,
-        fontWeight: '800',
-        color: 'rgba(255,255,255,0.7)',
-        letterSpacing: 0.8,
-    },
-    vendorColHdrDist: {
-        fontSize: 7,
-        fontWeight: '800',
-        color: 'rgba(255,255,255,0.7)',
-        letterSpacing: 0.8,
-        width: 44,
-        textAlign: 'right',
-    },
+    vendorColHdrCarries: { width: 38, fontFamily: FontFamily.sansBold, fontSize: 8, color: Colors.textInverseMuted, letterSpacing: 0.8, textAlign: 'center' },
+    vendorColHdrName: { flex: 1, fontFamily: FontFamily.sansBold, fontSize: 8, color: Colors.textInverseMuted, letterSpacing: 0.8 },
+    vendorColHdrDist: { fontFamily: FontFamily.sansBold, fontSize: 8, color: Colors.textInverseMuted, letterSpacing: 0.8, width: 44, textAlign: 'right' },
     vendorDropdownRow: {
         flexDirection: 'row',
         alignItems: 'center',
         paddingVertical: 9,
         paddingHorizontal: 10,
         borderBottomWidth: 1,
-        borderBottomColor: 'rgba(45,79,30,0.07)',
+        borderBottomColor: Colors.borderDecorative,
         gap: 8,
     },
-    vendorDropdownRowLocal: {
-        backgroundColor: 'rgba(45,79,30,0.04)',
-    },
-    // YES / NO badge
+    vendorDropdownRowLocal: { backgroundColor: Colors.selectedBg },
     vendorCarriesBadge: {
-        width: 36,
+        width: 38,
         paddingVertical: 3,
         borderRadius: 4,
         alignItems: 'center',
         justifyContent: 'center',
         flexShrink: 0,
     },
-    vendorCarriesBadgeYes: {
-        backgroundColor: 'rgba(45,79,30,0.12)',
-    },
-    vendorCarriesBadgeNo: {
-        backgroundColor: 'rgba(0,0,0,0.05)',
-    },
-    vendorCarriesBadgeText: {
-        fontSize: 9,
-        fontWeight: '900',
-        letterSpacing: 0.5,
-    },
-    vendorCarriesTextYes: { color: Colors.primaryGreen },
-    vendorCarriesTextNo:  { color: Colors.mutedText },
-    // Vendor name + local
-    vendorNameWrap: {
-        flex: 1,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 5,
-        overflow: 'hidden',
-    },
-    vendorDropdownName: {
-        fontSize: 12,
-        color: Colors.darkText,
-        fontWeight: '500',
-        flexShrink: 1,
-    },
-    vendorDropdownNameLocal: {
-        color: Colors.primaryGreen,
-        fontWeight: '700',
-    },
-    vendorLocalPill: {
-        backgroundColor: Colors.primaryGreen,
-        borderRadius: 4,
-        paddingHorizontal: 5,
-        paddingVertical: 2,
-        flexShrink: 0,
-    },
-    vendorLocalPillText: {
-        fontSize: 8,
-        fontWeight: '900',
-        color: Colors.cream,
-        letterSpacing: 0.5,
-    },
-    vendorDropdownDist: {
-        fontSize: 10,
-        color: Colors.mutedText,
-        fontWeight: '600',
-        width: 44,
-        textAlign: 'right',
-        flexShrink: 0,
-    },
+    vendorCarriesBadgeYes: { backgroundColor: Colors.successBg },
+    vendorCarriesBadgeNo: { backgroundColor: Colors.inset },
+    vendorCarriesBadgeText: { fontFamily: FontFamily.sansBold, fontSize: 9, letterSpacing: 0.5 },
+    vendorCarriesTextYes: { color: Colors.successText },
+    vendorCarriesTextNo:  { color: Colors.textSecondary },
+    vendorNameWrap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 5, overflow: 'hidden' },
+    vendorDropdownName: { fontFamily: FontFamily.sansMedium, fontSize: 12, color: Colors.textPrimary, flexShrink: 1 },
+    vendorDropdownNameLocal: { color: Colors.primaryGreen, fontFamily: FontFamily.sansBold },
+    vendorLocalPill: { backgroundColor: Colors.primaryGreen, borderRadius: 4, paddingHorizontal: 5, paddingVertical: 2, flexShrink: 0 },
+    vendorLocalPillText: { fontFamily: FontFamily.sansBold, fontSize: 8, color: Colors.cream, letterSpacing: 0.4 },
+    vendorDropdownDist: { fontFamily: FontFamily.sansSemiBold, fontSize: 11, color: Colors.textSecondary, width: 44, textAlign: 'right', flexShrink: 0, fontVariant: ['tabular-nums'] },
     vendorCarriesDisclaimer: {
-        fontSize: 8,
-        color: Colors.mutedText,
+        fontFamily: FontFamily.sansRegular,
+        fontSize: 10,
+        color: Colors.textSecondary,
         fontStyle: 'italic',
         textAlign: 'center',
-        paddingVertical: 5,
+        paddingVertical: 6,
         paddingHorizontal: 10,
         borderTopWidth: 1,
-        borderTopColor: 'rgba(45,79,30,0.07)',
+        borderTopColor: Colors.borderDecorative,
     },
 });
 

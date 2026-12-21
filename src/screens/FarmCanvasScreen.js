@@ -19,7 +19,8 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
+import { Colors, Typography, FontFamily, TypeScale, Spacing, Radius, Elevation } from '../theme';
+import { BotanicalIcon } from '../components/ui';
 import { loadBlocks, loadBlocksForPlan, saveBlock } from '../services/persistence';
 import { totalPlantedSqFt } from '../services/farmUtils';
 import HomeLogoButton from '../components/HomeLogoButton';
@@ -494,7 +495,8 @@ function FarmCanvas({ blocks, onBlockMove, onBlockClick, width, height }) {
             {/* Toolbar */}
             <View style={styles.toolbar}>
                 <TouchableOpacity style={styles.toolBtn} onPress={resetView}>
-                    <Text style={styles.toolBtnText}>⌂ Reset</Text>
+                    <BotanicalIcon name="rotate-ccw" size={14} color={Colors.cream} />
+                    <Text style={styles.toolBtnText}>Reset</Text>
                 </TouchableOpacity>
                 <Text style={styles.toolHint}>Drag blocks to arrange • scroll to zoom • click block to open</Text>
             </View>
@@ -538,7 +540,7 @@ export default function FarmCanvasScreen({ navigation, route }) {
             {/* Header */}
             <View style={styles.header}>
                 <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-                    <Text style={styles.backArrow}>‹</Text>
+                    <BotanicalIcon name="chevron-left" size={24} color={Colors.cream} />
                 </TouchableOpacity>
                 <HomeLogoButton navigation={navigation} />
                 <View style={{ flex: 1 }}>
@@ -549,7 +551,8 @@ export default function FarmCanvasScreen({ navigation, route }) {
                     style={styles.addBtn}
                     onPress={() => navigation.navigate('BlockSetupWizard', { farmProfile })}
                 >
-                    <Text style={styles.addBtnText}>+ Block</Text>
+                    <BotanicalIcon name="plus" size={14} color={Colors.cream} />
+                    <Text style={styles.addBtnText}>Block</Text>
                 </TouchableOpacity>
             </View>
 
@@ -565,12 +568,15 @@ export default function FarmCanvasScreen({ navigation, route }) {
             {/* Canvas fill */}
             {blocks.length === 0 ? (
                 <View style={styles.emptyView}>
-                    <Text style={styles.emptyIcon}>🗺</Text>
+                    <View style={styles.emptyIconWrap}>
+                        <BotanicalIcon name="map" size={28} color={Colors.primaryGreen} />
+                    </View>
                     <Text style={styles.emptyTitle}>No blocks yet</Text>
                     <Text style={styles.emptySubtitle}>Create blocks in the Farm Designer to visualize your layout.</Text>
                     <TouchableOpacity style={styles.emptyBtn}
                         onPress={() => navigation.navigate('BlockSetupWizard', { farmProfile })}>
-                        <Text style={styles.emptyBtnText}>+ Create First Block</Text>
+                        <BotanicalIcon name="plus" size={16} color={Colors.cream} />
+                        <Text style={styles.emptyBtnText}>Create First Block</Text>
                     </TouchableOpacity>
                 </View>
             ) : (
@@ -589,33 +595,33 @@ export default function FarmCanvasScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F0EDE6' },
+    container: { flex: 1, backgroundColor: Colors.canvas },
 
     header: {
         flexDirection: 'row', alignItems: 'center', gap: Spacing.sm,
-        paddingTop: 56, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.md,
+        paddingTop: Platform.OS === 'web' ? Spacing.md : 56, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.md,
         backgroundColor: Colors.primaryGreen,
     },
     backBtn: { padding: 4 },
     backArrow: { fontSize: 28, color: Colors.cream, lineHeight: 30 },
-    stepLabel: { fontSize: Typography.xs, fontWeight: Typography.bold, color: Colors.warmTan, letterSpacing: 2 },
-    heading: { fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.cream },
-    addBtn: { backgroundColor: 'rgba(255,255,255,0.2)', paddingVertical: 7, paddingHorizontal: 14, borderRadius: Radius.full, borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' },
-    addBtnText: { color: Colors.cream, fontWeight: Typography.bold, fontSize: Typography.xs },
+    stepLabel: { ...TypeScale.eyebrow, color: Colors.warmTan },
+    heading: { fontFamily: FontFamily.display, fontSize: 22, color: Colors.cream },
+    addBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(245,245,220,0.16)', paddingVertical: 7, paddingHorizontal: 14, borderRadius: Radius.full, borderWidth: 1, borderColor: 'rgba(245,245,220,0.28)' },
+    addBtnText: { color: Colors.cream, fontFamily: FontFamily.sansSemiBold, fontSize: Typography.xs },
 
-    legend: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: Spacing.lg, paddingVertical: 8, backgroundColor: 'rgba(45,79,30,0.06)', borderBottomWidth: 1, borderBottomColor: 'rgba(45,79,30,0.1)' },
-    legendText: { fontSize: Typography.xs, fontWeight: '700', color: Colors.primaryGreen },
-    legendHint: { fontSize: 10, color: Colors.mutedText, fontStyle: 'italic' },
+    legend: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: Spacing.lg, paddingVertical: 8, backgroundColor: Colors.inset, borderBottomWidth: 1, borderBottomColor: Colors.borderDecorative },
+    legendText: { fontFamily: FontFamily.sansSemiBold, fontSize: Typography.xs, color: Colors.primaryGreen, fontVariant: ['tabular-nums'] },
+    legendHint: { fontFamily: FontFamily.sansRegular, fontSize: 11, color: Colors.textSecondary, fontStyle: 'italic' },
 
     toolbar: { position: 'absolute', bottom: 16, left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 10 },
-    toolBtn: { backgroundColor: Colors.primaryGreen, borderRadius: Radius.sm, paddingVertical: 8, paddingHorizontal: 14 },
-    toolBtnText: { color: Colors.cream, fontWeight: '700', fontSize: Typography.xs },
-    toolHint: { fontSize: 10, color: Colors.mutedText, fontStyle: 'italic', flex: 1 },
+    toolBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: Colors.primaryGreen, borderRadius: Radius.sm, paddingVertical: 8, paddingHorizontal: 14, ...Elevation.subtle },
+    toolBtnText: { color: Colors.cream, fontFamily: FontFamily.sansSemiBold, fontSize: Typography.xs },
+    toolHint: { fontFamily: FontFamily.sansRegular, fontSize: 11, color: Colors.textSecondary, fontStyle: 'italic', flex: 1 },
 
-    emptyView: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, padding: 32 },
-    emptyIcon: { fontSize: 52 },
-    emptyTitle: { fontSize: Typography.xl, fontWeight: '800', color: Colors.primaryGreen },
-    emptySubtitle: { fontSize: Typography.sm, color: Colors.mutedText, textAlign: 'center', lineHeight: 20 },
-    emptyBtn: { marginTop: 4, backgroundColor: Colors.primaryGreen, paddingVertical: 14, paddingHorizontal: 28, borderRadius: Radius.md },
-    emptyBtnText: { color: Colors.cream, fontWeight: '800', fontSize: Typography.sm },
+    emptyView: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 32 },
+    emptyIconWrap: { width: 64, height: 64, borderRadius: Radius.full, backgroundColor: Colors.selectedBg, alignItems: 'center', justifyContent: 'center' },
+    emptyTitle: { ...TypeScale.pageTitleMobile, color: Colors.primaryGreen },
+    emptySubtitle: { ...TypeScale.body, color: Colors.textSecondary, textAlign: 'center', lineHeight: 22 },
+    emptyBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4, backgroundColor: Colors.primaryGreen, paddingVertical: 14, paddingHorizontal: 28, borderRadius: Radius.md, ...Elevation.subtle },
+    emptyBtnText: { color: Colors.cream, fontFamily: FontFamily.sansSemiBold, fontSize: Typography.sm },
 });

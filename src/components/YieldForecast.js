@@ -11,9 +11,9 @@
  *
  * Flowers and Cover Crops are excluded from lbs math but noted separately.
  */
-import React from 'react';
-import { View, Text, ScrollView, StyleSheet, Platform, useWindowDimensions } from 'react-native';
-import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
+import React, { useState, useCallback } from 'react';
+import { View, Text, ScrollView, StyleSheet, Platform } from 'react-native';
+import { Colors, FontFamily, Typography, Spacing, Radius, Shadows } from '../theme';
 import { getRetailPrice, getRegionName } from '../services/cropPricing';
 
 function fmt(n) { return `$${n.toFixed(2)}`; }
@@ -78,11 +78,17 @@ function TableRow({ crop, isAlt, zipCode }) {
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function YieldForecast({ crops, gardenProfile }) {
-    const { width } = useWindowDimensions();
-    const COLS     = width > 1100 ? 12 : width > 700 ? 8 : 5;
-    const GAP      = 5;
-    const HPAD     = 32;
-    const chipWidth = Math.floor((width - HPAD - GAP * (COLS - 1)) / COLS);
+    const [containerWidth, setContainerWidth] = useState(0);
+    const handleContainerLayout = useCallback((e) => {
+        const w = Math.floor(e?.nativeEvent?.layout?.width ?? 0);
+        if (w > 0 && w !== containerWidth) setContainerWidth(w);
+    }, [containerWidth]);
+    // Measure actual container width via onLayout instead of raw viewport width
+    const GAP       = 6;
+    const HPAD      = 32;
+    const available = Math.max(0, containerWidth - HPAD);
+    const COLS      = available > 1020 ? 8 : available > 720 ? 6 : available > 460 ? 4 : 2;
+    const chipWidth = available > 0 ? Math.max(96, Math.floor((available - GAP * (COLS - 1)) / COLS)) : 120;
 
     // Extract zip from gardenProfile — try explicit fields first, then regex on user input / address
     const _extractZip = (profile) => {
@@ -145,6 +151,7 @@ export default function YieldForecast({ crops, gardenProfile }) {
         <ScrollView
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.container}
+            onLayout={handleContainerLayout}
         >
             {/* ── Disclaimer banner — prominent, top of section ── */}
             <View style={styles.disclaimerCard}>

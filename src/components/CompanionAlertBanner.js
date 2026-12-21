@@ -14,35 +14,31 @@ import React, { useEffect, useRef, useCallback } from 'react';
 import {
     View, Text, StyleSheet, TouchableOpacity, Animated, Platform,
 } from 'react-native';
+import { Colors, Elevation, FontFamily, Radius, animateTiming, useReducedMotion } from '../theme';
+import { BotanicalIcon } from './ui';
 
 const AUTO_DISMISS_MS = 5000;
 
 export default function CompanionAlertBanner({ warnings = [], onDismiss }) {
-    const slideY = useRef(new Animated.Value(-120)).current;
-    const opacity = useRef(new Animated.Value(0)).current;
+    const reducedMotion = useReducedMotion();
+    const slideY = useRef(new Animated.Value(reducedMotion ? 0 : -120)).current;
+    const opacity = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
     const timer   = useRef(null);
 
     const dismiss = useCallback(() => {
         clearTimeout(timer.current);
-        Animated.parallel([
-            Animated.timing(slideY, { toValue: -120, duration: 250, useNativeDriver: true }),
-            Animated.timing(opacity, { toValue: 0,    duration: 200, useNativeDriver: true }),
-        ]).start(() => onDismiss?.());
-    }, [onDismiss, slideY, opacity]);
+        animateTiming(slideY, { toValue: -120, duration: 200 }, reducedMotion);
+        animateTiming(opacity, { toValue: 0, duration: 180 }, reducedMotion, () => onDismiss?.());
+    }, [onDismiss, slideY, opacity, reducedMotion]);
 
     useEffect(() => {
         if (!warnings.length) return;
+        animateTiming(slideY, { toValue: 0, duration: 200 }, reducedMotion);
+        animateTiming(opacity, { toValue: 1, duration: 180 }, reducedMotion);
 
-        // Slide in
-        Animated.parallel([
-            Animated.spring(slideY, { toValue: 0, tension: 80, friction: 12, useNativeDriver: true }),
-            Animated.timing(opacity, { toValue: 1, duration: 200, useNativeDriver: true }),
-        ]).start();
-
-        // Auto-dismiss
         timer.current = setTimeout(dismiss, AUTO_DISMISS_MS);
         return () => clearTimeout(timer.current);
-    }, [warnings, dismiss, slideY, opacity]);
+    }, [warnings, dismiss, slideY, opacity, reducedMotion]);
 
     if (!warnings.length) return null;
 
@@ -55,7 +51,7 @@ export default function CompanionAlertBanner({ warnings = [], onDismiss }) {
             ]}
         >
             <View style={styles.iconCol}>
-                <Text style={styles.icon}>⚠️</Text>
+                <BotanicalIcon name="alert-triangle" size={18} color={Colors.textInverse} />
             </View>
             <View style={styles.body}>
                 <Text style={styles.title}>Companion Conflict Detected</Text>
@@ -67,7 +63,7 @@ export default function CompanionAlertBanner({ warnings = [], onDismiss }) {
                 )}
             </View>
             <TouchableOpacity style={styles.closeBtn} onPress={dismiss} hitSlop={{ top: 12, right: 12, bottom: 12, left: 12 }}>
-                <Text style={styles.closeText}>✕</Text>
+                <BotanicalIcon name="x" size={16} color={Colors.textInverse} />
             </TouchableOpacity>
         </Animated.View>
     );
@@ -82,15 +78,13 @@ const styles = StyleSheet.create({
         zIndex: 9999,
         flexDirection: 'row',
         alignItems: 'flex-start',
-        backgroundColor: '#B71C1C',
+        backgroundColor: Colors.dangerText,
         paddingVertical: 12,
         paddingHorizontal: 14,
         gap: 10,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.25,
-        shadowRadius: 8,
-        elevation: 12,
+        borderBottomLeftRadius: Radius.sm,
+        borderBottomRightRadius: Radius.sm,
+        ...Elevation.lifted,
     },
     iconCol: {
         paddingTop: 2,
@@ -103,19 +97,21 @@ const styles = StyleSheet.create({
         gap: 3,
     },
     title: {
+        fontFamily: FontFamily.sansBold,
         fontSize: 13,
-        fontWeight: '800',
-        color: '#FFF',
-        letterSpacing: 0.3,
+        color: Colors.textInverse,
+        letterSpacing: 0.2,
     },
     reason: {
-        fontSize: 11.5,
-        color: 'rgba(255,255,255,0.9)',
+        fontFamily: FontFamily.sansRegular,
+        fontSize: 12,
+        color: 'rgba(255,255,255,0.92)',
         lineHeight: 16,
     },
     more: {
+        fontFamily: FontFamily.sansMedium,
         fontSize: 11,
-        color: 'rgba(255,255,255,0.7)',
+        color: 'rgba(255,255,255,0.8)',
         fontStyle: 'italic',
     },
     closeBtn: {

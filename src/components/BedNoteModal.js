@@ -18,7 +18,7 @@ import {
     View, Text, TextInput, TouchableOpacity, StyleSheet,
     Modal, KeyboardAvoidingView, Platform, Animated, ActivityIndicator,
 } from 'react-native';
-import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
+import { Colors, Elevation, FontFamily, Spacing, Radius, animateTiming, useReducedMotion } from '../theme';
 import { saveJournalEntry } from '../services/persistence';
 
 // ── Location helper ───────────────────────────────────────────────────────────
@@ -57,8 +57,9 @@ export default function BedNoteModal({ visible, bedNum, blockName, onClose }) {
     const [locationStr, setLocationStr] = useState(null);
     const [fetchingLoc, setFetchingLoc] = useState(false);
 
-    const slideAnim = useRef(new Animated.Value(60)).current;
-    const opacityAnim = useRef(new Animated.Value(0)).current;
+    const reducedMotion = useReducedMotion();
+    const slideAnim = useRef(new Animated.Value(reducedMotion ? 0 : 40)).current;
+    const opacityAnim = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
     const inputRef = useRef(null);
 
     // Fetch location and animate in when modal opens
@@ -69,11 +70,8 @@ export default function BedNoteModal({ visible, bedNum, blockName, onClose }) {
         setLocationStr(null);
 
         // Animate in
-        Animated.parallel([
-            Animated.spring(slideAnim, { toValue: 0, tension: 70, friction: 12, useNativeDriver: true }),
-            Animated.timing(opacityAnim, { toValue: 1, duration: 200, useNativeDriver: true }),
-        ]).start(() => {
-            // Focus input after animation
+        animateTiming(slideAnim, { toValue: 0, duration: 200 }, reducedMotion);
+        animateTiming(opacityAnim, { toValue: 1, duration: 180 }, reducedMotion, () => {
             setTimeout(() => inputRef.current?.focus(), 50);
         });
 
@@ -86,15 +84,13 @@ export default function BedNoteModal({ visible, bedNum, blockName, onClose }) {
     }, [visible]);
 
     const animateOut = useCallback((afterCb) => {
-        Animated.parallel([
-            Animated.timing(slideAnim, { toValue: 60, duration: 200, useNativeDriver: true }),
-            Animated.timing(opacityAnim, { toValue: 0, duration: 180, useNativeDriver: true }),
-        ]).start(() => {
-            slideAnim.setValue(60);
+        animateTiming(slideAnim, { toValue: 40, duration: 180 }, reducedMotion);
+        animateTiming(opacityAnim, { toValue: 0, duration: 160 }, reducedMotion, () => {
+            slideAnim.setValue(reducedMotion ? 0 : 40);
             opacityAnim.setValue(0);
             afterCb?.();
         });
-    }, []);
+    }, [reducedMotion, slideAnim, opacityAnim]);
 
     const handleClose = useCallback(() => {
         animateOut(onClose);
@@ -244,11 +240,14 @@ const styles = StyleSheet.create({
         pointerEvents: 'box-none',
     },
     card: {
-        backgroundColor: '#FAFAF7',
+        backgroundColor: Colors.surface,
         borderTopLeftRadius: 24,
         borderTopRightRadius: 24,
         paddingHorizontal: Spacing.lg,
         paddingBottom: Platform.OS === 'ios' ? 36 : 24,
+        borderTopWidth: 1,
+        borderColor: Colors.borderDecorative,
+        ...Elevation.modal,
     },
     // On web: hard-pinned to bottom of viewport using fixed positioning.
     // translateZ(0) forces a new GPU compositing layer so the keyboard overlay
@@ -277,10 +276,11 @@ const styles = StyleSheet.create({
     headerLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
     headerIcon: { fontSize: 22 },
     headerTitle: {
-        fontSize: Typography.md, fontWeight: Typography.bold,
+        fontFamily: FontFamily.sansBold,
+        fontSize: 16,
         color: Colors.primaryGreen,
     },
-    headerMeta: { fontSize: Typography.xs, color: Colors.mutedText, marginTop: 1 },
+    headerMeta: { fontFamily: FontFamily.sansMedium, fontSize: 12, color: Colors.textSecondary, marginTop: 1 },
     closeBtn: {
         width: 28, height: 28, borderRadius: 14,
         backgroundColor: 'rgba(45,79,30,0.08)',
@@ -298,9 +298,10 @@ const styles = StyleSheet.create({
     locationText: { fontSize: 10, color: Colors.mutedText, flex: 1 },
 
     input: {
-        borderWidth: 1.5, borderColor: 'rgba(45,79,30,0.18)',
-        borderRadius: Radius.sm, padding: Spacing.sm,
-        fontSize: Typography.sm, color: Colors.darkText,
+        borderWidth: 1.5, borderColor: Colors.borderControl,
+        borderRadius: Radius.sm, padding: Spacing.sm + 2,
+        fontFamily: FontFamily.sansRegular,
+        fontSize: 14, color: Colors.textPrimary,
         // Fixed height on web prevents the card from reflowing when keyboard opens,
         // which was causing the card to jump off the bottom of the screen.
         ...Platform.select({
@@ -313,15 +314,15 @@ const styles = StyleSheet.create({
     actions: { flexDirection: 'row', gap: Spacing.sm },
     cancelBtn: {
         flex: 1, paddingVertical: 13, borderRadius: Radius.md,
-        borderWidth: 1.5, borderColor: 'rgba(45,79,30,0.2)',
+        borderWidth: 1.5, borderColor: Colors.borderControl,
         alignItems: 'center',
     },
-    cancelText: { color: Colors.mutedText, fontWeight: Typography.bold, fontSize: Typography.sm },
+    cancelText: { fontFamily: FontFamily.sansSemiBold, color: Colors.textSecondary, fontSize: 14 },
     saveBtn: {
         flex: 2, paddingVertical: 13, borderRadius: Radius.md,
         backgroundColor: Colors.primaryGreen, alignItems: 'center',
     },
     saveBtnDisabled: { opacity: 0.4 },
-    saveBtnSaved: { backgroundColor: '#2e7d32' },
-    saveText: { color: '#FAFAF7', fontWeight: Typography.bold, fontSize: Typography.sm },
+    saveBtnSaved: { backgroundColor: Colors.successText },
+    saveText: { fontFamily: FontFamily.sansBold, color: Colors.cream, fontSize: 14 },
 });

@@ -12,11 +12,11 @@
  *   packets = Math.ceil(seedsToStart / seedsPerPacket)
  *   line total = packets × pricePerPacket
  */
-import React from 'react';
+import React, { useState, useCallback } from 'react';
 import {
-    View, Text, ScrollView, StyleSheet, Image as RNImage, useWindowDimensions,
+    View, Text, ScrollView, StyleSheet, Image as RNImage,
 } from 'react-native';
-import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
+import { Colors, Elevation, FontFamily, Typography, Spacing, Radius, Shadows } from '../theme';
 import CROP_IMAGES from '../data/cropImages';
 import cropData from '../data/crops.json';
 import { formatSeedVolume } from '../utils/seedVolumeConverter';
@@ -277,12 +277,17 @@ function Subtotal({ label, crops }) {
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function SeedShoppingList({ crops }) {
-    const { width } = useWindowDimensions();
-    // Target: 12 across on wide desktop, 8 on tablet, 5 on mobile
-    const COLS    = width > 1100 ? 12 : width > 700 ? 8 : 5;
-    const GAP     = 6;
-    const HPAD    = 32; // container horizontal padding total
-    const cardWidth = Math.floor((width - HPAD - GAP * (COLS - 1)) / COLS);
+    const [containerWidth, setContainerWidth] = useState(0);
+    const handleContainerLayout = useCallback((e) => {
+        const w = Math.floor(e?.nativeEvent?.layout?.width ?? 0);
+        if (w > 0 && w !== containerWidth) setContainerWidth(w);
+    }, [containerWidth]);
+    // Measure actual container width via onLayout instead of raw viewport width
+    const GAP     = 8;
+    const HPAD    = 32;
+    const available = Math.max(0, containerWidth - HPAD);
+    const COLS    = available > 1020 ? 8 : available > 720 ? 6 : available > 460 ? 4 : 2;
+    const cardWidth = available > 0 ? Math.max(100, Math.floor((available - GAP * (COLS - 1)) / COLS)) : 120;
 
     // Partition into three groups
     const directSow = crops.filter(c => c.seedType === 'DS' && !specsFor(c).isSpecial);
@@ -312,6 +317,7 @@ export default function SeedShoppingList({ crops }) {
         <ScrollView
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.container}
+            onLayout={handleContainerLayout}
         >
             {/* Summary banner */}
             <View style={styles.banner}>
@@ -587,22 +593,26 @@ const styles = StyleSheet.create({
         padding: Spacing.lg,
         alignItems: 'center',
         marginBottom: Spacing.md,
+        ...Elevation.card,
     },
     grandTotalLabel: {
+        fontFamily: FontFamily.sansBold,
         fontSize: Typography.sm,
-        color: 'rgba(255,255,255,0.75)',
+        color: Colors.warmTan,
         textTransform: 'uppercase',
         letterSpacing: 1,
         marginBottom: 6,
     },
     grandTotalValue: {
+        fontFamily: FontFamily.sansBold,
         fontSize: 28,
-        fontWeight: Typography.bold,
-        color: '#fff',
+        color: Colors.cream,
+        fontVariant: ['tabular-nums'],
     },
     grandTotalNote: {
+        fontFamily: FontFamily.sansRegular,
         fontSize: Typography.xs,
-        color: 'rgba(255,255,255,0.65)',
+        color: Colors.textInverseMuted,
         marginTop: 6,
         textAlign: 'center',
     },

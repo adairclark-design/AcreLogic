@@ -26,7 +26,8 @@ import {
     ScrollView, Image as RNImage, TextInput, useWindowDimensions,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
+import { Colors, Typography, FontFamily, TypeScale, Spacing, Radius, Elevation } from '../theme';
+import { BotanicalIcon } from '../components/ui';
 import { saveBedLayout, loadBedLayout } from '../services/persistence';
 import { getBadCompanionWarning } from '../services/companionService';
 import CompanionAlertBanner from '../components/CompanionAlertBanner';
@@ -299,8 +300,10 @@ function CellGridOverlay({ visible, bed, onAssignCell, onClose }) {
                 <TouchableOpacity style={StyleSheet.absoluteFill} onPress={onClose} activeOpacity={1} />
                 <View style={cgo.panel}>
                     <View style={cgo.panelHeader}>
-                        <Text style={cgo.panelTitle}>🛏 Bed {bed.label} — {bed.wFt ?? 4}×{bed.hFt ?? 8} ft</Text>
-                        <TouchableOpacity onPress={onClose}><Text style={cgo.closeBtn}>×</Text></TouchableOpacity>
+                        <Text style={cgo.panelTitle}>Bed {bed.label} — {bed.wFt ?? 4}×{bed.hFt ?? 8} ft</Text>
+                        <TouchableOpacity onPress={onClose} style={{ padding: 4 }}>
+                            <BotanicalIcon name="x" size={20} color={Colors.textSecondary} />
+                        </TouchableOpacity>
                     </View>
                     {pickingCell === null ? (
                         <>
@@ -408,29 +411,29 @@ function CellGridOverlay({ visible, bed, onAssignCell, onClose }) {
 }
 
 const cgo = StyleSheet.create({
-    backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center', padding: 12 },
-    panel: { backgroundColor: '#FAFAF7', borderRadius: 20, padding: 18, width: '100%', maxWidth: 500, maxHeight: '92%' },
+    backdrop: { flex: 1, backgroundColor: Colors.overlayDark, justifyContent: 'center', alignItems: 'center', padding: 12 },
+    panel: { backgroundColor: Colors.surface, borderRadius: Radius.lg, padding: 18, width: '100%', maxWidth: 500, maxHeight: '92%', borderWidth: 1, borderColor: Colors.borderDecorative, ...Elevation.modal },
     panelHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
-    panelTitle: { fontSize: 15, fontWeight: '800', color: Colors.primaryGreen, flex: 1, marginRight: 8 },
-    closeBtn: { fontSize: 26, color: Colors.mutedText, lineHeight: 28 },
-    hint: { fontSize: 11, color: Colors.mutedText, marginBottom: 10, fontStyle: 'italic' },
-    axisLabel: { width: 24, fontSize: 8, color: Colors.mutedText, textAlign: 'center' },
-    cell: { borderWidth: 1, borderColor: 'rgba(45,79,30,0.18)', borderRadius: 4, margin: 1, alignItems: 'center', justifyContent: 'center' },
+    panelTitle: { fontFamily: FontFamily.display, fontSize: 18, color: Colors.primaryGreen, flex: 1, marginRight: 8 },
+    closeBtn: { fontSize: 26, color: Colors.textSecondary, lineHeight: 28 },
+    hint: { fontFamily: FontFamily.sansRegular, fontSize: 11, color: Colors.textSecondary, marginBottom: 10, fontStyle: 'italic' },
+    axisLabel: { width: 24, fontFamily: FontFamily.sansMedium, fontSize: 9, color: Colors.textSecondary, textAlign: 'center', fontVariant: ['tabular-nums'] },
+    cell: { borderWidth: 1, borderColor: Colors.borderDecorative, borderRadius: 4, margin: 1, alignItems: 'center', justifyContent: 'center' },
     legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
     legendItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     legendSwatch: { width: 10, height: 10, borderRadius: 3 },
-    legendLabel: { fontSize: 11, color: Colors.primaryGreen, fontWeight: '600' },
-    clearBtn: { flex: 1, padding: 10, borderRadius: 8, borderWidth: 1.5, borderColor: '#C62828', alignItems: 'center' },
-    clearBtnText: { fontSize: 13, fontWeight: '700', color: '#C62828' },
-    doneBtn: { flex: 2, padding: 10, borderRadius: 8, backgroundColor: Colors.primaryGreen, alignItems: 'center' },
-    doneBtnText: { fontSize: 13, fontWeight: '800', color: '#FFF8F0' },
-    search: { borderWidth: 1.5, borderColor: 'rgba(45,79,30,0.2)', borderRadius: 8, padding: 10, fontSize: 14, color: Colors.darkText, marginBottom: 10, backgroundColor: '#FFF' },
+    legendLabel: { fontFamily: FontFamily.sansSemiBold, fontSize: 11, color: Colors.primaryGreen },
+    clearBtn: { flex: 1, padding: 10, borderRadius: Radius.sm, borderWidth: 1.5, borderColor: Colors.dangerText, backgroundColor: Colors.dangerBg, alignItems: 'center' },
+    clearBtnText: { fontFamily: FontFamily.sansBold, fontSize: 13, color: Colors.dangerText },
+    doneBtn: { flex: 2, padding: 10, borderRadius: Radius.sm, backgroundColor: Colors.primaryGreen, alignItems: 'center' },
+    doneBtnText: { fontFamily: FontFamily.sansBold, fontSize: 13, color: Colors.cream },
+    search: { borderWidth: 1.5, borderColor: Colors.borderControl, borderRadius: Radius.sm, padding: 10, fontFamily: FontFamily.sansRegular, fontSize: 14, color: Colors.textPrimary, marginBottom: 10, backgroundColor: Colors.canvas },
     cropGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 20 },
-    cropCard: { width: 74, alignItems: 'center', padding: 6, borderRadius: 8, backgroundColor: 'rgba(45,79,30,0.05)', borderWidth: 1.5, borderColor: 'transparent' },
-    cropCardSel: { borderColor: Colors.primaryGreen, backgroundColor: 'rgba(45,79,30,0.1)' },
+    cropCard: { width: 74, alignItems: 'center', padding: 6, borderRadius: Radius.sm, backgroundColor: Colors.inset, borderWidth: 1.5, borderColor: 'transparent' },
+    cropCardSel: { borderColor: Colors.primaryGreen, backgroundColor: Colors.selectedBg },
     cropImg: { width: 50, height: 50, borderRadius: 6, marginBottom: 4 },
     clearIcon: { width: 50, height: 50, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
-    cropName: { fontSize: 9, fontWeight: '700', color: Colors.primaryGreen, textAlign: 'center' },
+    cropName: { fontFamily: FontFamily.sansSemiBold, fontSize: 9, color: Colors.primaryGreen, textAlign: 'center' },
     check: { position: 'absolute', top: 4, right: 4, width: 16, height: 16, borderRadius: 8, backgroundColor: Colors.primaryGreen, alignItems: 'center', justifyContent: 'center' },
 });
 
@@ -451,8 +454,11 @@ function AddBedSidebar({ onAdd, selectedBed, selectedCount = 1, onRotate, onDele
     return (
         <View style={sb.sidebar}>
             <TouchableOpacity style={sb.sectionHeader} onPress={() => setOpen(o => !o)}>
-                <Text style={sb.sectionTitle}>＋ Add Bed</Text>
-                <Text style={sb.chevron}>{open ? '▲' : '▼'}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                    <BotanicalIcon name="plus" size={14} color={Colors.primaryGreen} />
+                    <Text style={sb.sectionTitle}>Add Bed</Text>
+                </View>
+                <BotanicalIcon name={open ? 'chevron-up' : 'chevron-down'} size={14} color={Colors.textSecondary} />
             </TouchableOpacity>
             {open && (
                 <View style={sb.form}>
@@ -506,24 +512,29 @@ function AddBedSidebar({ onAdd, selectedBed, selectedCount = 1, onRotate, onDele
             </Text>
             {selectedCount > 1 ? (
                 <TouchableOpacity style={[sb.actionBtn, sb.delBtn]} onPress={onDeleteSelected}>
-                    <Text style={[sb.actionTxt, { color: '#C62828' }]}>🗑 Delete {selectedCount} Beds</Text>
+                    <BotanicalIcon name="trash-2" size={13} color={Colors.dangerText} />
+                    <Text style={[sb.actionTxt, { color: Colors.dangerText }]}>Delete {selectedCount} Beds</Text>
                 </TouchableOpacity>
             ) : (
                 <>
                     <TouchableOpacity style={[sb.actionBtn, !selectedBed && sb.dim]} onPress={onAssignCrops} disabled={!selectedBed}>
-                        <Text style={sb.actionTxt}>🌱 Assign Crops</Text>
+                        <BotanicalIcon name="feather" size={13} color={Colors.primaryGreen} />
+                        <Text style={sb.actionTxt}>Assign Crops</Text>
                     </TouchableOpacity>
                     <TouchableOpacity style={[sb.actionBtn, !selectedBed && sb.dim]} onPress={onRotate} disabled={!selectedBed}>
-                        <Text style={sb.actionTxt}>↻ Rotate</Text>
+                        <BotanicalIcon name="rotate-cw" size={13} color={Colors.primaryGreen} />
+                        <Text style={sb.actionTxt}>Rotate</Text>
                     </TouchableOpacity>
                     <TouchableOpacity style={[sb.actionBtn, sb.delBtn, !selectedBed && sb.dim]} onPress={onDelete} disabled={!selectedBed}>
-                        <Text style={[sb.actionTxt, { color: '#C62828' }]}>🗑 Delete</Text>
+                        <BotanicalIcon name="trash-2" size={13} color={Colors.dangerText} />
+                        <Text style={[sb.actionTxt, { color: Colors.dangerText }]}>Delete</Text>
                     </TouchableOpacity>
                 </>
             )}
             <View style={sb.divider} />
             <TouchableOpacity style={[sb.actionBtn, !undoStack.length && sb.dim]} onPress={onUndo} disabled={!undoStack.length}>
-                <Text style={sb.actionTxt}>↩ Undo</Text>
+                <BotanicalIcon name="corner-up-left" size={13} color={Colors.primaryGreen} />
+                <Text style={sb.actionTxt}>Undo</Text>
             </TouchableOpacity>
             {onClearAll && (
                 <TouchableOpacity
@@ -539,15 +550,17 @@ function AddBedSidebar({ onAdd, selectedBed, selectedCount = 1, onRotate, onDele
                         }
                     }}
                 >
-                    <Text style={[sb.actionTxt, { color: '#C62828' }]}>🗑 Clear Map</Text>
+                    <BotanicalIcon name="trash-2" size={13} color={Colors.dangerText} />
+                    <Text style={[sb.actionTxt, { color: Colors.dangerText }]}>Clear Map</Text>
                 </TouchableOpacity>
             )}
             {/* Reload from Farm Block plan — only shown when navigated from BedWorkspace */}
             {onReloadFromPlan && (
                 <>
                     <View style={sb.divider} />
-                    <TouchableOpacity style={[sb.actionBtn, { backgroundColor: 'rgba(45,79,30,0.10)' }]} onPress={onReloadFromPlan}>
-                        <Text style={sb.actionTxt}>🔄 Reload Plan</Text>
+                    <TouchableOpacity style={[sb.actionBtn, { backgroundColor: Colors.selectedBg }]} onPress={onReloadFromPlan}>
+                        <BotanicalIcon name="refresh-cw" size={13} color={Colors.primaryGreen} />
+                        <Text style={sb.actionTxt}>Reload Plan</Text>
                     </TouchableOpacity>
                 </>
             )}
@@ -575,32 +588,32 @@ function AddBedSidebar({ onAdd, selectedBed, selectedCount = 1, onRotate, onDele
 }
 
 const sb = StyleSheet.create({
-    sidebar: { width: 176, backgroundColor: '#FAFAF7', borderRightWidth: 1, borderRightColor: 'rgba(45,79,30,0.12)', paddingVertical: 12, paddingHorizontal: 10, gap: 6 },
+    sidebar: { width: 176, backgroundColor: Colors.surface, borderRightWidth: 1, borderRightColor: Colors.borderDecorative, paddingVertical: 12, paddingHorizontal: 10, gap: 6 },
     sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
-    sectionTitle: { fontSize: 13, fontWeight: '800', color: Colors.primaryGreen },
-    chevron: { fontSize: 10, color: Colors.mutedText },
+    sectionTitle: { fontFamily: FontFamily.sansBold, fontSize: 13, color: Colors.primaryGreen },
+    chevron: { fontSize: 10, color: Colors.textSecondary },
     form: { gap: 6 },
-    fieldLabel: { fontSize: 9, fontWeight: '700', color: Colors.mutedText, textTransform: 'uppercase', letterSpacing: 0.5 },
-    input: { borderWidth: 1.5, borderColor: 'rgba(45,79,30,0.2)', borderRadius: 6, padding: 8, fontSize: 16, fontWeight: '700', color: Colors.primaryGreen, textAlign: 'center', backgroundColor: '#FFF' },
+    fieldLabel: { fontFamily: FontFamily.sansBold, fontSize: 9, color: Colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.6 },
+    input: { borderWidth: 1.5, borderColor: Colors.borderControl, borderRadius: 6, padding: 8, fontFamily: FontFamily.sansBold, fontSize: 16, color: Colors.primaryGreen, textAlign: 'center', backgroundColor: Colors.canvas, fontVariant: ['tabular-nums'] },
     segRow: { flexDirection: 'row', gap: 4 },
-    segBtn: { flex: 1, paddingVertical: 7, borderRadius: 6, borderWidth: 1.5, borderColor: 'rgba(45,79,30,0.2)', alignItems: 'center' },
+    segBtn: { flex: 1, paddingVertical: 7, borderRadius: 6, borderWidth: 1.5, borderColor: Colors.borderDecorative, backgroundColor: Colors.canvas, alignItems: 'center' },
     segBtnActive: { backgroundColor: Colors.primaryGreen, borderColor: Colors.primaryGreen },
-    segBtnTxt: { fontSize: 10, fontWeight: '700', color: Colors.primaryGreen },
-    segBtnTxtActive: { color: '#FFF8F0' },
-    createBtn: { backgroundColor: Colors.primaryGreen, borderRadius: 8, paddingVertical: 10, alignItems: 'center', marginTop: 2 },
-    createBtnTxt: { color: '#FFF8F0', fontWeight: '800', fontSize: 13 },
-    divider: { height: 1, backgroundColor: 'rgba(45,79,30,0.1)', marginVertical: 4 },
-    actionsLabel: { fontSize: 10, fontWeight: '700', color: Colors.mutedText, lineHeight: 14 },
-    actionBtn: { paddingVertical: 9, paddingHorizontal: 8, borderRadius: 8, backgroundColor: 'rgba(45,79,30,0.06)', alignItems: 'center' },
-    delBtn: { backgroundColor: 'rgba(183,28,28,0.06)' },
-    actionTxt: { fontSize: 12, fontWeight: '700', color: Colors.primaryGreen },
-    dim: { opacity: 0.3 },
+    segBtnTxt: { fontFamily: FontFamily.sansSemiBold, fontSize: 10, color: Colors.primaryGreen },
+    segBtnTxtActive: { color: Colors.cream },
+    createBtn: { backgroundColor: Colors.primaryGreen, borderRadius: Radius.sm, paddingVertical: 10, alignItems: 'center', marginTop: 2 },
+    createBtnTxt: { color: Colors.cream, fontFamily: FontFamily.sansBold, fontSize: 13 },
+    divider: { height: 1, backgroundColor: Colors.borderDecorative, marginVertical: 4 },
+    actionsLabel: { fontFamily: FontFamily.sansSemiBold, fontSize: 10, color: Colors.textSecondary, lineHeight: 14, fontVariant: ['tabular-nums'] },
+    actionBtn: { flexDirection: 'row', justifyContent: 'center', gap: 6, paddingVertical: 9, paddingHorizontal: 8, borderRadius: Radius.sm, backgroundColor: Colors.inset, alignItems: 'center' },
+    delBtn: { backgroundColor: Colors.dangerBg },
+    actionTxt: { fontFamily: FontFamily.sansSemiBold, fontSize: 12, color: Colors.primaryGreen },
+    dim: { opacity: 0.35 },
     // Snap grid picker
     snapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 3 },
-    snapBtn: { paddingVertical: 4, paddingHorizontal: 5, borderRadius: 5, borderWidth: 1.5, borderColor: 'rgba(45,79,30,0.2)', backgroundColor: '#F7F5F0' },
+    snapBtn: { paddingVertical: 4, paddingHorizontal: 6, borderRadius: 5, borderWidth: 1, borderColor: Colors.borderDecorative, backgroundColor: Colors.canvas },
     snapBtnActive: { backgroundColor: Colors.primaryGreen, borderColor: Colors.primaryGreen },
-    snapBtnTxt: { fontSize: 9, fontWeight: '700', color: Colors.primaryGreen },
-    snapBtnTxtActive: { color: '#FFF8F0' },
+    snapBtnTxt: { fontFamily: FontFamily.sansSemiBold, fontSize: 9, color: Colors.primaryGreen, fontVariant: ['tabular-nums'] },
+    snapBtnTxtActive: { color: Colors.cream },
 });
 
 // ─── Crop picker ──────────────────────────────────────────────────────────────
@@ -2126,9 +2139,9 @@ export default function VisualBedLayoutScreen({ navigation, route }) {
             {/* Header */}
             <View style={styles.header}>
                 <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-                    <Text style={styles.backArrow}>‹</Text>
+                    <BotanicalIcon name="chevron-left" size={24} color={Colors.cream} />
                 </TouchableOpacity>
-                <HomeLogoButton navigation={navigation} color="#FFF8F0" />
+                <HomeLogoButton navigation={navigation} color={Colors.cream} />
                 <View style={{ flex: 1 }}>
                     <Text style={styles.headerLabel}>FARM DESIGNER</Text>
                     <Text style={styles.headerTitle}>Visual Bed Layout</Text>
@@ -2193,35 +2206,35 @@ export default function VisualBedLayoutScreen({ navigation, route }) {
             {Platform.OS !== 'web' && (
                 <View style={styles.toolbar}>
                     <TouchableOpacity style={styles.toolBtn} onPress={() => setShowAddBed(true)}>
-                        <Text style={styles.toolBtnIcon}>＋</Text>
+                        <BotanicalIcon name="plus" size={18} color={Colors.primaryGreen} />
                         <Text style={styles.toolBtnLabel}>Add Bed</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                         style={[styles.toolBtn, !selectedId && styles.toolBtnDisabled]}
                         onPress={() => setShowCellGrid(true)} disabled={!selectedId}
                     >
-                        <Text style={styles.toolBtnIcon}>🌱</Text>
+                        <BotanicalIcon name="feather" size={18} color={Colors.primaryGreen} />
                         <Text style={styles.toolBtnLabel}>Crops</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                         style={[styles.toolBtn, !selectedId && styles.toolBtnDisabled]}
                         onPress={rotateBed} disabled={!selectedId}
                     >
-                        <Text style={styles.toolBtnIcon}>↻</Text>
+                        <BotanicalIcon name="rotate-cw" size={18} color={Colors.primaryGreen} />
                         <Text style={styles.toolBtnLabel}>Rotate</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                         style={[styles.toolBtn, !selectedId && styles.toolBtnDisabled]}
                         onPress={deleteBed} disabled={!selectedId}
                     >
-                        <Text style={[styles.toolBtnIcon, { color: '#C62828' }]}>🗑</Text>
-                        <Text style={styles.toolBtnLabel}>Delete</Text>
+                        <BotanicalIcon name="trash-2" size={18} color={Colors.dangerText} />
+                        <Text style={[styles.toolBtnLabel, { color: Colors.dangerText }]}>Delete</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                         style={[styles.toolBtn, !undoStack.length && styles.toolBtnDisabled]}
                         onPress={undo} disabled={!undoStack.length}
                     >
-                        <Text style={styles.toolBtnIcon}>↩</Text>
+                        <BotanicalIcon name="corner-up-left" size={18} color={Colors.primaryGreen} />
                         <Text style={styles.toolBtnLabel}>Undo</Text>
                     </TouchableOpacity>
                 </View>
@@ -2247,145 +2260,145 @@ export default function VisualBedLayoutScreen({ navigation, route }) {
 
 // ─── Styles ────────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: GROUND_COLOR },
+    container: { flex: 1, backgroundColor: Colors.canvas },
 
     header: {
-        height: 56, flexDirection: 'row', alignItems: 'center',
-        backgroundColor: Colors.deepForest ?? '#1A2E0F',
+        height: 58, flexDirection: 'row', alignItems: 'center',
+        backgroundColor: Colors.deepForest,
         paddingHorizontal: Spacing.md, gap: Spacing.sm,
     },
     backBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-    backArrow: { fontSize: 28, color: '#FFF8F0', lineHeight: 32 },
-    headerLabel: { fontSize: 9, fontWeight: '700', color: 'rgba(255,248,240,0.6)', letterSpacing: 1.5, textTransform: 'uppercase' },
-    headerTitle: { fontSize: 17, fontWeight: '800', color: '#FFF8F0' },
-    bedCount: { fontSize: 13, color: 'rgba(255,248,240,0.7)', fontWeight: '600' },
+    backArrow: { fontSize: 28, color: Colors.cream, lineHeight: 32 },
+    headerLabel: { fontFamily: FontFamily.sansBold, fontSize: 9, color: Colors.warmTan, letterSpacing: 1.4, textTransform: 'uppercase' },
+    headerTitle: { fontFamily: FontFamily.display, fontSize: 20, color: Colors.cream },
+    bedCount: { fontFamily: FontFamily.sansSemiBold, fontSize: 13, color: Colors.textInverseMuted, fontVariant: ['tabular-nums'] },
 
     toolbar: {
-        height: 60, flexDirection: 'row', alignItems: 'center',
-        backgroundColor: '#FFF8F0', borderTopWidth: 1,
-        borderTopColor: 'rgba(45,79,30,0.12)', paddingHorizontal: 8, gap: 4,
+        height: 62, flexDirection: 'row', alignItems: 'center',
+        backgroundColor: Colors.surface, borderTopWidth: 1,
+        borderTopColor: Colors.borderDecorative, paddingHorizontal: 8, gap: 4,
     },
     toolBtn: {
         flex: 1, alignItems: 'center', justifyContent: 'center',
-        paddingVertical: 8, borderRadius: Radius.sm,
+        paddingVertical: 8, borderRadius: Radius.sm, gap: 2,
     },
     toolBtnDisabled: { opacity: 0.3 },
     toolBtnIcon: { fontSize: 20, color: Colors.primaryGreen },
-    toolBtnLabel: { fontSize: 9, color: Colors.primaryGreen, fontWeight: '700', marginTop: 2, textAlign: 'center' },
+    toolBtnLabel: { fontFamily: FontFamily.sansSemiBold, fontSize: 10, color: Colors.primaryGreen, textAlign: 'center' },
 
     emptyOverlay: {
-        position: 'absolute', top: 56, left: 0, right: 0,
-        bottom: 60, alignItems: 'center', justifyContent: 'center',
+        position: 'absolute', top: 58, left: 0, right: 0,
+        bottom: 62, alignItems: 'center', justifyContent: 'center',
         padding: 40, pointerEvents: 'none',
     },
     emptyIcon: { fontSize: 56, marginBottom: 16 },
-    emptyTitle: { fontSize: 22, fontWeight: '800', color: Colors.primaryGreen, marginBottom: 10 },
-    emptyBody: { fontSize: 14, color: Colors.mutedText, textAlign: 'center', lineHeight: 22 },
+    emptyTitle: { ...TypeScale.pageTitleMobile, color: Colors.primaryGreen, marginBottom: 10 },
+    emptyBody: { ...TypeScale.body, color: Colors.textSecondary, textAlign: 'center', lineHeight: 22 },
 });
 
 const picker = StyleSheet.create({
-    overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
+    overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: Colors.overlayDark },
     sheet: {
-        backgroundColor: '#FAFAF7', borderTopLeftRadius: 24, borderTopRightRadius: 24,
-        paddingHorizontal: Spacing.lg, paddingBottom: 36, maxHeight: '80%',
+        backgroundColor: Colors.surface, borderTopLeftRadius: Radius.lg, borderTopRightRadius: Radius.lg,
+        paddingHorizontal: Spacing.lg, paddingBottom: 36, maxHeight: '80%', ...Elevation.modal,
     },
-    handle: { width: 36, height: 4, backgroundColor: 'rgba(45,79,30,0.2)', borderRadius: 2, alignSelf: 'center', marginTop: 10, marginBottom: 10 },
-    title: { fontSize: 18, fontWeight: '800', color: Colors.primaryGreen, marginBottom: Spacing.sm },
+    handle: { width: 36, height: 4, backgroundColor: Colors.borderDecorative, borderRadius: 2, alignSelf: 'center', marginTop: 10, marginBottom: 10 },
+    title: { fontFamily: FontFamily.display, fontSize: 20, color: Colors.primaryGreen, marginBottom: Spacing.sm },
     search: {
-        borderWidth: 1.5, borderColor: 'rgba(45,79,30,0.2)', borderRadius: Radius.sm,
-        padding: 10, fontSize: 14, color: Colors.darkText, marginBottom: Spacing.sm,
-        backgroundColor: '#FFF',
+        borderWidth: 1.5, borderColor: Colors.borderControl, borderRadius: Radius.sm,
+        padding: 10, fontFamily: FontFamily.sansRegular, fontSize: 14, color: Colors.textPrimary, marginBottom: Spacing.sm,
+        backgroundColor: Colors.canvas,
     },
     scroll: { flex: 1 },
     grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingBottom: 24 },
     cropCard: {
         width: 80, alignItems: 'center', padding: 8, borderRadius: Radius.sm,
-        backgroundColor: 'rgba(45,79,30,0.05)', borderWidth: 1.5, borderColor: 'transparent',
+        backgroundColor: Colors.inset, borderWidth: 1.5, borderColor: 'transparent',
     },
-    cropCardSelected: { borderColor: Colors.primaryGreen, backgroundColor: 'rgba(45,79,30,0.08)' },
-    cropCardConflict: { borderColor: '#EF5350', backgroundColor: 'rgba(183,28,28,0.04)' },
+    cropCardSelected: { borderColor: Colors.primaryGreen, backgroundColor: Colors.selectedBg },
+    cropCardConflict: { borderColor: Colors.dangerText, backgroundColor: Colors.dangerBg },
     cropImg: { width: 56, height: 56, borderRadius: 8, marginBottom: 4 },
     clearIcon: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
-    cropName: { fontSize: 10, fontWeight: '700', color: Colors.primaryGreen, textAlign: 'center' },
+    cropName: { fontFamily: FontFamily.sansSemiBold, fontSize: 10, color: Colors.primaryGreen, textAlign: 'center' },
     checkBadge: {
         position: 'absolute', top: 4, right: 4, width: 18, height: 18,
         borderRadius: 9, backgroundColor: Colors.primaryGreen, alignItems: 'center', justifyContent: 'center',
     },
-    checkText: { color: '#FFF', fontSize: 10, fontWeight: '800' },
+    checkText: { color: Colors.cream, fontSize: 10, fontFamily: FontFamily.sansBold },
     conflictBadge: {
         position: 'absolute', top: 4, right: 4, width: 20, height: 20,
-        borderRadius: 10, backgroundColor: '#B71C1C', alignItems: 'center', justifyContent: 'center',
+        borderRadius: 10, backgroundColor: Colors.dangerText, alignItems: 'center', justifyContent: 'center',
     },
     conflictBadgeText: { fontSize: 11, lineHeight: 14 },
 });
 
 const addSheet = StyleSheet.create({
-    overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
+    overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: Colors.overlayDark },
     sheet: {
-        backgroundColor: '#FAFAF7', borderTopLeftRadius: 24, borderTopRightRadius: 24,
-        paddingHorizontal: Spacing.lg, paddingBottom: 40,
+        backgroundColor: Colors.surface, borderTopLeftRadius: Radius.lg, borderTopRightRadius: Radius.lg,
+        paddingHorizontal: Spacing.lg, paddingBottom: 40, ...Elevation.modal,
     },
-    handle: { width: 36, height: 4, backgroundColor: 'rgba(45,79,30,0.2)', borderRadius: 2, alignSelf: 'center', marginTop: 10, marginBottom: 10 },
-    title: { fontSize: 18, fontWeight: '800', color: Colors.primaryGreen, marginBottom: 4 },
-    sub: { fontSize: 12, color: Colors.mutedText, marginBottom: Spacing.md },
+    handle: { width: 36, height: 4, backgroundColor: Colors.borderDecorative, borderRadius: 2, alignSelf: 'center', marginTop: 10, marginBottom: 10 },
+    title: { fontFamily: FontFamily.display, fontSize: 20, color: Colors.primaryGreen, marginBottom: 4 },
+    sub: { fontFamily: FontFamily.sansRegular, fontSize: 12, color: Colors.textSecondary, marginBottom: Spacing.md },
     presets: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: Spacing.lg },
     preset: {
         paddingVertical: 8, paddingHorizontal: 14, borderRadius: Radius.sm,
-        backgroundColor: 'rgba(45,79,30,0.07)', borderWidth: 1.5, borderColor: 'rgba(45,79,30,0.15)',
+        backgroundColor: Colors.inset, borderWidth: 1.5, borderColor: Colors.borderDecorative,
     },
-    presetText: { fontSize: 13, fontWeight: '700', color: Colors.primaryGreen },
+    presetText: { fontFamily: FontFamily.sansSemiBold, fontSize: 13, color: Colors.primaryGreen, fontVariant: ['tabular-nums'] },
     dimRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: Spacing.lg },
     dimField: { flex: 1, gap: 4 },
-    dimLabel: { fontSize: 12, color: Colors.mutedText, fontWeight: '600' },
+    dimLabel: { fontFamily: FontFamily.sansSemiBold, fontSize: 12, color: Colors.textSecondary },
     dimInput: {
-        borderWidth: 1.5, borderColor: 'rgba(45,79,30,0.2)', borderRadius: Radius.sm,
-        padding: 10, fontSize: 18, fontWeight: '700', color: Colors.primaryGreen,
-        textAlign: 'center', backgroundColor: '#FFF',
+        borderWidth: 1.5, borderColor: Colors.borderControl, borderRadius: Radius.sm,
+        padding: 10, fontFamily: FontFamily.sansBold, fontSize: 18, color: Colors.primaryGreen,
+        textAlign: 'center', backgroundColor: Colors.canvas, fontVariant: ['tabular-nums'],
     },
-    dimX: { fontSize: 22, color: Colors.mutedText, fontWeight: '300', marginTop: 18 },
+    dimX: { fontSize: 22, color: Colors.textSecondary, fontWeight: '300', marginTop: 18 },
     addBtn: { backgroundColor: Colors.primaryGreen, borderRadius: Radius.md, paddingVertical: 15, alignItems: 'center' },
-    addBtnText: { color: '#FFF8F0', fontWeight: '800', fontSize: 16, letterSpacing: 0.5 },
+    addBtnText: { color: Colors.cream, fontFamily: FontFamily.sansBold, fontSize: 16, letterSpacing: 0.3 },
 });
 
 // ─── BedRowSheet Styles ────────────────────────────────────────────────────────
 const rowSheet = StyleSheet.create({
-    overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
+    overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: Colors.overlayDark },
     sheet: {
-        backgroundColor: '#FAFAF7', borderTopLeftRadius: 24, borderTopRightRadius: 24,
-        paddingHorizontal: Spacing.lg, paddingBottom: 36, maxHeight: '80%',
+        backgroundColor: Colors.surface, borderTopLeftRadius: Radius.lg, borderTopRightRadius: Radius.lg,
+        paddingHorizontal: Spacing.lg, paddingBottom: 36, maxHeight: '80%', ...Elevation.modal,
     },
-    handle: { width: 36, height: 4, backgroundColor: 'rgba(45,79,30,0.2)', borderRadius: 2, alignSelf: 'center', marginTop: 10, marginBottom: 10 },
-    title: { fontSize: 18, fontWeight: '800', color: Colors.primaryGreen, marginBottom: 4 },
-    sub: { fontSize: 12, color: Colors.mutedText, marginBottom: Spacing.md },
+    handle: { width: 36, height: 4, backgroundColor: Colors.borderDecorative, borderRadius: 2, alignSelf: 'center', marginTop: 10, marginBottom: 10 },
+    title: { fontFamily: FontFamily.display, fontSize: 20, color: Colors.primaryGreen, marginBottom: 4 },
+    sub: { fontFamily: FontFamily.sansRegular, fontSize: 12, color: Colors.textSecondary, marginBottom: Spacing.md },
     // Row list item
     rowItem: {
         flexDirection: 'row', alignItems: 'center', gap: 10,
-        paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: 'rgba(45,79,30,0.08)',
+        paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: Colors.borderDecorative,
     },
     rowSwatch: { width: 12, height: 36, borderRadius: 4 },
-    rowLabel: { width: 48, fontSize: 12, fontWeight: '700', color: Colors.mutedText },
+    rowLabel: { width: 48, fontFamily: FontFamily.sansSemiBold, fontSize: 12, color: Colors.textSecondary },
     rowImg: { width: 32, height: 32, borderRadius: 6 },
-    rowCrop: { flex: 1, fontSize: 13, fontWeight: '600', color: Colors.primaryGreen },
-    rowEdit: { fontSize: 20, color: Colors.mutedText },
+    rowCrop: { flex: 1, fontFamily: FontFamily.sansSemiBold, fontSize: 13, color: Colors.primaryGreen },
+    rowEdit: { fontSize: 20, color: Colors.textSecondary },
     // Done button
     doneBtn: { backgroundColor: Colors.primaryGreen, borderRadius: Radius.md, paddingVertical: 14, alignItems: 'center', marginTop: Spacing.md },
-    doneBtnText: { color: '#FFF8F0', fontWeight: '800', fontSize: 16 },
+    doneBtnText: { color: Colors.cream, fontFamily: FontFamily.sansBold, fontSize: 16 },
     // Crop picker (inline in row picker sub-view)
     search: {
-        borderWidth: 1.5, borderColor: 'rgba(45,79,30,0.2)', borderRadius: Radius.sm,
-        padding: 10, fontSize: 14, color: Colors.darkText, marginBottom: Spacing.sm,
-        backgroundColor: '#FFF',
+        borderWidth: 1.5, borderColor: Colors.borderControl, borderRadius: Radius.sm,
+        padding: 10, fontFamily: FontFamily.sansRegular, fontSize: 14, color: Colors.textPrimary, marginBottom: Spacing.sm,
+        backgroundColor: Colors.canvas,
     },
     scroll: { flex: 1 },
     grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingBottom: 24 },
     cropCard: {
         width: 80, alignItems: 'center', padding: 8, borderRadius: Radius.sm,
-        backgroundColor: 'rgba(45,79,30,0.05)', borderWidth: 1.5, borderColor: 'transparent',
+        backgroundColor: Colors.inset, borderWidth: 1.5, borderColor: 'transparent',
     },
-    cropCardSelected: { borderColor: Colors.primaryGreen, backgroundColor: 'rgba(45,79,30,0.08)' },
+    cropCardSelected: { borderColor: Colors.primaryGreen, backgroundColor: Colors.selectedBg },
     cropImg: { width: 56, height: 56, borderRadius: 8, marginBottom: 4 },
     clearIcon: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
-    cropName: { fontSize: 10, fontWeight: '700', color: Colors.primaryGreen, textAlign: 'center' },
+    cropName: { fontFamily: FontFamily.sansSemiBold, fontSize: 10, color: Colors.primaryGreen, textAlign: 'center' },
     checkBadge: { position: 'absolute', top: 4, right: 4, width: 18, height: 18, borderRadius: 9, backgroundColor: Colors.primaryGreen, alignItems: 'center', justifyContent: 'center' },
-    checkText: { color: '#FFF', fontSize: 10, fontWeight: '800' },
+    checkText: { color: Colors.cream, fontSize: 10, fontFamily: FontFamily.sansBold },
 });

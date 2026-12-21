@@ -9,32 +9,37 @@
 import React, { useCallback, useState, useRef } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import {
-    View, Text, TextInput, StyleSheet, ScrollView,
+    View, Text, StyleSheet,
     TouchableOpacity, Animated, ActivityIndicator, Alert, Platform, useWindowDimensions
 } from 'react-native';
-import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
-import { calculateFarmYield, buildWeeklyBoxSchedule, CSA_BOX_SLOTS, harvestTerm } from '../services/yieldCalculator';
+import {
+    Colors, FontFamily, TypeScale, Spacing, Radius, Elevation,
+    DURATION, animateTiming, useReducedMotion,
+} from '../theme';
+import { BotanicalIcon } from '../components/ui';
+import { calculateFarmYield, buildWeeklyBoxSchedule, harvestTerm } from '../services/yieldCalculator';
 import { generateFullCalendar } from '../services/calendarGenerator';
 import { exportPDF, exportCalendarCSV, exportYieldCSV, exportExcel } from '../services/exportService';
 import { fetchOrganicPrice } from '../services/climateService';
-import { loadBlocksForPlan, loadBlockBeds, loadActualHarvests, loadRevenueGoal, saveRevenueGoal, saveSeasonSnapshot } from '../services/persistence';
+import { loadBlocksForPlan, loadBlockBeds, loadActualHarvests } from '../services/persistence';
 import GlobalNavBar from '../components/GlobalNavBar';
 import AIAdvisorWidget from '../components/AIAdvisorWidget';
 
 export default function YieldSummaryScreen({ navigation, route }) {
+    const reducedMotion = useReducedMotion();
     const { farmProfile = {}, planId, bedSuccessions: routeSuccs = null } = route?.params ?? {};
 
     const [yieldData, setYieldData] = useState(null);
     const [calendarEntries, setCalendarEntries] = useState([]);
     const [loading, setLoading] = useState(true);
     const [exporting, setExporting] = useState(false);
-    const [csaMemberCount, setCsaMemberCount] = useState(20);
-    const [csaStartDate, setCsaStartDate] = useState('');
+    const [csaMemberCount] = useState(20);
+    const [csaStartDate] = useState('');
     const [livePrices, setLivePrices] = useState({});
-    const [actualHarvests, setActualHarvests] = useState([]);
+    const [, setActualHarvests] = useState([]);
 
     const fadeAnim = useRef(new Animated.Value(0)).current;
-    const slideAnim = useRef(new Animated.Value(30)).current;
+    const slideAnim = useRef(new Animated.Value(20)).current;
 
     useFocusEffect(useCallback(() => {
         setLoading(true);
@@ -48,7 +53,6 @@ export default function YieldSummaryScreen({ navigation, route }) {
 
             let allBeds = [];
             if (routeSuccs && Object.keys(routeSuccs).length > 0) {
-                // Legacy Handle
                 allBeds = Object.entries(routeSuccs).map(([num, succs]) => ({
                     bed_number: parseInt(num),
                     block_id: 'legacy_workspace',
@@ -58,15 +62,12 @@ export default function YieldSummaryScreen({ navigation, route }) {
                     successions: succs,
                 }));
             } else {
-                // Aggregate every block's beds
                 baseBlocks.forEach(block => {
                     const blockBeds = loadBlockBeds(block.id);
                     Object.entries(blockBeds).forEach(([bedNum, bData]) => {
                         const succs = Array.isArray(bData) ? bData : (bData.successions ?? []);
                         if (succs.length > 0) {
-                            // Resolve true per-bed length: prefer customBedLengths[idx],
-                            // then block-level bedLengthFt scalar, then 100ft default.
-                            const bedIdx = parseInt(bedNum) - 1; // customBedLengths is 0-indexed
+                            const bedIdx = parseInt(bedNum) - 1;
                             const bed_length_ft = Array.isArray(block.customBedLengths) && block.customBedLengths.length > 0
                                 ? (block.customBedLengths[bedIdx] ?? block.bedLengthFt ?? 100)
                                 : (block.bedLengthFt ?? 100);
@@ -93,16 +94,13 @@ export default function YieldSummaryScreen({ navigation, route }) {
 
             setYieldData(yields);
             setCalendarEntries(calendar);
-
             setActualHarvests(loadActualHarvests());
 
             const cropNames = Object.values(yields.byCrop ?? {}).map(c => c.crop_name).filter(Boolean);
             fetchPricesInBackground(cropNames);
 
-            Animated.parallel([
-                Animated.timing(fadeAnim, { toValue: 1, duration: 600, useNativeDriver: true }),
-                Animated.spring(slideAnim, { toValue: 0, tension: 50, friction: 9, useNativeDriver: true }),
-            ]).start();
+            animateTiming(fadeAnim, { toValue: 1, duration: DURATION.hero }, reducedMotion);
+            animateTiming(slideAnim, { toValue: 0, duration: DURATION.hero }, reducedMotion);
         } catch (err) {
             console.error('[YieldSummary] Error:', err);
         } finally {
@@ -133,7 +131,6 @@ export default function YieldSummaryScreen({ navigation, route }) {
     const byBed = yieldData?.byBed ?? {};
     const byCrop = yieldData?.byCrop ?? {};
 
-    // Group revenues by Block Name
     const blockRevenues = {};
     if (yieldData?.byBed) {
         Object.values(yieldData.byBed).forEach(bedEstimates => {
@@ -143,24 +140,24 @@ export default function YieldSummaryScreen({ navigation, route }) {
             blockRevenues[bName] = (blockRevenues[bName] || 0) + bRev;
         });
     }
-    const sortedBlocks = Object.entries(blockRevenues).sort((a,b)=>b[1]-a[1]);
+    const sortedBlocks = Object.entries(blockRevenues).sort((a, b) => b[1] - a[1]);
     const maxBlockRevenue = Math.max(...sortedBlocks.map(b => b[1]), 1);
 
     const allEstimates = Object.values(byBed).flat();
-    const weeklySchedule = buildWeeklyBoxSchedule(allEstimates, csaMemberCount, csaStartDate || null);
+    buildWeeklyBoxSchedule(allEstimates, csaMemberCount, csaStartDate || null);
 
     const { width } = useWindowDimensions();
-    const isLargeScreen = width >= 768; // Tablet & Web breakpoint
+    const isLargeScreen = width >= 768;
 
     return (
         <View style={styles.container}>
-            <GlobalNavBar 
-                navigation={navigation} 
-                farmProfile={farmProfile} 
-                planId={planId} 
-                activeRoute="YieldSummary" 
+            <GlobalNavBar
+                navigation={navigation}
+                farmProfile={farmProfile}
+                planId={planId}
+                activeRoute="YieldSummary"
                 rightAction={
-                    <View style={{ flexDirection: 'row', gap: 12 }}>
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
                         <TouchableOpacity
                             style={styles.headerActionBtn}
                             onPress={() => {
@@ -181,18 +178,26 @@ export default function YieldSummaryScreen({ navigation, route }) {
                                 const fallbackBeds = Object.keys(forecastBeds).length > 0 ? forecastBeds : (routeSuccs || {});
                                 navigation.navigate('HarvestForecast', { farmProfile, planId, bedSuccessions: fallbackBeds });
                             }}
+                            accessibilityRole="button"
+                            accessibilityLabel="Open Harvest Forecast"
                         >
-                            <Text style={styles.headerActionText}>📅</Text>
+                            <BotanicalIcon name="calendar" size={17} color={Colors.cream} />
                         </TouchableOpacity>
-                        <TouchableOpacity style={styles.headerActionBtn} onPress={() => navigation.navigate('FieldJournal', { farmProfile, planId })}>
-                            <Text style={styles.headerActionText}>📓</Text>
+                        <TouchableOpacity
+                            style={styles.headerActionBtn}
+                            onPress={() => navigation.navigate('FieldJournal', { farmProfile, planId })}
+                            accessibilityRole="button"
+                            accessibilityLabel="Open Field Journal"
+                        >
+                            <BotanicalIcon name="book-open" size={17} color={Colors.cream} />
                         </TouchableOpacity>
                         <TouchableOpacity
                             style={styles.headerActionBtn}
                             onPress={() => navigation.navigate('RevenuePlanner', { farmProfile, planId })}
+                            accessibilityRole="button"
                             accessibilityLabel="Reverse-Engineer Revenue Goal"
                         >
-                            <Text style={styles.headerActionText}>🎯</Text>
+                            <BotanicalIcon name="target" size={17} color={Colors.cream} />
                         </TouchableOpacity>
                     </View>
                 }
@@ -211,20 +216,20 @@ export default function YieldSummaryScreen({ navigation, route }) {
                 >
                     {/* ── Top Level Stats ─────────────────────────────────────── */}
                     <View style={isLargeScreen ? styles.rowWrapHero : undefined}>
-                        <View style={[styles.revenueHeroCard, Shadows.card, isLargeScreen && styles.flexHalf]}>
+                        <View style={[styles.revenueHeroCard, isLargeScreen && styles.flexHalf]}>
                             <Text style={styles.revenueHeroLabel}>ESTIMATED SEASON REVENUE</Text>
                             <Text style={styles.revenueHeroRange}>${fmtNum(totals.total_revenue_low)} – ${fmtNum(totals.total_revenue_high)}</Text>
                             <Text style={styles.revenueHeroMid}>~${fmtNum(totals.total_revenue_mid)} organic wholesale</Text>
                             <View style={styles.revenueHeroStats}>
-                                <StatPill icon="📦" label={`${fmtNum(totals.total_yield_lbs)} lbs est.`} />
-                                <StatPill icon="📅" label={`${calendarEntries.length} actions`} />
-                                <StatPill icon="🏠" label={`est. ${fmtNum(totals.total_households_served ?? 0)} families/harvest`} />
+                                <StatPill iconName="package" label={`${fmtNum(totals.total_yield_lbs)} lbs est.`} />
+                                <StatPill iconName="calendar" label={`${calendarEntries.length} actions`} />
+                                <StatPill iconName="home" label={`est. ${fmtNum(totals.total_households_served ?? 0)} families/harvest`} />
                             </View>
                         </View>
 
                         <View style={isLargeScreen && styles.flexHalf}>
                             <SectionHeader title="Revenue by Block" subtitle="Comparing profitability across your fields" style={isLargeScreen ? { marginTop: 0 } : undefined} />
-                            <View style={[styles.barChartCard, Shadows.card]}>
+                            <View style={styles.barChartCard}>
                                 {sortedBlocks.map(([blockName, bTotal]) => {
                                     const barWidth = maxBlockRevenue > 0 ? (bTotal / maxBlockRevenue) * 100 : 0;
                                     return (
@@ -246,12 +251,12 @@ export default function YieldSummaryScreen({ navigation, route }) {
                     <SectionHeader title="Top Crops on the Farm" subtitle="Most profitable varieties farm-wide" />
                     <View style={isLargeScreen ? styles.gridWrapRow : undefined}>
                         {topCrops.length === 0 ? (
-                            <View style={[styles.topCropsCard, Shadows.card, styles.flexFull]}>
+                            <View style={[styles.topCropsCard, styles.flexFull]}>
                                 <Text style={styles.emptyText}>No yield data yet. Plant crops first.</Text>
                             </View>
                         ) : (
                             topCrops.map((crop, i) => (
-                                <View key={crop.crop_id} style={[styles.topCropsCard, Shadows.card, isLargeScreen && styles.gridItemHalf, styles.topCropRowMinimal]}>
+                                <View key={crop.crop_id} style={[styles.topCropsCard, isLargeScreen && styles.gridItemHalf, styles.topCropRowMinimal]}>
                                     <View style={styles.topCropRank}><Text style={styles.topCropRankText}>#{i + 1}</Text></View>
                                     <View style={styles.topCropInfo}>
                                         <Text style={styles.topCropName}>{crop.crop_name}</Text>
@@ -268,7 +273,7 @@ export default function YieldSummaryScreen({ navigation, route }) {
                                                 const bunchStr = bunchHigh > 0 ? (bunchLow === bunchHigh ? ` / ${fmtNum(bunchHigh)} bunches` : ` / ${fmtNum(bunchLow)}–${fmtNum(bunchHigh)} bunches`) : '';
 
                                                 const priceStr = livePrices[crop.crop_name]
-                                                    ? `$${livePrices[crop.crop_name].price_per_lb.toFixed(2)}/lb 📈`
+                                                    ? `$${livePrices[crop.crop_name].price_per_lb.toFixed(2)}/lb live`
                                                     : `$${(crop.price_per_lb ?? 0).toFixed(2)}/lb est.`;
                                                 return `${yieldStr}${bunchStr} · ${crop.bed_slots} beds · ${priceStr}`;
                                             })()}
@@ -289,16 +294,12 @@ export default function YieldSummaryScreen({ navigation, route }) {
                     <SectionHeader title="Harvest Plan by Bed" subtitle="All succession yields calculated" />
                     <View style={isLargeScreen ? styles.gridWrapRow : undefined}>
                         {Object.entries(yieldData?.byBed ?? {})
-                            .sort((a,b) => {
-                                // Basic string sort is ok since global_id is like "Block A - Bed 1"
-                                // Though numeric bed suffix sorting would be cleaner if it scales to Bed 10+
-                                return a[0].localeCompare(b[0], undefined, {numeric: true});
-                            })
+                            .sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }))
                             .map(([globalId, bedEstimates]) => {
                                 if (bedEstimates.length === 0) return null;
                                 const bedTotal = bedEstimates.reduce((s, e) => s + (e.gross_revenue_mid ?? 0), 0);
                                 return (
-                                    <View key={globalId} style={[styles.bedBreakdownCard, Shadows.card, isLargeScreen && styles.gridItemHalf]}>
+                                    <View key={globalId} style={[styles.bedBreakdownCard, isLargeScreen && styles.gridItemHalf]}>
                                         <View style={styles.bedBreakdownHeader}>
                                             <Text style={styles.bedBreakdownTitle}>{globalId}</Text>
                                             <Text style={styles.bedBreakdownTotal}>${fmtNum(Math.round(bedTotal))}</Text>
@@ -306,7 +307,7 @@ export default function YieldSummaryScreen({ navigation, route }) {
                                         {bedEstimates.map((est, i) => (
                                             <View key={i} style={[styles.bedEstRow, i < bedEstimates.length - 1 && styles.bedEstBorder]}>
                                                 <View style={styles.bedEstCropContainer}>
-                                                    <View style={{flexDirection: 'row', alignItems: 'center', gap: 6}}>
+                                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                                                         <Text style={styles.bedEstCrop}>{est.crop_name}</Text>
                                                         {est.coverage_fraction !== undefined && (
                                                             <View style={styles.fractionBadge}>
@@ -341,9 +342,9 @@ export default function YieldSummaryScreen({ navigation, route }) {
                     {/* ── Export ───────────────────────────────────────────────── */}
                     <SectionHeader title="Export Farm Documentation" subtitle="Generate files directly to device" />
                     <View style={isLargeScreen ? styles.exportRowWrap : styles.exportSection}>
-                        <ExportButton icon="📄" label="Export as PDF" subtitle="Cover page & summary" onPress={handleExportPDF} disabled={exporting} primary isLargeScreen={isLargeScreen} />
-                        <ExportButton icon="📊" label="Export to Excel" subtitle="Aggregated fields" onPress={handleExportExcel} disabled={exporting} isLargeScreen={isLargeScreen} />
-                        <ExportButton icon="📋" label="Export Tasks (CSV)" subtitle="Seeding actions" onPress={handleExportCalendarCSV} disabled={exporting} isLargeScreen={isLargeScreen} />
+                        <ExportButton iconName="file-text" label="Export as PDF" subtitle="Cover page & summary" onPress={handleExportPDF} disabled={exporting} primary isLargeScreen={isLargeScreen} />
+                        <ExportButton iconName="bar-chart-2" label="Export to Excel" subtitle="Aggregated fields" onPress={handleExportExcel} disabled={exporting} isLargeScreen={isLargeScreen} />
+                        <ExportButton iconName="clipboard" label="Export Tasks (CSV)" subtitle="Seeding actions" onPress={handleExportCalendarCSV} disabled={exporting} isLargeScreen={isLargeScreen} />
                     </View>
 
                     {exporting && (
@@ -367,18 +368,35 @@ const SectionHeader = ({ title, subtitle, style }) => (
     </View>
 );
 
-const StatPill = ({ icon, label }) => (
-    <View style={styles.statPill}><Text style={styles.statPillText}>{icon} {label}</Text></View>
+const StatPill = ({ iconName, label }) => (
+    <View style={styles.statPill}>
+        <BotanicalIcon name={iconName} size={13} color={Colors.warmTan} />
+        <Text style={styles.statPillText}>{label}</Text>
+    </View>
 );
 
-const ExportButton = ({ icon, label, subtitle, onPress, disabled, primary, isLargeScreen }) => (
-    <TouchableOpacity style={[styles.exportBtn, primary && styles.exportBtnPrimary, Shadows.card, isLargeScreen && styles.exportBtnLarge]} onPress={onPress} disabled={disabled} activeOpacity={0.82}>
-        <Text style={styles.exportBtnIcon}>{icon}</Text>
+const ExportButton = ({ iconName, label, subtitle, onPress, disabled, primary, isLargeScreen }) => (
+    <TouchableOpacity
+        style={[styles.exportBtn, primary && styles.exportBtnPrimary, isLargeScreen && styles.exportBtnLarge]}
+        onPress={onPress}
+        disabled={disabled}
+        activeOpacity={0.82}
+        accessibilityRole="button"
+    >
+        <View style={[styles.exportIconWrap, primary && styles.exportIconWrapPrimary]}>
+            <BotanicalIcon name={iconName} size={18} color={primary ? Colors.cream : Colors.primaryGreen} />
+        </View>
         <View style={styles.exportBtnText}>
             <Text style={[styles.exportBtnLabel, primary && styles.exportBtnLabelPrimary]}>{label}</Text>
             <Text style={[styles.exportBtnSubtitle, primary && styles.exportBtnSubtitlePrimary]}>{subtitle}</Text>
         </View>
-        {!isLargeScreen && <Text style={[styles.exportBtnArrow, primary && styles.exportBtnArrowPrimary]}>›</Text>}
+        {!isLargeScreen && (
+            <BotanicalIcon
+                name="chevron-right"
+                size={18}
+                color={primary ? 'rgba(245,245,220,0.75)' : Colors.textSecondary}
+            />
+        )}
     </TouchableOpacity>
 );
 
@@ -392,11 +410,15 @@ function fractionLabel(f) {
 function fmtNum(n) { return Math.round(n ?? 0).toLocaleString(); }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: Colors.backgroundGrey, ...Platform.select({ web: { maxHeight: '100vh', overflow: 'hidden' } }) },
-    headerActionBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' },
-    headerActionText: { fontSize: 18 },
+    container: { flex: 1, backgroundColor: Colors.canvas, ...Platform.select({ web: { maxHeight: '100vh', overflow: 'hidden' } }) },
+    headerActionBtn: {
+        width: 36, height: 36, borderRadius: 18,
+        backgroundColor: 'rgba(245,245,220,0.14)',
+        borderWidth: 1, borderColor: 'rgba(245,245,220,0.22)',
+        alignItems: 'center', justifyContent: 'center',
+    },
     loadingContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.md },
-    loadingText: { fontSize: Typography.sm, color: Colors.mutedText },
+    loadingText: { fontFamily: FontFamily.sansMedium, fontSize: 14, color: Colors.textSecondary },
     scrollContent: { padding: Spacing.lg, gap: Spacing.sm, paddingBottom: 96 },
 
     flexFull: { flex: 1, width: '100%' },
@@ -405,67 +427,148 @@ const styles = StyleSheet.create({
     rowWrapHero: { flexDirection: 'row', gap: Spacing.md, alignItems: 'flex-start' },
     flexHalf: { flex: 1, minWidth: 300 },
 
-    revenueHeroCard: { backgroundColor: Colors.primaryGreen, borderRadius: Radius.lg, padding: Spacing.lg, gap: Spacing.sm },
-    revenueHeroLabel: { fontSize: Typography.xs, color: Colors.warmTan, letterSpacing: 2, fontWeight: Typography.bold },
-    revenueHeroRange: { fontSize: 34, fontWeight: Typography.bold, color: Colors.cream, lineHeight: 38 },
-    revenueHeroMid: { fontSize: Typography.sm, color: Colors.warmTan },
+    revenueHeroCard: {
+        backgroundColor: Colors.primaryGreen,
+        borderRadius: Radius.lg,
+        padding: Spacing.lg,
+        gap: Spacing.sm,
+        borderWidth: 1,
+        borderColor: Colors.deepForest,
+        ...Elevation.card,
+    },
+    revenueHeroLabel: { ...TypeScale.eyebrow, color: Colors.warmTan },
+    revenueHeroRange: {
+        fontFamily: FontFamily.display,
+        fontSize: 34,
+        lineHeight: 40,
+        color: Colors.cream,
+        fontVariant: ['tabular-nums'],
+    },
+    revenueHeroMid: {
+        fontFamily: FontFamily.sansMedium,
+        fontSize: 14,
+        color: Colors.warmTan,
+        fontVariant: ['tabular-nums'],
+    },
     revenueHeroStats: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginTop: Spacing.sm },
-    statPill: { backgroundColor: 'rgba(245,245,220,0.12)', borderRadius: Radius.full, paddingVertical: 5, paddingHorizontal: 12 },
-    statPillText: { fontSize: Typography.xs, color: Colors.cream, fontWeight: Typography.medium },
+    statPill: {
+        flexDirection: 'row', alignItems: 'center', gap: 6,
+        backgroundColor: 'rgba(245,245,220,0.12)',
+        borderRadius: Radius.full,
+        paddingVertical: 6, paddingHorizontal: 12,
+    },
+    statPillText: {
+        fontFamily: FontFamily.sansMedium,
+        fontSize: 12,
+        color: Colors.cream,
+        fontVariant: ['tabular-nums'],
+    },
 
     sectionHeader: { marginTop: Spacing.md, marginBottom: Spacing.sm, gap: 2 },
-    sectionTitle: { fontSize: Typography.md, fontWeight: Typography.bold, color: Colors.primaryGreen },
-    sectionSubtitle: { fontSize: Typography.xs, color: Colors.mutedText },
+    sectionTitle: { fontFamily: FontFamily.sansBold, fontSize: 18, color: Colors.textPrimary },
+    sectionSubtitle: { fontFamily: FontFamily.sansRegular, fontSize: 13, color: Colors.textSecondary },
 
-    barChartCard: { backgroundColor: Colors.cardBg, borderRadius: Radius.md, padding: Spacing.md, gap: Spacing.sm },
+    barChartCard: {
+        backgroundColor: Colors.surface,
+        borderRadius: Radius.md,
+        padding: Spacing.md,
+        gap: Spacing.sm,
+        borderWidth: 1,
+        borderColor: Colors.borderDecorative,
+        ...Elevation.card,
+    },
     barRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-    barLabel: { fontSize: Typography.xs, fontWeight: Typography.bold, color: Colors.burntOrange, width: 85 },
-    barTrack: { flex: 1, height: 20, backgroundColor: 'rgba(45,79,30,0.08)', borderRadius: 4, overflow: 'hidden' },
+    barLabel: {
+        fontFamily: FontFamily.sansBold,
+        fontSize: 12,
+        color: Colors.accentText,
+        width: 88,
+    },
+    barTrack: { flex: 1, height: 20, backgroundColor: Colors.inset, borderRadius: 4, overflow: 'hidden' },
     barFill: { height: '100%', backgroundColor: Colors.primaryGreen, borderRadius: 4 },
-    barValue: { fontSize: 10, fontWeight: Typography.bold, color: Colors.burntOrange, width: 48, textAlign: 'right' },
-    emptyText: { padding: Spacing.md, fontSize: Typography.sm, color: Colors.mutedText, fontStyle: 'italic' },
+    barValue: {
+        fontFamily: FontFamily.sansBold,
+        fontSize: 11,
+        color: Colors.accentText,
+        width: 56,
+        textAlign: 'right',
+        fontVariant: ['tabular-nums'],
+    },
+    emptyText: { padding: Spacing.md, fontFamily: FontFamily.sansRegular, fontSize: 13, color: Colors.textSecondary, fontStyle: 'italic' },
 
-    topCropsCard: { backgroundColor: Colors.cardBg, borderRadius: Radius.md, overflow: 'hidden', marginBottom: Spacing.sm },
-    topCropRow: { flexDirection: 'row', alignItems: 'center', padding: Spacing.md, gap: Spacing.sm },
+    topCropsCard: {
+        backgroundColor: Colors.surface,
+        borderRadius: Radius.md,
+        overflow: 'hidden',
+        marginBottom: Spacing.sm,
+        borderWidth: 1,
+        borderColor: Colors.borderDecorative,
+        ...Elevation.card,
+    },
     topCropRowMinimal: { flexDirection: 'row', alignItems: 'center', padding: Spacing.md, gap: Spacing.sm, marginBottom: 0 },
-    topCropBorder: { borderBottomWidth: 1, borderBottomColor: 'rgba(45,79,30,0.08)' },
-    topCropRank: { width: 28, height: 28, borderRadius: 14, backgroundColor: Colors.primaryGreen, alignItems: 'center', justifyContent: 'center' },
-    topCropRankText: { fontSize: Typography.xs, color: Colors.cream, fontWeight: Typography.bold },
+    topCropRank: { width: 30, height: 30, borderRadius: 15, backgroundColor: Colors.primaryGreen, alignItems: 'center', justifyContent: 'center' },
+    topCropRankText: { fontFamily: FontFamily.sansBold, fontSize: 11, color: Colors.cream, fontVariant: ['tabular-nums'] },
     topCropInfo: { flex: 1, gap: 2 },
-    topCropName: { fontSize: Typography.sm, fontWeight: Typography.bold, color: Colors.primaryGreen },
-    topCropVariety: { fontSize: Typography.xs, color: Colors.mutedText },
-    topCropDetail: { fontSize: 10, color: Colors.mutedText, lineHeight: 14 },
+    topCropName: { fontFamily: FontFamily.sansBold, fontSize: 14, color: Colors.primaryGreen },
+    topCropVariety: { fontFamily: FontFamily.sansRegular, fontSize: 12, color: Colors.textSecondary },
+    topCropDetail: { fontFamily: FontFamily.sansMedium, fontSize: 11, color: Colors.textSecondary, lineHeight: 16, fontVariant: ['tabular-nums'] },
     topCropRevenue: { alignItems: 'flex-end', gap: 2 },
-    topCropRevenueAmount: { fontSize: Typography.md, fontWeight: Typography.bold, color: Colors.burntOrange },
-    topCropRevenueRange: { fontSize: 10, color: Colors.mutedText },
+    topCropRevenueAmount: { fontFamily: FontFamily.sansBold, fontSize: 17, color: Colors.accentText, fontVariant: ['tabular-nums'] },
+    topCropRevenueRange: { fontFamily: FontFamily.sansMedium, fontSize: 11, color: Colors.textSecondary, fontVariant: ['tabular-nums'] },
 
-    bedBreakdownCard: { flex: 1, minWidth: 320, maxWidth: 500, backgroundColor: Colors.cardBg, borderRadius: Radius.md, overflow: 'hidden', marginBottom: Spacing.sm },
-    bedBreakdownHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: Spacing.md, backgroundColor: 'rgba(45,79,30,0.06)', borderBottomWidth: 1, borderBottomColor: 'rgba(45,79,30,0.08)' },
-    bedBreakdownTitle: { fontSize: Typography.sm, fontWeight: Typography.bold, color: Colors.primaryGreen },
-    bedBreakdownTotal: { fontSize: Typography.sm, fontWeight: Typography.bold, color: Colors.burntOrange },
-    bedEstRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, gap: Spacing.sm },
-    bedEstBorder: { borderBottomWidth: 1, borderBottomColor: 'rgba(45,79,30,0.05)' },
+    bedBreakdownCard: {
+        flex: 1, minWidth: 320, maxWidth: 500,
+        backgroundColor: Colors.surface,
+        borderRadius: Radius.md,
+        overflow: 'hidden',
+        marginBottom: Spacing.sm,
+        borderWidth: 1,
+        borderColor: Colors.borderDecorative,
+        ...Elevation.card,
+    },
+    bedBreakdownHeader: {
+        flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+        padding: Spacing.md,
+        backgroundColor: Colors.inset,
+        borderBottomWidth: 1, borderBottomColor: Colors.borderDecorative,
+    },
+    bedBreakdownTitle: { fontFamily: FontFamily.sansBold, fontSize: 14, color: Colors.primaryGreen },
+    bedBreakdownTotal: { fontFamily: FontFamily.sansBold, fontSize: 14, color: Colors.accentText, fontVariant: ['tabular-nums'] },
+    bedEstRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Spacing.md, paddingVertical: 10, gap: Spacing.sm },
+    bedEstBorder: { borderBottomWidth: 1, borderBottomColor: Colors.borderDecorative },
     bedEstCropContainer: { flex: 1, gap: 2 },
-    bedEstCrop: { fontSize: Typography.xs, fontWeight: Typography.semiBold, color: Colors.primaryGreen },
-    bedEstVariety: { fontSize: 10, color: Colors.mutedText },
-    fractionBadge: { backgroundColor: 'rgba(45,79,30,0.1)', paddingHorizontal: 4, paddingVertical: 2, borderRadius: 4 },
-    fractionBadgeText: { fontSize: 9, fontWeight: Typography.bold, color: Colors.primaryGreen },
-    bedEstDetail: { fontSize: 10, color: Colors.mutedText },
-    bedEstRevenue: { fontSize: Typography.xs, fontWeight: Typography.bold, color: Colors.primaryGreen },
+    bedEstCrop: { fontFamily: FontFamily.sansSemiBold, fontSize: 13, color: Colors.primaryGreen },
+    bedEstVariety: { fontFamily: FontFamily.sansRegular, fontSize: 11, color: Colors.textSecondary },
+    fractionBadge: { backgroundColor: Colors.selectedBg, paddingHorizontal: 5, paddingVertical: 2, borderRadius: 4 },
+    fractionBadgeText: { fontFamily: FontFamily.sansBold, fontSize: 9, color: Colors.primaryGreen },
+    bedEstDetail: { fontFamily: FontFamily.sansMedium, fontSize: 11, color: Colors.textSecondary, fontVariant: ['tabular-nums'] },
+    bedEstRevenue: { fontFamily: FontFamily.sansBold, fontSize: 13, color: Colors.primaryGreen, fontVariant: ['tabular-nums'] },
 
     exportSection: { gap: Spacing.sm },
     exportRowWrap: { flexDirection: 'row', gap: Spacing.md },
-    exportBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.cardBg, padding: Spacing.md, borderRadius: Radius.md, gap: Spacing.md },
+    exportBtn: {
+        flexDirection: 'row', alignItems: 'center',
+        backgroundColor: Colors.surface,
+        padding: Spacing.md,
+        borderRadius: Radius.md,
+        gap: Spacing.md,
+        borderWidth: 1,
+        borderColor: Colors.borderDecorative,
+        ...Elevation.card,
+    },
     exportBtnLarge: { flex: 1, paddingVertical: Spacing.lg },
-    exportBtnPrimary: { backgroundColor: Colors.primaryGreen },
-    exportBtnIcon: { fontSize: 24 },
+    exportBtnPrimary: { backgroundColor: Colors.primaryGreen, borderColor: Colors.deepForest },
+    exportIconWrap: {
+        width: 38, height: 38, borderRadius: 19,
+        backgroundColor: Colors.selectedBg,
+        alignItems: 'center', justifyContent: 'center',
+    },
+    exportIconWrapPrimary: { backgroundColor: 'rgba(245,245,220,0.16)' },
     exportBtnText: { flex: 1, gap: 2 },
-    exportBtnLabel: { fontSize: Typography.sm, fontWeight: Typography.bold, color: Colors.primaryGreen },
+    exportBtnLabel: { fontFamily: FontFamily.sansBold, fontSize: 14, color: Colors.primaryGreen },
     exportBtnLabelPrimary: { color: Colors.cream },
-    exportBtnSubtitle: { fontSize: Typography.xs, color: Colors.mutedText },
-    exportBtnSubtitlePrimary: { color: 'rgba(245,245,220,0.82)' },
-    exportBtnArrow: { fontSize: 24, color: Colors.mutedText },
-    exportBtnArrowPrimary: { color: 'rgba(255,255,255,0.5)' },
+    exportBtnSubtitle: { fontFamily: FontFamily.sansRegular, fontSize: 12, color: Colors.textSecondary },
+    exportBtnSubtitlePrimary: { color: Colors.textInverseMuted },
     exportingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.sm, padding: Spacing.md },
-    exportingText: { fontSize: Typography.sm, color: Colors.primaryGreen, fontStyle: 'italic', fontWeight: Typography.bold }
+    exportingText: { fontFamily: FontFamily.sansSemiBold, fontSize: 13, color: Colors.primaryGreen, fontStyle: 'italic' },
 });

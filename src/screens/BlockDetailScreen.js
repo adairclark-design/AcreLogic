@@ -15,7 +15,8 @@ import {
     FlatList, ActivityIndicator,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
+import { Colors, Typography, FontFamily, TypeScale, Spacing, Radius, Elevation } from '../theme';
+import { BotanicalIcon } from '../components/ui';
 import { loadBlockBeds, saveBlockBeds, saveJournalEntry, loadJournalEntries, loadPlanCrops, getClipboardBeds, setClipboardBeds, loadBlocks, deleteBlock } from '../services/persistence';
 import { blockSummaryLine } from '../services/farmUtils';
 import cropData from '../data/crops.json';
@@ -103,7 +104,7 @@ const BedRow = ({ block, bedNum, bedLengthFt, successions, shelterType, farmProf
             activeOpacity={0.78}
         >
             {/* Bed number + shelter badge */}
-            <Text style={{ fontSize: 10, color: Colors.mutedText, marginBottom: 2 }}>{bedLengthFt}ft</Text>
+            <Text style={styles.bedLengthLabel}>{bedLengthFt}ft</Text>
             <View style={[styles.bedNumBadge, { backgroundColor: bc.bg }]}>
                 <Text style={[styles.bedNumText, { color: bc.text }]}>{bedNum}</Text>
                 {shelterType && shelterType !== 'none' && (
@@ -338,7 +339,10 @@ const CropDetailModal = ({
                     {/* ─── Crop picker (isPickerMode) ─────────────────── */}
                     {isPickerMode ? (
                         <>
-                            <Text style={modStyles.noteLabel}>🌱 Choose a Crop</Text>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                                <BotanicalIcon name="feather" size={12} color={Colors.primaryGreen} />
+                                <Text style={modStyles.noteLabel}>Choose a Crop</Text>
+                            </View>
                             <TextInput
                                 style={modStyles.noteInput}
                                 value={cropSearch}
@@ -392,7 +396,7 @@ const CropDetailModal = ({
                                                     style={modStyles.removeBtn}
                                                     onPress={() => onRemoveCrop?.(i)}
                                                 >
-                                                    <Text style={modStyles.removeBtnText}>✕</Text>
+                                                    <BotanicalIcon name="x" size={12} color={Colors.dangerText} />
                                                 </TouchableOpacity>
                                             </View>
 
@@ -432,7 +436,10 @@ const CropDetailModal = ({
                             {/* Past notes */}
                             {savedNotes.length > 0 && (
                                 <View style={modStyles.pastNotesSection}>
-                                    <Text style={modStyles.noteLabel}>📓 Previous Notes</Text>
+                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                                        <BotanicalIcon name="book-open" size={12} color={Colors.primaryGreen} />
+                                        <Text style={modStyles.noteLabel}>Previous Notes</Text>
+                                    </View>
                                     {savedNotes.map(n => (
                                         <View key={n.id} style={modStyles.pastNoteCard}>
                                             <Text style={modStyles.pastNoteDate}>
@@ -456,7 +463,10 @@ const CropDetailModal = ({
                     {/* Quick field note (hidden in picker mode) */}
                     {!isPickerMode && (
                         <View style={modStyles.noteSection}>
-                            <Text style={modStyles.noteLabel}>📓 Add Field Note</Text>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                                <BotanicalIcon name="edit-3" size={12} color={Colors.primaryGreen} />
+                                <Text style={modStyles.noteLabel}>Add Field Note</Text>
+                            </View>
                             <TextInput
                                 style={modStyles.noteInput}
                                 value={note}
@@ -488,99 +498,94 @@ const CropDetailModal = ({
 
 const modStyles = StyleSheet.create({
     modalContainer: { flex: 1, justifyContent: 'flex-end' },
-    backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.45)' },
-    sheet: { backgroundColor: '#FAFAF7', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: Spacing.lg, gap: Spacing.sm, paddingBottom: 40 },
-    handle: { width: 36, height: 4, backgroundColor: 'rgba(45,79,30,0.2)', borderRadius: 2, alignSelf: 'center', marginBottom: 8 },
-    titleRow: { fontSize: 20, fontWeight: '800', color: Colors.primaryGreen },
-    titleSub: { fontSize: 14, fontWeight: '400', color: Colors.mutedText },
+    backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: Colors.overlayDark },
+    sheet: { backgroundColor: Colors.surface, borderTopLeftRadius: Radius.lg, borderTopRightRadius: Radius.lg, padding: Spacing.lg, gap: Spacing.sm, paddingBottom: 40, ...Elevation.modal },
+    handle: { width: 36, height: 4, backgroundColor: Colors.borderDecorative, borderRadius: 2, alignSelf: 'center', marginBottom: 8 },
+    titleRow: { fontFamily: FontFamily.display, fontSize: 22, color: Colors.primaryGreen },
+    titleSub: { fontFamily: FontFamily.sansRegular, fontSize: 14, color: Colors.textSecondary },
 
-    emptyText: { fontSize: Typography.sm, color: Colors.mutedText, fontStyle: 'italic', paddingVertical: Spacing.md, textAlign: 'center' },
+    emptyText: { fontFamily: FontFamily.sansRegular, fontSize: Typography.sm, color: Colors.textSecondary, fontStyle: 'italic', paddingVertical: Spacing.md, textAlign: 'center' },
 
-    successionCard: { backgroundColor: 'rgba(45,79,30,0.05)', borderRadius: Radius.sm, padding: Spacing.sm, gap: 4, marginBottom: 6 },
+    successionCard: { backgroundColor: Colors.inset, borderRadius: Radius.sm, padding: Spacing.sm, gap: 4, marginBottom: 6, borderWidth: 1, borderColor: Colors.borderDecorative },
     successionHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    successionEmoji: { fontSize: 26 },
-    successionName: { fontSize: Typography.sm, fontWeight: '800', color: Colors.primaryGreen },
-    successionVariety: { fontSize: Typography.xs, color: Colors.mutedText },
-    dtmBadge: { fontSize: Typography.xs, fontWeight: '800', color: Colors.primaryGreen, backgroundColor: 'rgba(45,79,30,0.12)', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
-    harvestNote: { fontSize: Typography.xs, color: Colors.darkText, lineHeight: 16 },
-    metaLine: { fontSize: Typography.xs, color: Colors.mutedText, lineHeight: 16 },
+    successionEmoji: { fontSize: 24 },
+    successionName: { fontFamily: FontFamily.sansBold, fontSize: Typography.sm, color: Colors.primaryGreen },
+    successionVariety: { fontFamily: FontFamily.sansRegular, fontSize: Typography.xs, color: Colors.textSecondary },
+    dtmBadge: { fontFamily: FontFamily.sansBold, fontSize: Typography.xs, color: Colors.primaryGreen, backgroundColor: Colors.selectedBg, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2, fontVariant: ['tabular-nums'] },
+    harvestNote: { fontFamily: FontFamily.sansRegular, fontSize: Typography.xs, color: Colors.textPrimary, lineHeight: 16 },
+    metaLine: { fontFamily: FontFamily.sansRegular, fontSize: Typography.xs, color: Colors.textSecondary, lineHeight: 16 },
 
-    noteSection: { gap: Spacing.sm, borderTopWidth: 1, borderTopColor: 'rgba(45,79,30,0.1)', paddingTop: Spacing.sm },
-    noteLabel: { fontSize: Typography.xs, fontWeight: '800', color: Colors.primaryGreen, textTransform: 'uppercase', letterSpacing: 0.5 },
-    noteInput: { borderWidth: 1.5, borderColor: 'rgba(45,79,30,0.18)', borderRadius: Radius.sm, padding: 10, fontSize: Typography.sm, color: Colors.darkText, minHeight: 72, textAlignVertical: 'top', backgroundColor: '#FFF' },
-    saveBtn: { backgroundColor: Colors.primaryGreen, borderRadius: Radius.sm, paddingVertical: 10, alignItems: 'center' },
+    noteSection: { gap: Spacing.sm, borderTopWidth: 1, borderTopColor: Colors.borderDecorative, paddingTop: Spacing.sm },
+    noteLabel: { ...TypeScale.eyebrow, color: Colors.primaryGreen, letterSpacing: 0.8 },
+    noteInput: { borderWidth: 1.5, borderColor: Colors.borderControl, borderRadius: Radius.sm, padding: 10, fontFamily: FontFamily.sansRegular, fontSize: Typography.sm, color: Colors.textPrimary, minHeight: 72, textAlignVertical: 'top', backgroundColor: Colors.canvas },
+    saveBtn: { backgroundColor: Colors.primaryGreen, borderRadius: Radius.sm, paddingVertical: 11, alignItems: 'center' },
     saveBtnDisabled: { opacity: 0.4 },
-    saveBtnText: { color: Colors.cream, fontWeight: '800', fontSize: Typography.sm },
+    saveBtnText: { color: Colors.cream, fontFamily: FontFamily.sansBold, fontSize: Typography.sm },
 
-    savedBanner: { backgroundColor: '#E8F5E9', borderRadius: Radius.sm, paddingVertical: 8, alignItems: 'center', marginBottom: 4 },
-    savedBannerText: { color: '#2e7d32', fontWeight: '800', fontSize: Typography.sm },
+    savedBanner: { backgroundColor: Colors.successBg, borderRadius: Radius.sm, paddingVertical: 8, alignItems: 'center', marginBottom: 4 },
+    savedBannerText: { color: Colors.successText, fontFamily: FontFamily.sansBold, fontSize: Typography.sm },
 
-    pastNotesSection: { marginTop: Spacing.sm, gap: 6, borderTopWidth: 1, borderTopColor: 'rgba(45,79,30,0.08)', paddingTop: Spacing.sm },
-    pastNoteCard: { backgroundColor: 'rgba(45,79,30,0.04)', borderRadius: Radius.xs, padding: 8, gap: 2 },
-    pastNoteDate: { fontSize: 9, color: Colors.mutedText, fontWeight: '700' },
-    pastNoteText: { fontSize: Typography.xs, color: Colors.darkText, lineHeight: 16 },
+    pastNotesSection: { marginTop: Spacing.sm, gap: 6, borderTopWidth: 1, borderTopColor: Colors.borderDecorative, paddingTop: Spacing.sm },
+    pastNoteCard: { backgroundColor: Colors.inset, borderRadius: 6, padding: 8, gap: 2 },
+    pastNoteDate: { fontFamily: FontFamily.sansSemiBold, fontSize: 10, color: Colors.textSecondary, fontVariant: ['tabular-nums'] },
+    pastNoteText: { fontFamily: FontFamily.sansRegular, fontSize: Typography.xs, color: Colors.textPrimary, lineHeight: 16 },
 
-    closeBtn: { borderWidth: 1.5, borderColor: 'rgba(45,79,30,0.2)', borderRadius: Radius.sm, paddingVertical: 12, alignItems: 'center' },
-    closeBtnText: { fontWeight: '700', color: Colors.mutedText },
+    closeBtn: { borderWidth: 1.5, borderColor: Colors.borderDecorative, borderRadius: Radius.sm, paddingVertical: 12, alignItems: 'center', backgroundColor: Colors.canvas },
+    closeBtnText: { fontFamily: FontFamily.sansSemiBold, color: Colors.textSecondary },
 
     // Shelter row
     shelterRow: { flexDirection: 'row', gap: 6, marginBottom: 8 },
-    shelterBtn: { flex: 1, paddingVertical: 8, borderRadius: Radius.sm, borderWidth: 1.5, borderColor: 'rgba(45,79,30,0.18)', alignItems: 'center' },
+    shelterBtn: { flex: 1, paddingVertical: 8, borderRadius: Radius.sm, borderWidth: 1.5, borderColor: Colors.borderDecorative, backgroundColor: Colors.canvas, alignItems: 'center' },
     shelterBtnActive: { backgroundColor: Colors.primaryGreen, borderColor: Colors.primaryGreen },
-    shelterBtnText: { fontSize: 10, fontWeight: '700', color: Colors.primaryGreen },
+    shelterBtnText: { fontFamily: FontFamily.sansSemiBold, fontSize: 11, color: Colors.primaryGreen },
     shelterBtnTextActive: { color: Colors.cream },
 
     // Remove crop button
-    removeBtn: { width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(183,28,28,0.1)', alignItems: 'center', justifyContent: 'center' },
-    removeBtnText: { fontSize: 11, fontWeight: '800', color: '#B71C1C' },
+    removeBtn: { width: 26, height: 26, borderRadius: 13, backgroundColor: Colors.dangerBg, alignItems: 'center', justifyContent: 'center' },
+    removeBtnText: { fontSize: 11, fontFamily: FontFamily.sansBold, color: Colors.dangerText },
 
     // Coverage toggle
     coverageRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
-    coverageLabel: { fontSize: 10, color: Colors.mutedText, fontWeight: '600' },
-    coverageBtn: { paddingVertical: 3, paddingHorizontal: 8, borderRadius: Radius.full, borderWidth: 1.5, borderColor: 'rgba(45,79,30,0.18)' },
+    coverageLabel: { fontFamily: FontFamily.sansSemiBold, fontSize: 10, color: Colors.textSecondary },
+    coverageBtn: { paddingVertical: 3, paddingHorizontal: 9, borderRadius: Radius.full, borderWidth: 1.5, borderColor: Colors.borderDecorative, backgroundColor: Colors.surface },
     coverageBtnActive: { backgroundColor: Colors.primaryGreen, borderColor: Colors.primaryGreen },
-    coverageBtnText: { fontSize: 10, fontWeight: '700', color: Colors.primaryGreen },
+    coverageBtnText: { fontFamily: FontFamily.sansSemiBold, fontSize: 10, color: Colors.primaryGreen },
     coverageBtnTextActive: { color: Colors.cream },
 
     // Add Crop button
-    addCropBtn: { marginTop: 8, borderWidth: 1.5, borderColor: Colors.primaryGreen, borderRadius: Radius.sm, paddingVertical: 10, alignItems: 'center' },
-    addCropBtnText: { fontSize: Typography.sm, fontWeight: '800', color: Colors.primaryGreen },
+    addCropBtn: { marginTop: 8, borderWidth: 1.5, borderColor: Colors.primaryGreen, borderRadius: Radius.sm, paddingVertical: 10, alignItems: 'center', backgroundColor: Colors.surface },
+    addCropBtnText: { fontFamily: FontFamily.sansBold, fontSize: Typography.sm, color: Colors.primaryGreen },
 
     // Crop picker grid
     cropGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 8 },
-    cropCard: { width: 72, alignItems: 'center', padding: 6, borderRadius: Radius.sm, backgroundColor: 'rgba(45,79,30,0.05)', borderWidth: 1, borderColor: 'rgba(45,79,30,0.1)' },
+    cropCard: { width: 72, alignItems: 'center', padding: 6, borderRadius: Radius.sm, backgroundColor: Colors.inset, borderWidth: 1, borderColor: Colors.borderDecorative },
     cropImg: { width: 48, height: 48, borderRadius: 6, marginBottom: 3 },
-    cropCardName: { fontSize: 9, fontWeight: '700', color: Colors.primaryGreen, textAlign: 'center' },
+    cropCardName: { fontFamily: FontFamily.sansSemiBold, fontSize: 9, color: Colors.primaryGreen, textAlign: 'center' },
 
     // Bed Action Popup Modal (replaces old floating action bar)
     bedActionOverlay: {
         flex: 1,
         minHeight: '100%',
-        backgroundColor: 'rgba(0,0,0,0.5)',
+        backgroundColor: Colors.overlayDark,
         justifyContent: 'center',
         alignItems: 'center',
         paddingHorizontal: 24,
     },
     bedActionPopup: {
-        backgroundColor: '#1E293B',
-        borderRadius: 20,
+        backgroundColor: Colors.deepForest,
+        borderRadius: Radius.lg,
         paddingVertical: 24,
         paddingHorizontal: 20,
         width: '100%',
         maxWidth: 380,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.4,
-        shadowRadius: 16,
-        elevation: 12,
+        ...Elevation.modal,
     },
     bedActionTitle: {
-        color: '#F1F5F9',
-        fontWeight: '800',
-        fontSize: 16,
+        color: Colors.cream,
+        fontFamily: FontFamily.display,
+        fontSize: 20,
         textAlign: 'center',
         marginBottom: 16,
-        letterSpacing: 0.3,
     },
     bedActionGrid: {
         flexDirection: 'row',
@@ -589,22 +594,25 @@ const modStyles = StyleSheet.create({
         justifyContent: 'center',
     },
     bedActionBtn: {
-        backgroundColor: 'rgba(255,255,255,0.1)',
-        paddingHorizontal: 18,
-        paddingVertical: 12,
-        borderRadius: 10,
-        borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.18)',
-        minWidth: 100,
+        flexDirection: 'row',
         alignItems: 'center',
+        justifyContent: 'center',
+        gap: 6,
+        backgroundColor: 'rgba(245,245,220,0.12)',
+        paddingHorizontal: 16,
+        paddingVertical: 12,
+        borderRadius: Radius.sm,
+        borderWidth: 1,
+        borderColor: 'rgba(245,245,220,0.22)',
+        minWidth: 100,
     },
     bedActionBtnPaste: {
-        backgroundColor: Colors.burntOrange,
-        borderColor: Colors.burntOrange,
+        backgroundColor: Colors.accentBg,
+        borderColor: Colors.accentBg,
     },
     bedActionBtnText: {
-        color: '#E2E8F0',
-        fontWeight: '700',
+        color: Colors.cream,
+        fontFamily: FontFamily.sansSemiBold,
         fontSize: 13,
     },
     bedActionCancel: {
@@ -613,9 +621,9 @@ const modStyles = StyleSheet.create({
         alignItems: 'center',
     },
     bedActionCancelText: {
+        fontFamily: FontFamily.sansSemiBold,
         fontSize: 14,
-        fontWeight: '600',
-        color: '#64748B',
+        color: Colors.textInverseMuted,
     },
 });
 
@@ -835,11 +843,11 @@ export default function BlockDetailScreen({ navigation, route }) {
             styleEl.id = styleId;
             document.head.appendChild(styleEl);
         }
-        // Estimate header (header + summary + side picker) height ~220px
         styleEl.textContent = `
             #${BLOCK_DETAIL_SCROLL_ID} {
-                max-height: calc(100dvh - 220px) !important;
-                overflow-y: scroll !important;
+                flex: 1 !important;
+                min-height: 0 !important;
+                overflow-y: auto !important;
                 -webkit-overflow-scrolling: touch !important;
             }
         `;
@@ -897,7 +905,7 @@ export default function BlockDetailScreen({ navigation, route }) {
             {/* Header */}
             <View style={styles.header}>
                 <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-                    <Text style={styles.backArrow}>‹</Text>
+                    <BotanicalIcon name="chevron-left" size={24} color={Colors.cream} />
                 </TouchableOpacity>
                 <HomeLogoButton navigation={navigation} />
                 <View style={{ flex: 1 }}>
@@ -906,13 +914,13 @@ export default function BlockDetailScreen({ navigation, route }) {
                 </View>
                 {/* Select Mode Toggle */}
                 <TouchableOpacity
-                    style={[styles.editBtn, isSelectMode && { backgroundColor: Colors.burntOrange, borderColor: Colors.burntOrange }]}
+                    style={[styles.editBtn, isSelectMode && { backgroundColor: Colors.accentBg, borderColor: Colors.accentBg }]}
                     onPress={() => {
                         setIsSelectMode(!isSelectMode);
                         if (isSelectMode) setSelectedBeds([]); // clear on exiting
                     }}
                 >
-                    <Text style={[styles.editBtnText, isSelectMode && { color: '#FFF' }]}>Select</Text>
+                    <Text style={[styles.editBtnText, isSelectMode && { color: Colors.textInverse }]}>Select</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -1051,20 +1059,25 @@ export default function BlockDetailScreen({ navigation, route }) {
                             <Text style={modStyles.bedActionTitle}>{selectedBeds.length} Bed{selectedBeds.length > 1 ? 's' : ''} Selected</Text>
                             <View style={modStyles.bedActionGrid}>
                                 <TouchableOpacity style={modStyles.bedActionBtn} onPress={() => { setShowCoverPicker(true); }}>
-                                    <Text style={modStyles.bedActionBtnText}>☔  Cover</Text>
+                                    <BotanicalIcon name="shield" size={14} color={Colors.cream} />
+                                    <Text style={modStyles.bedActionBtnText}>Cover</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity style={modStyles.bedActionBtn} onPress={handleClearSelected}>
-                                    <Text style={modStyles.bedActionBtnText}>✕  Clear</Text>
+                                    <BotanicalIcon name="x" size={14} color={Colors.cream} />
+                                    <Text style={modStyles.bedActionBtnText}>Clear</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity style={modStyles.bedActionBtn} onPress={handleMimicRequest}>
-                                    <Text style={modStyles.bedActionBtnText}>⬦  Mimic</Text>
+                                    <BotanicalIcon name="layers" size={14} color={Colors.cream} />
+                                    <Text style={modStyles.bedActionBtnText}>Mimic</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity style={modStyles.bedActionBtn} onPress={handleCopy}>
-                                    <Text style={modStyles.bedActionBtnText}>⧉  Copy</Text>
+                                    <BotanicalIcon name="copy" size={14} color={Colors.cream} />
+                                    <Text style={modStyles.bedActionBtnText}>Copy</Text>
                                 </TouchableOpacity>
                                 {(getClipboardBeds()?.length > 0) && (
                                     <TouchableOpacity style={[modStyles.bedActionBtn, modStyles.bedActionBtnPaste]} onPress={handlePaste}>
-                                        <Text style={[modStyles.bedActionBtnText, { color: '#FFF' }]}>⬇  Paste</Text>
+                                        <BotanicalIcon name="clipboard" size={14} color={Colors.textInverse} />
+                                        <Text style={[modStyles.bedActionBtnText, { color: Colors.textInverse }]}>Paste</Text>
                                     </TouchableOpacity>
                                 )}
                             </View>
@@ -1155,7 +1168,8 @@ export default function BlockDetailScreen({ navigation, route }) {
                         }
                     }}
                 >
-                    <Text style={styles.deleteBlockBtnText}>🗑 Delete Block</Text>
+                    <BotanicalIcon name="trash-2" size={15} color={Colors.dangerText} />
+                    <Text style={styles.deleteBlockBtnText}>Delete Block</Text>
                 </TouchableOpacity>
             )}
         </View>
@@ -1163,59 +1177,66 @@ export default function BlockDetailScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F0EDE6' },
-    deleteBlockBtn: { marginHorizontal: Spacing.lg, marginBottom: Spacing.lg, paddingVertical: 14, alignItems: 'center', backgroundColor: 'rgba(183,28,28,0.1)', borderRadius: Radius.md, borderWidth: 1.5, borderColor: 'rgba(183,28,28,0.3)' },
-    deleteBlockBtnText: { fontSize: 14, fontWeight: '800', color: '#C62828' },
+    container: {
+        flex: 1,
+        backgroundColor: Colors.canvas,
+        ...Platform.select({ web: { height: '100dvh', overflow: 'hidden' } }),
+    },
+    deleteBlockBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginHorizontal: Spacing.lg, marginBottom: Spacing.lg, paddingVertical: 13, backgroundColor: Colors.dangerBg, borderRadius: Radius.md, borderWidth: 1, borderColor: 'rgba(158,31,31,0.3)' },
+    deleteBlockBtnText: { fontFamily: FontFamily.sansBold, fontSize: 14, color: Colors.dangerText },
 
 
     header: {
         flexDirection: 'row', alignItems: 'center', gap: Spacing.sm,
-        paddingTop: 56, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.md,
+        paddingTop: Spacing.md, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.md,
         backgroundColor: Colors.primaryGreen,
     },
     backBtn: { padding: 4 },
     backArrow: { fontSize: 28, color: Colors.cream, lineHeight: 30 },
-    stepLabel: { fontSize: Typography.xs, fontWeight: Typography.bold, color: Colors.warmTan, letterSpacing: 2 },
-    heading: { fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.cream },
-    editBtn: { backgroundColor: 'rgba(255,255,255,0.2)', paddingVertical: 6, paddingHorizontal: 12, borderRadius: Radius.full, borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' },
-    editBtnText: { color: Colors.cream, fontWeight: Typography.bold, fontSize: Typography.xs },
+    stepLabel: { ...TypeScale.eyebrow, color: Colors.warmTan },
+    heading: { fontFamily: FontFamily.display, fontSize: 22, color: Colors.cream },
+    editBtn: { backgroundColor: 'rgba(245,245,220,0.16)', paddingVertical: 6, paddingHorizontal: 14, borderRadius: Radius.full, borderWidth: 1, borderColor: 'rgba(245,245,220,0.28)' },
+    editBtnText: { color: Colors.cream, fontFamily: FontFamily.sansSemiBold, fontSize: Typography.xs },
 
-    summaryBar: { backgroundColor: 'rgba(45,79,30,0.06)', paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm, gap: 2 },
-    summaryText: { fontSize: Typography.xs, color: Colors.primaryGreen, fontWeight: '700' },
-    familyBadge: { fontSize: 9, fontWeight: '700', color: Colors.burntOrange },
-    familyLabel: { fontSize: 13, fontWeight: '900', color: Colors.burntOrange ?? '#C0622B', letterSpacing: 0.3 },
-    summarySubText: { fontSize: Typography.xs, color: Colors.mutedText, marginTop: 1 },
+    summaryBar: { backgroundColor: Colors.inset, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm + 2, gap: 2, borderBottomWidth: 1, borderBottomColor: Colors.borderDecorative },
+    summaryText: { fontFamily: FontFamily.sansSemiBold, fontSize: Typography.xs, color: Colors.primaryGreen, fontVariant: ['tabular-nums'] },
+    familyBadge: { fontFamily: FontFamily.sansBold, fontSize: 9, color: Colors.accentText },
+    familyLabel: { fontFamily: FontFamily.sansBold, fontSize: 13, color: Colors.accentText, letterSpacing: 0.2 },
+    summarySubText: { fontFamily: FontFamily.sansRegular, fontSize: Typography.xs, color: Colors.textSecondary, marginTop: 1, fontVariant: ['tabular-nums'] },
 
     sideRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm, gap: Spacing.sm },
-    sideLabel: { fontSize: 10, fontWeight: '700', color: Colors.mutedText, width: 28 },
+    sideLabel: { fontFamily: FontFamily.sansBold, fontSize: 10, color: Colors.textSecondary, width: 28 },
     sidePicker: { flex: 1, flexDirection: 'row', gap: 6 },
-    sideBtn: { flex: 1, paddingVertical: 8, borderRadius: Radius.sm, borderWidth: 1.5, borderColor: 'rgba(45,79,30,0.2)', alignItems: 'center' },
+    sideBtn: { flex: 1, paddingVertical: 8, borderRadius: Radius.sm, borderWidth: 1.5, borderColor: Colors.borderDecorative, backgroundColor: Colors.surface, alignItems: 'center' },
     sideBtnActive: { backgroundColor: Colors.primaryGreen, borderColor: Colors.primaryGreen },
-    sideBtnText: { fontSize: Typography.xs, fontWeight: '700', color: Colors.primaryGreen },
+    sideBtnText: { fontFamily: FontFamily.sansSemiBold, fontSize: Typography.xs, color: Colors.primaryGreen, fontVariant: ['tabular-nums'] },
     sideBtnTextActive: { color: Colors.cream },
 
     coverageStackGroup: { gap: 2, marginBottom: 4 },
-    stackDateLabel: { fontSize: 8, fontWeight: '700', color: Colors.mutedText, marginBottom: 1 },
-    coverageBarRow: { height: 20, backgroundColor: 'rgba(45,79,30,0.06)', borderRadius: 4, overflow: 'hidden', width: '100%', marginBottom: 2 },
+    stackDateLabel: { fontFamily: FontFamily.sansSemiBold, fontSize: 8, color: Colors.textSecondary, marginBottom: 1, fontVariant: ['tabular-nums'] },
+    coverageBarRow: { height: 20, backgroundColor: Colors.inset, borderRadius: 4, overflow: 'hidden', width: '100%', marginBottom: 2 },
     coverageBarFill: { height: '100%', borderRadius: 4, minWidth: 40, paddingHorizontal: 5, justifyContent: 'center' },
-    coverageBarText: { fontSize: 9, fontWeight: '800', lineHeight: 20 },
+    coverageBarText: { fontFamily: FontFamily.sansBold, fontSize: 9, lineHeight: 20 },
     shelterBadge: { fontSize: 9, marginTop: 2 },
     seasonStrip: { alignItems: 'flex-end', gap: 2 },
-    seasonItem: { fontSize: 9, color: Colors.mutedText },
-    seasonLabel: { fontWeight: '800', color: Colors.primaryGreen },
+    seasonItem: { fontFamily: FontFamily.sansRegular, fontSize: 9, color: Colors.textSecondary },
+    seasonLabel: { fontFamily: FontFamily.sansBold, color: Colors.primaryGreen },
     seasonRemaining: { borderRadius: 8, paddingHorizontal: 5, paddingVertical: 2 },
-    seasonRemainingText: { fontSize: 9, fontWeight: '800' },
+    seasonRemainingText: { fontFamily: FontFamily.sansBold, fontSize: 9, fontVariant: ['tabular-nums'] },
+    bedLengthLabel: { fontFamily: FontFamily.sansMedium, fontSize: 10, color: Colors.textSecondary, marginBottom: 2, fontVariant: ['tabular-nums'] },
     bedRow: {
-        backgroundColor: Colors.cardBg ?? '#FAFAF7', borderRadius: Radius.md,
-        paddingHorizontal: Spacing.md, paddingVertical: 10, flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.sm,
+        backgroundColor: Colors.surface, borderRadius: Radius.md,
+        borderWidth: 1, borderColor: Colors.borderDecorative,
+        paddingHorizontal: Spacing.md, paddingVertical: 11, flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.sm,
+        ...Elevation.subtle,
     },
     bedRowSelected: {
-        backgroundColor: '#E8F5E9',
+        backgroundColor: Colors.selectedBg,
         borderWidth: 2,
-        borderColor: '#4CAF50',
+        borderColor: Colors.selectedBorder,
     },
     bedNumBadge: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
-    bedNumText: { fontSize: 13, fontWeight: '800' },
+    bedNumText: { fontFamily: FontFamily.sansBold, fontSize: 13, fontVariant: ['tabular-nums'] },
     bedRowContent: { flex: 1, flexDirection: 'row', flexWrap: 'nowrap', gap: 6, alignItems: 'flex-start' },
     chipsWrap: { flexDirection: 'row', gap: 6 },
 
@@ -1223,47 +1244,48 @@ const styles = StyleSheet.create({
     cohortColumn: { flexDirection: 'column', gap: 4 },
     compactChip: {
         borderWidth: 1,
-        borderRadius: 5,
+        borderRadius: 6,
         paddingHorizontal: 6,
         paddingVertical: 3,
     },
-    compactChipText: { fontSize: 10, fontWeight: '700', letterSpacing: 0.1 },
+    compactChipText: { fontFamily: FontFamily.sansSemiBold, fontSize: 10, letterSpacing: 0.1, fontVariant: ['tabular-nums'] },
     cropActionBtn: {
         borderWidth: 1.5,
-        borderColor: 'rgba(45,79,30,0.3)',
+        borderColor: Colors.primaryGreen,
+        backgroundColor: Colors.canvas,
         borderRadius: 6,
-        paddingHorizontal: 8,
+        paddingHorizontal: 9,
         paddingVertical: 5,
         justifyContent: 'center',
         alignSelf: 'center',
-        minWidth: 44,
+        minWidth: 46,
         alignItems: 'center',
     },
-    cropActionBtnText: { fontSize: 10, fontWeight: '800', color: '#2D4F1E' },
+    cropActionBtnText: { fontFamily: FontFamily.sansBold, fontSize: 10, color: Colors.primaryGreen },
 
     // ─── Legacy / other ───────────────────────────────────────────────────────
     bedDiagramRow: {
         flexDirection: 'column',
         justifyContent: 'center', alignItems: 'flex-start',
         paddingHorizontal: 8, paddingVertical: 4,
-        overflow: 'hidden', borderRadius: Radius.sm ?? 6,
+        overflow: 'hidden', borderRadius: 6,
     },
-    bedDiagramRowName: { fontSize: 10, fontWeight: '800', lineHeight: 14 },
+    bedDiagramRowName: { fontFamily: FontFamily.sansBold, fontSize: 10, lineHeight: 14 },
     successionChip: {
         paddingHorizontal: 8, paddingVertical: 4,
-        borderRadius: Radius.full ?? 999,
+        borderRadius: Radius.full,
         borderWidth: 1,
     },
-    successionChipText: { fontSize: 10, fontWeight: '700', letterSpacing: 0.1 },
+    successionChipText: { fontFamily: FontFamily.sansSemiBold, fontSize: 10, letterSpacing: 0.1 },
     bedChipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
-    miniChip: { backgroundColor: 'rgba(45,79,30,0.08)', borderRadius: Radius.full, paddingVertical: 2, paddingHorizontal: 7 },
-    miniChipText: { fontSize: 9, fontWeight: '700', color: Colors.primaryGreen },
-    bedSubtext: { fontSize: 9, color: Colors.mutedText },
-    bedSuccessionLine: { fontSize: 9, color: Colors.primaryGreen, fontWeight: '700', lineHeight: 13 },
-    bedEmpty: { fontSize: Typography.xs, color: Colors.mutedText, fontStyle: 'italic' },
-    chevron: { fontSize: 18, color: Colors.mutedText, marginTop: 4 },
+    miniChip: { backgroundColor: Colors.inset, borderRadius: Radius.full, paddingVertical: 2, paddingHorizontal: 7 },
+    miniChipText: { fontFamily: FontFamily.sansSemiBold, fontSize: 9, color: Colors.primaryGreen },
+    bedSubtext: { fontFamily: FontFamily.sansRegular, fontSize: 9, color: Colors.textSecondary },
+    bedSuccessionLine: { fontFamily: FontFamily.sansBold, fontSize: 9, color: Colors.primaryGreen, lineHeight: 13 },
+    bedEmpty: { fontFamily: FontFamily.sansRegular, fontSize: Typography.xs, color: Colors.textSecondary, fontStyle: 'italic' },
+    chevron: { fontSize: 18, color: Colors.textSecondary, marginTop: 4 },
 
-    noBedsText: { fontSize: Typography.sm, color: Colors.mutedText, fontStyle: 'italic', textAlign: 'center', paddingVertical: 32 },
+    noBedsText: { fontFamily: FontFamily.sansRegular, fontSize: Typography.sm, color: Colors.textSecondary, fontStyle: 'italic', textAlign: 'center', paddingVertical: 32 },
 });
 
 

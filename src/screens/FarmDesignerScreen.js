@@ -4,12 +4,12 @@ import {
     Platform, Dimensions, Modal, TextInput, Alert,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
+import { Colors, FontFamily, TypeScale, Spacing, Radius, Elevation } from '../theme';
+import { BotanicalIcon } from '../components/ui';
 import { loadBlocks, loadBlocksForPlan, deleteBlock, saveBlock, loadBlockBeds, loadFarmPlans, loadPlanCrops } from '../services/persistence';
 import { totalPlantedSqFt } from '../services/farmUtils';
 import GlobalNavBar from '../components/GlobalNavBar';
 
-const HEADER_H = 120;
 const SCROLL_ID = 'farm-designer-scrollview';
 
 const FAMILY_COLORS = {
@@ -66,7 +66,7 @@ const BlockTile = ({ block, onPress, onLongPress, onDeleteRequest }) => {
 
     return (
         <TouchableOpacity
-            style={[styles.blockTile, Shadows.card]}
+            style={[styles.blockTile, Elevation.card]}
             onPress={() => onPress(block)}
             onLongPress={() => onLongPress(block)}
             delayLongPress={600}
@@ -80,7 +80,9 @@ const BlockTile = ({ block, onPress, onLongPress, onDeleteRequest }) => {
 
             {/* Icon + Name row */}
             <View style={styles.tileHeaderRow}>
-                <View style={styles.tileIconBg} />
+                <View style={styles.tileIconBg}>
+                    <BotanicalIcon name="grid" size={14} color={Colors.cream} />
+                </View>
                 <View style={{ flex: 1 }}>
                     <Text style={styles.tileName} numberOfLines={2}>
                         {block.name}
@@ -106,7 +108,10 @@ const BlockTile = ({ block, onPress, onLongPress, onDeleteRequest }) => {
                 {block.inputMode === 'autofill' && (
                     <>
                         <Text style={styles.tileStatDot}>·</Text>
-                        <Text style={[styles.tileStat, { color: '#0097A7', fontWeight: '700' }]}>🌱 Auto</Text>
+                        <View style={styles.autoBadge}>
+                            <BotanicalIcon name="zap" size={10} color={Colors.successText} />
+                            <Text style={styles.autoBadgeText}>Auto</Text>
+                        </View>
                     </>
                 )}
                 {varietiesCount > 0 ? (
@@ -117,7 +122,7 @@ const BlockTile = ({ block, onPress, onLongPress, onDeleteRequest }) => {
                 ) : (
                     <>
                         <Text style={styles.tileStatDot}>·</Text>
-                        <Text style={[styles.tileStat, { fontStyle: 'italic', opacity: 0.6 }]}>Tap to plan</Text>
+                        <Text style={[styles.tileStat, { fontStyle: 'italic', opacity: 0.7 }]}>Tap to plan</Text>
                     </>
                 )}
             </View>
@@ -158,7 +163,8 @@ export default function FarmDesignerScreen({ navigation, route }) {
         }
         styleEl.textContent = `
             #${SCROLL_ID} {
-                max-height: calc(100dvh - ${HEADER_H}px) !important;
+                flex: 1 !important;
+                min-height: 0 !important;
                 overflow-y: auto !important;
                 -webkit-overflow-scrolling: touch !important;
             }
@@ -215,7 +221,7 @@ export default function FarmDesignerScreen({ navigation, route }) {
                                     onPress={() => navigation.navigate('FarmSatellite', { farmProfile, planId })}
                                     activeOpacity={0.8}
                                 >
-                                    <Text style={styles.addSatBtnIcon}>🛰️</Text>
+                                    <BotanicalIcon name="map" size={14} color={Colors.primaryGreen} />
                                     <Text style={styles.addSatBtnText}>Add Blocks via Satellite</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity
@@ -223,7 +229,8 @@ export default function FarmDesignerScreen({ navigation, route }) {
                                     onPress={() => navigation.navigate('BlockSetupWizard', { farmProfile, planId })}
                                     activeOpacity={0.9}
                                 >
-                                    <Text style={styles.newBlockBtnText}>+ New Block</Text>
+                                    <BotanicalIcon name="plus" size={14} color={Colors.cream} />
+                                    <Text style={styles.newBlockBtnText}>New Block</Text>
                                 </TouchableOpacity>
                             </View>
                         </View>
@@ -232,7 +239,9 @@ export default function FarmDesignerScreen({ navigation, route }) {
                         <View style={styles.blockGrid}>
                             {blocks.length === 0 ? (
                                 <View style={styles.emptyView}>
-                                    <Text style={styles.emptyIcon}>🌱</Text>
+                                    <View style={styles.emptyIconWrap}>
+                                        <BotanicalIcon name="feather" size={30} color={Colors.primaryGreen} />
+                                    </View>
                                     <Text style={styles.emptyTitle}>No blocks yet</Text>
                                     <Text style={styles.emptySubtitle}>Divide your farm into named blocks to start planning.</Text>
                                     <View style={styles.emptyActionsRow}>
@@ -241,14 +250,15 @@ export default function FarmDesignerScreen({ navigation, route }) {
                                             onPress={() => navigation.navigate('BlockSetupWizard', { farmProfile, planId })}
                                             activeOpacity={0.9}
                                         >
-                                            <Text style={styles.newBlockBtnText}>+ New Block</Text>
+                                            <BotanicalIcon name="plus" size={14} color={Colors.cream} />
+                                            <Text style={styles.newBlockBtnText}>New Block</Text>
                                         </TouchableOpacity>
                                         <TouchableOpacity
                                             style={styles.addSatBtn}
                                             onPress={() => navigation.navigate('FarmSatellite', { farmProfile, planId })}
                                             activeOpacity={0.8}
                                         >
-                                            <Text style={styles.addSatBtnIcon}>🛰️</Text>
+                                            <BotanicalIcon name="map" size={14} color={Colors.primaryGreen} />
                                             <Text style={styles.addSatBtnText}>Add Blocks via Satellite</Text>
                                         </TouchableOpacity>
                                     </View>
@@ -275,7 +285,7 @@ export default function FarmDesignerScreen({ navigation, route }) {
                                     onPress={() => navigation.navigate('BlockSetupWizard', { farmProfile, planId })}
                                     activeOpacity={0.7}
                                 >
-                                    <Text style={styles.addTilePlus}>+</Text>
+                                    <BotanicalIcon name="plus" size={24} color={Colors.textSecondary} />
                                     <Text style={styles.addTileText}>New Block</Text>
                                 </TouchableOpacity>
                             )}
@@ -307,7 +317,8 @@ export default function FarmDesignerScreen({ navigation, route }) {
                                 setContextMenuBlock(null);
                             }}
                         >
-                            <Text style={styles.contextMenuBtnText}>✏️  Edit Block</Text>
+                            <BotanicalIcon name="edit-2" size={16} color={Colors.textPrimary} />
+                            <Text style={styles.contextMenuBtnText}>Edit Block</Text>
                         </TouchableOpacity>
 
                         {/* Rename */}
@@ -319,7 +330,8 @@ export default function FarmDesignerScreen({ navigation, route }) {
                                 setContextMenuBlock(null);
                             }}
                         >
-                            <Text style={styles.contextMenuBtnText}>🏷️  Rename Block</Text>
+                            <BotanicalIcon name="tag" size={16} color={Colors.textPrimary} />
+                            <Text style={styles.contextMenuBtnText}>Rename Block</Text>
                         </TouchableOpacity>
 
                         {/* Delete */}
@@ -353,15 +365,16 @@ export default function FarmDesignerScreen({ navigation, route }) {
                                 }
                             }}
                         >
-                            <Text style={[styles.contextMenuBtnText, { color: '#C0392B' }]}>🗑️  Delete Block</Text>
+                            <BotanicalIcon name="trash-2" size={16} color={Colors.dangerText} />
+                            <Text style={[styles.contextMenuBtnText, { color: Colors.dangerText }]}>Delete Block</Text>
                         </TouchableOpacity>
 
                         {/* Cancel */}
                         <TouchableOpacity
-                            style={[styles.contextMenuBtn, { marginTop: 4, borderTopWidth: 1, borderTopColor: '#EEE' }]}
+                            style={[styles.contextMenuBtn, { marginTop: 4, borderTopWidth: 1, borderTopColor: Colors.borderDecorative, justifyContent: 'center' }]}
                             onPress={() => setContextMenuBlock(null)}
                         >
-                            <Text style={[styles.contextMenuBtnText, { color: '#888' }]}>Cancel</Text>
+                            <Text style={[styles.contextMenuBtnText, { color: Colors.textSecondary }]}>Cancel</Text>
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -387,13 +400,13 @@ export default function FarmDesignerScreen({ navigation, route }) {
                         />
                         <View style={styles.renameActions}>
                             <TouchableOpacity
-                                style={[styles.contextMenuBtn, { flex: 1, alignItems: 'center' }]}
+                                style={[styles.contextMenuBtn, { flex: 1, justifyContent: 'center', borderRadius: Radius.sm, borderWidth: 1, borderColor: Colors.borderDecorative }]}
                                 onPress={() => { setRenameBlockId(null); setRenameText(''); }}
                             >
-                                <Text style={[styles.contextMenuBtnText, { color: '#888' }]}>Cancel</Text>
+                                <Text style={[styles.contextMenuBtnText, { color: Colors.textSecondary }]}>Cancel</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
-                                style={[styles.contextMenuBtn, { flex: 1, alignItems: 'center', backgroundColor: '#1A3B0F', borderRadius: 8 }]}
+                                style={[styles.contextMenuBtn, { flex: 1, justifyContent: 'center', backgroundColor: Colors.primaryGreen, borderRadius: Radius.sm }]}
                                 onPress={() => {
                                     const newName = renameText.trim();
                                     if (!newName) return;
@@ -413,7 +426,7 @@ export default function FarmDesignerScreen({ navigation, route }) {
                                     setRenameText('');
                                 }}
                             >
-                                <Text style={[styles.contextMenuBtnText, { color: '#FFF', fontWeight: '800' }]}>Save</Text>
+                                <Text style={[styles.contextMenuBtnText, { color: Colors.cream, fontFamily: FontFamily.sansBold }]}>Save</Text>
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -424,7 +437,11 @@ export default function FarmDesignerScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#FAFAF7' }, // Very light off-white bg
+    container: {
+        flex: 1,
+        backgroundColor: Colors.canvas,
+        ...Platform.select({ web: { height: '100dvh', overflow: 'hidden' } }),
+    },
     scrollContent: { padding: Spacing.xl },
 
 
@@ -434,23 +451,19 @@ const styles = StyleSheet.create({
     mainCol: { flex: 1, minWidth: 0 },
 
     // ── Page Header ──────────────────────────────────────────────────────
-    pageHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 24 },
-    superTitle: { fontSize: 10, fontWeight: '800', color: Colors.mutedText, letterSpacing: 2, marginBottom: 4 },
-    pageTitle: { fontSize: 32, fontWeight: '900', color: Colors.primaryGreen, marginBottom: 12 },
-    statBadgesRow: { flexDirection: 'row', gap: 8 },
-    statBadge: { backgroundColor: '#D8EDAA', paddingVertical: 4, paddingHorizontal: 12, borderRadius: Radius.sm },
-    statBadgeText: { fontSize: 11, fontWeight: '800', color: Colors.primaryGreen },
+    pageHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 24, flexWrap: 'wrap', gap: 16 },
+    superTitle: { ...TypeScale.eyebrow, color: Colors.textSecondary, marginBottom: 4 },
+    pageTitle: { ...TypeScale.pageTitle, color: Colors.primaryGreen, marginBottom: 12 },
+    statBadgesRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+    statBadge: { backgroundColor: Colors.selectedBg, borderWidth: 1, borderColor: Colors.borderDecorative, paddingVertical: 4, paddingHorizontal: 12, borderRadius: Radius.full },
+    statBadgeText: { fontFamily: FontFamily.sansSemiBold, fontSize: 12, color: Colors.primaryGreen, fontVariant: ['tabular-nums'] },
 
-    headerButtons: { flexDirection: 'row', gap: 12, marginTop: 8 },
-    resetBtn: { paddingVertical: 8, paddingHorizontal: 16, borderRadius: Radius.full, borderWidth: 1, borderColor: '#CCC', backgroundColor: '#FFF' },
-    resetBtnText: { fontSize: 12, fontWeight: '800', color: Colors.primaryGreen },
-    
-    addSatBtn: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, paddingHorizontal: 16, borderRadius: Radius.full, borderWidth: 1, borderColor: '#A5D6A7', backgroundColor: '#E8F5E9', gap: 6 },
-    addSatBtnIcon: { fontSize: 16 },
-    addSatBtnText: { fontSize: 12, fontWeight: '800', color: '#1B5E20' },
+    headerButtons: { flexDirection: 'row', gap: 10, marginTop: 8, flexWrap: 'wrap' },
+    addSatBtn: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, paddingHorizontal: 16, borderRadius: Radius.full, borderWidth: 1.5, borderColor: Colors.primaryGreen, backgroundColor: Colors.surface, gap: 6 },
+    addSatBtnText: { fontFamily: FontFamily.sansSemiBold, fontSize: 12, color: Colors.primaryGreen },
 
-    newBlockBtn: { paddingVertical: 8, paddingHorizontal: 16, borderRadius: Radius.full, backgroundColor: '#1A3B0F' },
-    newBlockBtnText: { fontSize: 12, fontWeight: '800', color: Colors.cream },
+    newBlockBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 10, paddingHorizontal: 18, borderRadius: Radius.full, backgroundColor: Colors.primaryGreen, ...Elevation.subtle },
+    newBlockBtnText: { fontFamily: FontFamily.sansSemiBold, fontSize: 12, color: Colors.cream },
 
     // ── Block Grid ────────────────────────────────────────────
     blockGrid: {
@@ -464,10 +477,10 @@ const styles = StyleSheet.create({
         flexGrow: 1,
         maxWidth: '33%',
         minWidth: 200,
-        backgroundColor: '#FFF',
+        backgroundColor: Colors.surface,
         borderRadius: Radius.lg,
         borderWidth: 1,
-        borderColor: '#F0F0F0',
+        borderColor: Colors.borderDecorative,
         overflow: 'hidden',
         padding: 16,
         gap: 8,
@@ -478,7 +491,7 @@ const styles = StyleSheet.create({
         borderRadius: 2,
         position: 'absolute',
         top: 0, left: 0,
-        opacity: 0.45,
+        opacity: 0.65,
     },
     tileHeaderRow: {
         flexDirection: 'row',
@@ -487,48 +500,65 @@ const styles = StyleSheet.create({
         paddingTop: 6,
     },
     tileIconBg: {
-        width: 28, height: 28,
+        width: 30, height: 30,
         backgroundColor: Colors.primaryGreen,
-        borderRadius: 7,
-        opacity: 0.9,
+        borderRadius: Radius.sm,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     tileName: {
+        fontFamily: FontFamily.sansBold,
         fontSize: 16,
-        fontWeight: '800',
-        color: Colors.darkText,
-        lineHeight: 18,
+        color: Colors.textPrimary,
+        lineHeight: 20,
     },
     tileFamily: {
-        fontSize: 10,
-        color: Colors.mutedText,
+        fontFamily: FontFamily.sansMedium,
+        fontSize: 11,
+        color: Colors.textSecondary,
         marginTop: 1,
     },
     tileLocation: {
+        fontFamily: FontFamily.sansSemiBold,
         fontSize: 13,
         color: Colors.primaryGreen,
-        opacity: 0.6,
-        fontWeight: '700',
     },
     tilePct: {
-        fontSize: 11,
-        fontWeight: '800',
+        fontFamily: FontFamily.sansBold,
+        fontSize: 12,
         color: Colors.primaryGreen,
+        fontVariant: ['tabular-nums'],
     },
     tileStats: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 4,
+        gap: 5,
         flexWrap: 'wrap',
     },
     tileStat: {
-        fontSize: 11,
-        color: Colors.mutedText,
-        fontWeight: '600',
+        fontFamily: FontFamily.sansMedium,
+        fontSize: 12,
+        color: Colors.textSecondary,
+        fontVariant: ['tabular-nums'],
     },
     tileStatDot: {
         fontSize: 10,
-        color: Colors.mutedText,
+        color: Colors.textSecondary,
         opacity: 0.5,
+    },
+    autoBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 3,
+        backgroundColor: Colors.successBg,
+        paddingHorizontal: 6,
+        paddingVertical: 1,
+        borderRadius: Radius.full,
+    },
+    autoBadgeText: {
+        fontFamily: FontFamily.sansSemiBold,
+        fontSize: 10,
+        color: Colors.successText,
     },
 
     addTileBtn: {
@@ -537,55 +567,51 @@ const styles = StyleSheet.create({
         maxWidth: '33%',
         minWidth: 200,
         minHeight: 120,
-        borderWidth: 2,
+        borderWidth: 1.5,
         borderStyle: 'dashed',
-        borderColor: '#DADADA',
+        borderColor: Colors.borderControl,
         borderRadius: Radius.lg,
+        backgroundColor: Colors.inset,
         alignItems: 'center',
         justifyContent: 'center',
-        gap: 4,
-    },
-    addTilePlus: {
-        fontSize: 28,
-        color: '#B0B0B0',
-        lineHeight: 32,
+        gap: 6,
     },
     addTileText: {
-        fontSize: 12,
-        fontWeight: '800',
-        color: '#B0B0B0',
+        fontFamily: FontFamily.sansSemiBold,
+        fontSize: 13,
+        color: Colors.textSecondary,
     },
 
     // ── Right Sidebar ─────────────────────────────────────────
-    totalsCard: { backgroundColor: '#1A3B0F', borderRadius: Radius.lg, padding: 20 },
-    totalsHeader: { color: '#BDE561', fontSize: 11, fontWeight: '800', letterSpacing: 1.5, marginBottom: 16 },
+    totalsCard: { backgroundColor: Colors.deepForest, borderRadius: Radius.lg, padding: 20 },
+    totalsHeader: { color: '#BDE561', ...TypeScale.eyebrow, marginBottom: 16 },
     totalsInner: { gap: 12 },
     totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    totalLabel: { color: '#A0B994', fontSize: 12, fontWeight: '600' },
-    totalVal: { color: '#FFF', fontSize: 16, fontWeight: '800' },
-    totalDiv: { height: 1, backgroundColor: 'rgba(255,255,255,0.1)' },
+    totalLabel: { color: Colors.textInverseMuted, fontFamily: FontFamily.sansMedium, fontSize: 12 },
+    totalVal: { color: Colors.textInverse, fontFamily: FontFamily.sansBold, fontSize: 16, fontVariant: ['tabular-nums'] },
+    totalDiv: { height: 1, backgroundColor: 'rgba(245,245,220,0.14)' },
 
-    satBtn: { backgroundColor: '#FAFAF7', borderWidth: 1, borderColor: '#E0E0E0', borderRadius: Radius.md, paddingVertical: 12, alignItems: 'center' },
-    satBtnText: { fontSize: 12, fontWeight: '800', color: Colors.primaryGreen },
+    satBtn: { backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.borderDecorative, borderRadius: Radius.md, paddingVertical: 12, alignItems: 'center' },
+    satBtnText: { fontFamily: FontFamily.sansSemiBold, fontSize: 12, color: Colors.primaryGreen },
 
     // ── Floating Action Button ───────────────────────────────────
-    fabBtn: { position: 'absolute', bottom: 32, right: 32, backgroundColor: '#1A3B0F', paddingVertical: 12, paddingHorizontal: 20, borderRadius: Radius.full, ...Shadows.card },
-    fabBtnText: { color: '#FFF', fontSize: 14, fontWeight: '800' },
+    fabBtn: { position: 'absolute', bottom: 32, right: 32, backgroundColor: Colors.primaryGreen, paddingVertical: 12, paddingHorizontal: 20, borderRadius: Radius.full, ...Elevation.lifted },
+    fabBtnText: { color: Colors.cream, fontFamily: FontFamily.sansBold, fontSize: 14 },
 
     // ── Modals ────────────────────────────────────────────────────
-    modalOverlay: { flex: 1, backgroundColor: 'rgba(45, 79, 30, 0.55)', justifyContent: 'center', alignItems: 'center' },
-    contextMenuBox: { backgroundColor: '#F5F5DC', borderRadius: 16, padding: 20, width: 300, ...Shadows.card },
-    contextMenuTitle: { fontSize: 16, fontWeight: '800', color: '#1A3B0F', marginBottom: 16, textAlign: 'center' },
-    contextMenuBtn: { paddingVertical: 12, paddingHorizontal: 8 },
-    contextMenuBtnText: { fontSize: 15, fontWeight: '600', color: '#4A3728' },
-    contextMenuBtnDanger: {},
-    renameInput: { borderWidth: 1, borderColor: '#D2B48C', borderRadius: 8, padding: 10, fontSize: 15, marginBottom: 16, color: '#4A3728' },
+    modalOverlay: { flex: 1, backgroundColor: Colors.overlayDark, justifyContent: 'center', alignItems: 'center' },
+    contextMenuBox: { backgroundColor: Colors.surface, borderRadius: Radius.lg, borderWidth: 1, borderColor: Colors.borderDecorative, padding: 20, width: 310, ...Elevation.modal },
+    contextMenuTitle: { fontFamily: FontFamily.display, fontSize: 20, color: Colors.primaryGreen, marginBottom: 14, textAlign: 'center' },
+    contextMenuBtn: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 10, borderRadius: Radius.sm },
+    contextMenuBtnText: { fontFamily: FontFamily.sansSemiBold, fontSize: 15, color: Colors.textPrimary },
+    contextMenuBtnDanger: { backgroundColor: Colors.dangerBg, marginTop: 4 },
+    renameInput: { borderWidth: 1.5, borderColor: Colors.borderControl, borderRadius: Radius.sm, padding: 11, fontFamily: FontFamily.sansMedium, fontSize: 15, marginBottom: 16, color: Colors.textPrimary, backgroundColor: Colors.canvas },
     renameActions: { flexDirection: 'row', gap: 8 },
 
     // ── Empty State ───────────────────────────────────────────
-    emptyView: { alignItems: 'center', paddingVertical: 60, paddingHorizontal: 32, width: '100%', gap: 10 },
-    emptyIcon: { fontSize: 52 },
-    emptyTitle: { fontSize: Typography.xl, fontWeight: '800', color: Colors.primaryGreen },
-    emptySubtitle: { fontSize: Typography.sm, color: Colors.mutedText, textAlign: 'center' },
+    emptyView: { alignItems: 'center', paddingVertical: 60, paddingHorizontal: 32, width: '100%', gap: 12, backgroundColor: Colors.surface, borderRadius: Radius.lg, borderWidth: 1, borderColor: Colors.borderDecorative, ...Elevation.card },
+    emptyIconWrap: { width: 64, height: 64, borderRadius: Radius.full, backgroundColor: Colors.selectedBg, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+    emptyTitle: { ...TypeScale.pageTitleMobile, color: Colors.primaryGreen },
+    emptySubtitle: { ...TypeScale.body, color: Colors.textSecondary, textAlign: 'center' },
     emptyActionsRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12, marginTop: 8 },
 });

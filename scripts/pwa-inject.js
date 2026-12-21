@@ -50,6 +50,7 @@ const PWA_HEAD = `
     <style>
       html, body { background-color: #F6F3EB; }
       :focus-visible { outline: 2px solid #2D4F1E; outline-offset: 2px; border-radius: 4px; }
+      input:focus-visible, textarea:focus-visible { outline: none; box-shadow: inset 0 0 0 1.5px rgba(45,79,30,0.45); border-radius: 6px; }
       @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after {
           animation-duration: 0.01ms !important;

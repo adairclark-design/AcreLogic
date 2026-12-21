@@ -3,59 +3,67 @@
  * ═════════════════════
  * Market Farmer entry hub.
  *
- *  Top half  — two large square cards:
- *      [  Preexisting Farm Plans  ]  [  New Farm Plan  ]
+ *  Top section — two editorial entry cards:
+ *      [ Revenue Goal ]  [ New Farm Plan ]
  *
- *  Bottom half (when plans exist) — scrollable plan list:
+ *  Bottom section (when plans exist) — responsive plan grid:
  *      Each card: name, location, block count, last active date
  *      Long-press → delete with confirm
  */
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import {
     View, Text, StyleSheet, TouchableOpacity, ScrollView, Alert,
-    Animated, Platform, Dimensions, StatusBar, ImageBackground, Image as RNImage
+    Animated, Platform, StatusBar, Image as RNImage,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from '../components/LinearGradient';
-import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
+import {
+    Colors, FontFamily, TypeScale, Spacing, Radius, Elevation,
+    DURATION, animateTiming, useReducedMotion, Layout,
+} from '../theme';
+import { BotanicalIcon, ResponsiveGrid } from '../components/ui';
 import HomeLogoButton from '../components/HomeLogoButton';
 import {
-    loadFarmPlans, deleteFarmPlan, createFarmPlan, loadBlocksForPlan,
+    loadFarmPlans, deleteFarmPlan, loadBlocksForPlan,
 } from '../services/persistence';
 
-const { width } = Dimensions.get('window');
-const CARD_W = Math.min((width - Spacing.lg * 2 - 12) / 2, 200);
-
 // ─── Animated entry card ──────────────────────────────────────────────────────
-function ActionCard({ icon, title, subtitle, accent, onPress, delay }) {
-    const fade  = useRef(new Animated.Value(0)).current;
-    const scale = useRef(new Animated.Value(0.88)).current;
+function ActionCard({ icon, title, subtitle, accentBg, accentText, iconBg, onPress, delay }) {
+    const reducedMotion = useReducedMotion();
+    const fade  = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
+    const slide = useRef(new Animated.Value(reducedMotion ? 0 : 14)).current;
     const press = useRef(new Animated.Value(1)).current;
 
     useEffect(() => {
-        Animated.parallel([
-            Animated.timing(fade,  { toValue: 1, duration: 380, delay, useNativeDriver: true }),
-            Animated.spring(scale, { toValue: 1, tension: 55, friction: 9, delay, useNativeDriver: true }),
-        ]).start();
-    }, []);
+        if (reducedMotion) {
+            fade.setValue(1);
+            slide.setValue(0);
+            return;
+        }
+        animateTiming(fade,  { toValue: 1, duration: DURATION.hero, delay }, reducedMotion);
+        animateTiming(slide, { toValue: 0, duration: DURATION.hero, delay }, reducedMotion);
+    }, [delay, fade, slide, reducedMotion]);
 
     return (
-        <Animated.View style={{ opacity: fade, transform: [{ scale: Animated.multiply(scale, press) }] }}>
+        <Animated.View style={[styles.actionCardOuter, { opacity: fade, transform: [{ translateY: slide }, { scale: press }] }]}>
             <TouchableOpacity
-                style={[styles.actionCard, { borderColor: accent + '55' }, Shadows.card]}
+                style={[styles.actionCard, { borderColor: Colors.borderDecorative }]}
                 onPress={onPress}
-                onPressIn={() => Animated.spring(press, { toValue: 0.94, useNativeDriver: true }).start()}
-                onPressOut={() => Animated.spring(press, { toValue: 1, friction: 4, useNativeDriver: true }).start()}
-                activeOpacity={1}
+                onPressIn={() => animateTiming(press, { toValue: 0.97, duration: DURATION.press }, reducedMotion)}
+                onPressOut={() => animateTiming(press, { toValue: 1, duration: DURATION.press }, reducedMotion)}
+                activeOpacity={0.92}
+                accessibilityRole="button"
+                accessibilityLabel={title}
             >
-                <View style={[styles.actionStrip, { backgroundColor: accent }]} />
-                <View style={[styles.actionIconWrap, { backgroundColor: accent + '18' }]}>
-                    <Text style={styles.actionIcon}>{icon}</Text>
+                <View style={[styles.actionStrip, { backgroundColor: accentBg }]} />
+                <View style={[styles.actionIconWrap, { backgroundColor: iconBg }]}>
+                    <BotanicalIcon name={icon} size={24} color={accentText} />
                 </View>
-                <Text style={[styles.actionTitle, { color: accent }]}>{title}</Text>
+                <Text style={[styles.actionTitle, { color: accentText }]}>{title}</Text>
                 <Text style={styles.actionSubtitle}>{subtitle}</Text>
-                <View style={[styles.actionPill, { backgroundColor: accent }]}>
-                    <Text style={styles.actionPillText}>›</Text>
+                <View style={[styles.actionPill, { backgroundColor: accentBg }]}>
+                    <BotanicalIcon name="chevron-right" size={16} color={Colors.textInverse} />
                 </View>
             </TouchableOpacity>
         </Animated.View>
@@ -64,15 +72,19 @@ function ActionCard({ icon, title, subtitle, accent, onPress, delay }) {
 
 // ─── Plan card ────────────────────────────────────────────────────────────────
 function PlanCard({ plan, onPress, onDelete }) {
-    const fade   = useRef(new Animated.Value(0)).current;
-    const slideY = useRef(new Animated.Value(16)).current;
+    const reducedMotion = useReducedMotion();
+    const fade   = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
+    const slideY = useRef(new Animated.Value(reducedMotion ? 0 : 12)).current;
 
     useEffect(() => {
-        Animated.parallel([
-            Animated.timing(fade,   { toValue: 1, duration: 320, useNativeDriver: true }),
-            Animated.spring(slideY, { toValue: 0, tension: 60, friction: 11, useNativeDriver: true }),
-        ]).start();
-    }, []);
+        if (reducedMotion) {
+            fade.setValue(1);
+            slideY.setValue(0);
+            return;
+        }
+        animateTiming(fade,   { toValue: 1, duration: DURATION.screen }, reducedMotion);
+        animateTiming(slideY, { toValue: 0, duration: DURATION.screen }, reducedMotion);
+    }, [fade, slideY, reducedMotion]);
 
     const dateStr = plan.lastActivity
         ? new Date(plan.lastActivity).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
@@ -81,16 +93,22 @@ function PlanCard({ plan, onPress, onDelete }) {
     const loc = plan.farmProfile?.address ?? plan.farmProfile?.city ?? plan.farmProfile?._userInput ?? null;
 
     return (
-        <Animated.View style={[{ width: CARD_W }, { opacity: fade, transform: [{ translateY: slideY }] }]}>
+        <Animated.View style={{ opacity: fade, transform: [{ translateY: slideY }] }}>
             <TouchableOpacity
-                style={[styles.planCard, Shadows.card]}
+                style={styles.planCard}
                 onPress={() => onPress(plan)}
                 onLongPress={() => onDelete(plan)}
                 delayLongPress={600}
-                activeOpacity={0.82}
+                activeOpacity={0.86}
+                accessibilityRole="button"
+                accessibilityLabel={`${plan.name}, ${plan.blockCount > 0 ? `${plan.blockCount} blocks` : 'No blocks'}`}
+                accessibilityHint="Tap to open or long-press to delete"
             >
                 <View style={styles.planCardTop}>
-                    <Text style={styles.planCardName} numberOfLines={1}>{plan.name}</Text>
+                    <View style={styles.planCardTitleRow}>
+                        <Text style={styles.planCardName} numberOfLines={1}>{plan.name}</Text>
+                        <BotanicalIcon name="chevron-right" size={15} color={Colors.textSecondary} />
+                    </View>
                     {plan.isDefault && (
                         <View style={styles.planDefaultBadge}>
                             <Text style={styles.planDefaultBadgeText}>DEFAULT</Text>
@@ -98,11 +116,18 @@ function PlanCard({ plan, onPress, onDelete }) {
                     )}
                 </View>
                 <View style={styles.planCardBottom}>
-                    <Text style={styles.planCardLoc} numberOfLines={1}>{loc ? `📍 ${loc}` : ' '}</Text>
-                    <Text style={styles.planCardMeta}>
-                        {plan.blockCount > 0 ? `${plan.blockCount} blocks` : 'No blocks'}
-                    </Text>
-                    <Text style={styles.planCardDate}>{dateStr}</Text>
+                    {loc ? (
+                        <View style={styles.planLocRow}>
+                            <BotanicalIcon name="map-pin" size={11} color={Colors.textSecondary} />
+                            <Text style={styles.planCardLoc} numberOfLines={1}>{loc}</Text>
+                        </View>
+                    ) : null}
+                    <View style={styles.planMetaRow}>
+                        <Text style={styles.planCardMeta}>
+                            {plan.blockCount > 0 ? `${plan.blockCount} block${plan.blockCount !== 1 ? 's' : ''}` : 'No blocks yet'}
+                        </Text>
+                        <Text style={styles.planCardDate}>{dateStr}</Text>
+                    </View>
                 </View>
             </TouchableOpacity>
         </Animated.View>
@@ -111,23 +136,28 @@ function PlanCard({ plan, onPress, onDelete }) {
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 export default function FarmPlanListScreen({ navigation }) {
+    const insets = useSafeAreaInsets();
+    const reducedMotion = useReducedMotion();
     const [plans, setPlans] = useState([]);
-    const headerFade  = useRef(new Animated.Value(0)).current;
-    const headerSlide = useRef(new Animated.Value(-20)).current;
+    const headerFade  = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
+    const headerSlide = useRef(new Animated.Value(reducedMotion ? 0 : -14)).current;
 
     useFocusEffect(useCallback(() => {
         setPlans(loadFarmPlans());
     }, []));
 
     useEffect(() => {
-        Animated.parallel([
-            Animated.timing(headerFade,  { toValue: 1, duration: 500, useNativeDriver: true }),
-            Animated.spring(headerSlide, { toValue: 0, tension: 45, friction: 8, useNativeDriver: true }),
-        ]).start();
-    }, []);
+        if (reducedMotion) {
+            headerFade.setValue(1);
+            headerSlide.setValue(0);
+            return;
+        }
+        animateTiming(headerFade,  { toValue: 1, duration: DURATION.hero }, reducedMotion);
+        animateTiming(headerSlide, { toValue: 0, duration: DURATION.hero }, reducedMotion);
+    }, [headerFade, headerSlide, reducedMotion]);
 
     const handleOpenPlan = (plan) => {
-        const planBlocks = loadBlocksForPlan(plan.id);
+        loadBlocksForPlan(plan.id);
         navigation.navigate('FarmDesigner', {
             farmProfile: plan.farmProfile,
             planId: plan.id,
@@ -163,90 +193,112 @@ export default function FarmPlanListScreen({ navigation }) {
     };
 
     return (
-        <View style={[styles.container, Platform.OS === 'web' && { height: '100vh', overflow: 'hidden' }]}>
-            <RNImage 
+        <View style={[styles.container, Platform.OS === 'web' && { height: '100dvh', overflow: 'hidden' }]}>
+            <RNImage
                 source={require('../../assets/greenhouse-rows.jpg')}
                 style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]}
                 resizeMode="cover"
             />
             <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
-            
-            <LinearGradient 
-                colors={['rgba(28,52,21,0.4)', 'rgba(15,35,10,0.7)']}
+
+            <LinearGradient
+                colors={['rgba(26,46,15,0.52)', 'rgba(24,42,17,0.82)']}
                 style={StyleSheet.absoluteFillObject}
             />
 
-            <ScrollView 
+            <ScrollView
                 showsVerticalScrollIndicator={false}
-                contentContainerStyle={styles.scrollContent}
+                contentContainerStyle={[
+                    styles.scrollContent,
+                    { paddingBottom: Math.max(insets.bottom, Spacing.lg) + Spacing.xl },
+                ]}
                 style={{ flex: 1 }}
             >
-                {/* Hero header */}
-                <View style={styles.heroBg}>
-
-                    {/* Nav row */}
-                <View style={styles.navRow}>
-                    <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-                        <Text style={styles.backArrow}>‹</Text>
-                    </TouchableOpacity>
-                    <HomeLogoButton navigation={navigation} />
-                    <View style={{ width: 36 }} />
-                </View>
-
-                {/* Title */}
-                <Animated.View style={[styles.titleBlock, { opacity: headerFade, transform: [{ translateY: headerSlide }] }]}>
-                    <Text style={styles.superLabel}>MARKET FARMER</Text>
-                    <Text style={styles.title}>Farm Plans</Text>
-                    <Text style={styles.subtitle}>Start a new plan or continue an existing one.</Text>
-                </Animated.View>
-
-                {/* Two action cards */}
-                <View style={styles.cardRow}>
-                    <ActionCard
-                        icon="🎯"
-                        title="Revenue Goal"
-                        subtitle="Pick ~7 crops & reverse-engineer plant counts"
-                        accent="#D4A017"
-                        delay={60}
-                        onPress={() => navigation.navigate('RevenuePlanner')}
-                    />
-                    <ActionCard
-                        icon="🌱"
-                        title="New Farm Plan"
-                        subtitle="Set location, build blocks, plan crops"
-                        accent={Colors.primaryGreen}
-                        delay={140}
-                        onPress={handleNewPlan}
-                    />
-                </View>
-                </View>
-
-                {/* Plan list */}
-                <View style={styles.listContent}>
-                    {plans.length === 0 ? (
-                        <View style={styles.emptyState}>
-                            <Text style={styles.emptyIcon}>🌾</Text>
-                            <Text style={styles.emptyTitle}>No farm plans yet</Text>
-                            <Text style={styles.emptySubtitle}>
-                                Tap "New Farm Plan" above to get started.
-                            </Text>
+                <View style={styles.innerShell}>
+                    {/* Hero header */}
+                    <View style={styles.heroBg}>
+                        {/* Nav row */}
+                        <View style={[styles.navRow, { paddingTop: Math.max(insets.top, 16) + Spacing.md }]}>
+                            <TouchableOpacity
+                                style={styles.backBtn}
+                                onPress={() => navigation.goBack()}
+                                activeOpacity={0.75}
+                                accessibilityRole="button"
+                                accessibilityLabel="Go back"
+                                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                            >
+                                <BotanicalIcon name="chevron-left" size={22} color={Colors.cream} />
+                            </TouchableOpacity>
+                            <HomeLogoButton navigation={navigation} />
+                            <View style={styles.navSpacer} />
                         </View>
-                ) : (
-                    <>
-                        <Text style={styles.listHeader}>YOUR PLANS</Text>
-                        <View style={styles.planGrid}>
-                            {plans.map(plan => (
-                                <PlanCard
-                                    key={plan.id}
-                                    plan={plan}
-                                    onPress={handleOpenPlan}
-                                    onDelete={handleDeletePlan}
+
+                        {/* Title */}
+                        <Animated.View style={[styles.titleBlock, { opacity: headerFade, transform: [{ translateY: headerSlide }] }]}>
+                            <Text style={styles.superLabel}>MARKET FARMER</Text>
+                            <Text style={styles.title}>Farm Plans</Text>
+                            <Text style={styles.subtitle}>Start a new plan or continue an existing one.</Text>
+                        </Animated.View>
+
+                        {/* Two action cards */}
+                        <View style={styles.cardRow}>
+                            <ActionCard
+                                icon="target"
+                                title="Revenue Goal"
+                                subtitle="Pick ~7 crops & reverse-engineer plant counts"
+                                accentBg={Colors.accentBg}
+                                accentText={Colors.accentText}
+                                iconBg={Colors.accentSoft}
+                                delay={60}
+                                onPress={() => navigation.navigate('RevenuePlanner')}
+                            />
+                            <ActionCard
+                                icon="plus"
+                                title="New Farm Plan"
+                                subtitle="Set location, build blocks, plan crops"
+                                accentBg={Colors.primaryGreen}
+                                accentText={Colors.primaryGreen}
+                                iconBg={Colors.selectedBg}
+                                delay={120}
+                                onPress={handleNewPlan}
+                            />
+                        </View>
+                    </View>
+
+                    {/* Plan list */}
+                    <View style={styles.listContent}>
+                        {plans.length === 0 ? (
+                            <View style={styles.emptyState}>
+                                <View style={styles.emptyIconCircle}>
+                                    <BotanicalIcon name="layers" size={26} color={Colors.cream} />
+                                </View>
+                                <Text style={styles.emptyTitle}>No farm plans yet</Text>
+                                <Text style={styles.emptySubtitle}>
+                                    Tap "New Farm Plan" above to set your location and map your first field.
+                                </Text>
+                            </View>
+                        ) : (
+                            <>
+                                <Text style={styles.listHeader}>YOUR PLANS</Text>
+                                <ResponsiveGrid
+                                    items={plans}
+                                    keyExtractor={(plan) => plan.id}
+                                    minItemWidth={210}
+                                    minColumns={1}
+                                    maxColumns={4}
+                                    gap={Spacing.md}
+                                    renderItem={(plan) => (
+                                        <PlanCard
+                                            plan={plan}
+                                            onPress={handleOpenPlan}
+                                            onDelete={handleDeletePlan}
+                                        />
+                                    )}
                                 />
-                            ))}
-                        </View>
-                        <Text style={styles.listHint}>Long-press a plan to delete it.</Text>
-                    </>
-                )}
+                                <Text style={styles.listHint}>Long-press a plan to delete it.</Text>
+                            </>
+                        )}
+                    </View>
                 </View>
             </ScrollView>
         </View>
@@ -255,11 +307,17 @@ export default function FarmPlanListScreen({ navigation }) {
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: Colors.primaryGreen, ...Platform.select({ web: { height: '100dvh' } }) },
-
+    container: {
+        flex: 1,
+        backgroundColor: Colors.deepForest,
+    },
     scrollContent: {
         flexGrow: 1,
-        paddingBottom: 40,
+    },
+    innerShell: {
+        width: '100%',
+        maxWidth: Layout.maxWidth,
+        alignSelf: 'center',
     },
 
     // ── Hero header ──────────────────────────────────────────────────────────
@@ -267,194 +325,235 @@ const styles = StyleSheet.create({
         width: '100%',
         paddingBottom: Spacing.xl,
     },
-    heroImage: {
-        width: '100%',
-        height: '100%',
-    },
-
     navRow: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        paddingTop: 56,
         paddingHorizontal: Spacing.lg,
-        marginBottom: 60, // Exposes more of the background image before the text starts
+        marginBottom: Spacing.xxl,
     },
-    backBtn:  { width: 36, padding: 4 },
-    backArrow: { fontSize: 30, color: Colors.cream, lineHeight: 32 },
+    backBtn: {
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: 'rgba(245,245,220,0.14)',
+        borderWidth: 1,
+        borderColor: 'rgba(245,245,220,0.24)',
+    },
+    navSpacer: { width: 44 },
 
     titleBlock: {
         alignItems: 'center',
         paddingHorizontal: Spacing.lg,
-        marginBottom: Spacing.lg,
+        marginBottom: Spacing.xl,
     },
     superLabel: {
-        fontSize: Typography.xs,
-        fontWeight: '800',
-        color: Colors.warmTan ?? '#D4B896',
-        letterSpacing: 2.5,
-        marginBottom: 4,
-    },
-    title: {
-        fontSize: 28,
-        fontWeight: '900',
-        color: Colors.cream,
+        ...TypeScale.eyebrow,
+        color: Colors.warmTan,
         marginBottom: 6,
     },
-    subtitle: {
-        fontSize: Typography.sm,
-        color: 'rgba(245,245,220,0.72)',
+    title: {
+        ...TypeScale.pageTitle,
+        color: Colors.cream,
+        marginBottom: Spacing.xs + 2,
         textAlign: 'center',
+    },
+    subtitle: {
+        ...TypeScale.body,
+        color: Colors.textInverseMuted,
+        textAlign: 'center',
+        maxWidth: 460,
     },
 
     // ── Action cards ─────────────────────────────────────────────────────────
     cardRow: {
         flexDirection: 'row',
         paddingHorizontal: Spacing.lg,
-        gap: 12,
+        gap: Spacing.md,
         justifyContent: 'center',
+        alignItems: 'stretch',
+    },
+    actionCardOuter: {
+        flex: 1,
+        maxWidth: 260,
     },
     actionCard: {
-        width: CARD_W,
-        backgroundColor: 'rgba(250,248,242,0.97)',
-        borderRadius: 18,
-        borderWidth: 2,
+        flex: 1,
+        backgroundColor: Colors.surface,
+        borderRadius: Radius.lg,
+        borderWidth: 1,
         overflow: 'hidden',
         alignItems: 'center',
-        paddingBottom: Spacing.md,
+        paddingBottom: Spacing.md + 2,
+        ...Elevation.card,
     },
-    actionStrip: { width: '100%', height: 5 },
+    actionStrip: {
+        width: '100%',
+        height: 4,
+    },
     actionIconWrap: {
-        marginTop: 14,
-        marginBottom: 8,
-        width: 56,
-        height: 56,
-        borderRadius: 28,
+        marginTop: Spacing.md + 2,
+        marginBottom: Spacing.sm + 2,
+        width: 52,
+        height: 52,
+        borderRadius: 26,
         alignItems: 'center',
         justifyContent: 'center',
     },
-    actionIcon: { fontSize: 28 },
     actionTitle: {
-        fontSize: Typography.sm,
-        fontWeight: '900',
+        fontFamily: FontFamily.sansBold,
+        fontSize: 15,
+        lineHeight: 20,
         textAlign: 'center',
         marginBottom: 4,
-        paddingHorizontal: 10,
+        paddingHorizontal: Spacing.sm,
     },
     actionSubtitle: {
-        fontSize: 10,
-        color: Colors.mutedText,
+        fontFamily: FontFamily.sansRegular,
+        fontSize: 12,
+        color: Colors.textSecondary,
         textAlign: 'center',
-        paddingHorizontal: 8,
-        lineHeight: 14,
-        marginBottom: 12,
+        paddingHorizontal: Spacing.md,
+        lineHeight: 17,
+        marginBottom: Spacing.md,
         flex: 1,
     },
     actionPill: {
-        paddingVertical: 5,
-        paddingHorizontal: 20,
+        width: 44,
+        height: 30,
         borderRadius: Radius.full,
-    },
-    actionPillText: {
-        color: '#fff',
-        fontSize: 17,
-        fontWeight: '800',
-        lineHeight: 19,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
 
+    // ── Plans list ───────────────────────────────────────────────────────────
     listContent: {
-        padding: Spacing.lg,
-        paddingBottom: 60,
+        paddingHorizontal: Spacing.lg,
+        paddingTop: Spacing.sm,
+        paddingBottom: Spacing.xl,
     },
     listHeader: {
-        fontSize: Typography.xs,
-        fontWeight: '800',
-        color: Colors.warmTan ?? '#D4B896',
-        letterSpacing: 1.5,
-        marginBottom: Spacing.sm,
+        ...TypeScale.eyebrow,
+        color: Colors.warmTan,
+        marginBottom: Spacing.md,
     },
-
-    planGrid: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        justifyContent: 'flex-start',
-        gap: 12,
-        width: '100%',
-    },
-
     planCard: {
-        backgroundColor: '#FAFAF7',
+        backgroundColor: Colors.surface,
         borderRadius: Radius.md,
-        padding: 12,
-        flexDirection: 'column',
+        padding: Spacing.md,
         justifyContent: 'space-between',
-        alignItems: 'flex-start',
-        borderWidth: 1.5,
-        borderColor: 'rgba(45,79,30,0.1)',
+        borderWidth: 1,
+        borderColor: Colors.borderDecorative,
         borderLeftWidth: 4,
         borderLeftColor: Colors.primaryGreen,
-        minHeight: 110,
+        minHeight: 120,
+        ...Elevation.card,
     },
-    planCardTop: { width: '100%', gap: 4, marginBottom: 8 },
-    planCardBottom: { width: '100%', gap: 2 },
-    
+    planCardTop: {
+        width: '100%',
+        gap: 6,
+        marginBottom: Spacing.sm,
+    },
+    planCardTitleRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: Spacing.xs,
+    },
+    planCardBottom: {
+        width: '100%',
+        gap: 6,
+    },
     planCardName: {
-        fontSize: Typography.sm,
-        fontWeight: '800',
-        color: Colors.primaryGreen,
+        flex: 1,
+        fontFamily: FontFamily.sansBold,
+        fontSize: 15,
+        color: Colors.textPrimary,
+    },
+    planLocRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
     },
     planCardLoc: {
-        fontSize: 10,
-        color: Colors.mutedText,
+        flex: 1,
+        fontFamily: FontFamily.sansRegular,
+        fontSize: 12,
+        color: Colors.textSecondary,
+    },
+    planMetaRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: Spacing.xs,
+        marginTop: 2,
     },
     planCardMeta: {
-        fontSize: 10,
-        fontWeight: '600',
+        fontFamily: FontFamily.sansSemiBold,
+        fontSize: 12,
         color: Colors.primaryGreen,
+        fontVariant: ['tabular-nums'],
     },
-    planCardDate: { 
-        fontSize: 10,
-        fontStyle: 'italic',
-        color: Colors.mutedText, 
+    planCardDate: {
+        fontFamily: FontFamily.sansMedium,
+        fontSize: 11,
+        color: Colors.textSecondary,
+        fontVariant: ['tabular-nums'],
     },
-    
     planDefaultBadge: {
         alignSelf: 'flex-start',
-        backgroundColor: 'rgba(45,79,30,0.1)',
+        backgroundColor: Colors.selectedBg,
         paddingVertical: 2,
-        paddingHorizontal: 7,
+        paddingHorizontal: 8,
         borderRadius: Radius.full,
+        borderWidth: 1,
+        borderColor: Colors.borderDecorative,
     },
     planDefaultBadgeText: {
-        fontSize: 8,
-        fontWeight: '800',
+        fontFamily: FontFamily.sansBold,
+        fontSize: 9,
         color: Colors.primaryGreen,
-        letterSpacing: 0.8,
+        letterSpacing: 0.9,
     },
 
     // ── Empty state ──────────────────────────────────────────────────────────
     emptyState: {
         alignItems: 'center',
-        paddingVertical: 48,
-        gap: 8,
+        paddingVertical: Spacing.xxl,
+        paddingHorizontal: Spacing.lg,
+        gap: Spacing.sm,
+        backgroundColor: 'rgba(24,42,17,0.45)',
+        borderRadius: Radius.lg,
+        borderWidth: 1,
+        borderColor: 'rgba(245,245,220,0.16)',
     },
-    emptyIcon: { fontSize: 48 },
+    emptyIconCircle: {
+        width: 56,
+        height: 56,
+        borderRadius: 28,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: 'rgba(245,245,220,0.14)',
+        marginBottom: Spacing.xs,
+    },
     emptyTitle: {
-        fontSize: Typography.lg,
-        fontWeight: '800',
+        fontFamily: FontFamily.display,
+        fontSize: 22,
         color: Colors.cream,
     },
     emptySubtitle: {
-        fontSize: Typography.sm,
-        color: 'rgba(245,245,220,0.72)',
+        ...TypeScale.body,
+        color: Colors.textInverseMuted,
         textAlign: 'center',
-        lineHeight: 20,
+        maxWidth: 360,
     },
     listHint: {
         textAlign: 'center',
-        fontSize: 10,
-        color: 'rgba(245,245,220,0.55)',
-        marginTop: Spacing.sm,
-        fontStyle: 'italic',
+        fontFamily: FontFamily.sansRegular,
+        fontSize: 12,
+        color: Colors.textInverseMuted,
+        marginTop: Spacing.md,
     },
 });

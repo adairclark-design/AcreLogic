@@ -255,8 +255,8 @@ const styles = StyleSheet.create({
         zIndex: 100,
     },
     topNavCompact: {
-        paddingHorizontal: 12,
-        gap: 8,
+        paddingHorizontal: 10,
+        gap: 6,
     },
     iconBtn: {
         width: 36,
@@ -297,12 +297,14 @@ const styles = StyleSheet.create({
     },
     compactScroll: {
         flex: 1,
+        minWidth: 0,
+        flexShrink: 1,
     },
     compactLinks: {
         flexDirection: 'row',
-        gap: 16,
+        gap: 12,
         alignItems: 'center',
-        paddingHorizontal: 4,
+        paddingHorizontal: 2,
     },
     navLinkWrap: {
         paddingVertical: 6,
@@ -324,7 +326,8 @@ const styles = StyleSheet.create({
     utilitiesRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 8,
+        gap: 6,
+        flexShrink: 0,
     },
     feedbackBtn: {
         flexDirection: 'row',
