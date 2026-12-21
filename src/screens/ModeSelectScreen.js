@@ -9,13 +9,54 @@
  *
  * Note: Design My Garden (BedDesignerSetup) has been removed from this screen.
  */
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-    View, Text, StyleSheet, TouchableOpacity, Alert,
-    Animated, ImageBackground, Platform, ScrollView,
+    View, Text, StyleSheet, TouchableOpacity, Modal,
+    Animated, Platform, ScrollView,
 } from 'react-native';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
 import HomeLogoButton from '../components/HomeLogoButton';
+
+const FAMILY_PLANNER_KEYS = [
+    'acrelogic_family_planner_selectedIds',
+    'acrelogic_family_planner_planResult',
+    'acrelogic_family_planner_excludedIds',
+    'acrelogic_family_planner_familySize',
+    'acrelogic_family_planner_gardenProfile',
+    'acrelogic_family_planner_coveragePct',
+];
+
+function hasSavedFamilyDraft() {
+    if (typeof localStorage === 'undefined') return false;
+    try {
+        const planResult = localStorage.getItem('acrelogic_family_planner_planResult');
+        if (planResult) return true;
+        const gardenProfile = localStorage.getItem('acrelogic_family_planner_gardenProfile');
+        if (gardenProfile) return true;
+        const selectedRaw = localStorage.getItem('acrelogic_family_planner_selectedIds');
+        if (selectedRaw) {
+            const parsed = JSON.parse(selectedRaw);
+            if (Array.isArray(parsed) && parsed.length > 0) return true;
+        }
+        const excludedRaw = localStorage.getItem('acrelogic_family_planner_excludedIds');
+        if (excludedRaw) {
+            const parsed = JSON.parse(excludedRaw);
+            if (Array.isArray(parsed) && parsed.length > 0) return true;
+        }
+        const familyRaw = localStorage.getItem('acrelogic_family_planner_familySize');
+        if (familyRaw && parseInt(familyRaw, 10) > 2) return true;
+    } catch {
+        return false;
+    }
+    return false;
+}
+
+function clearFamilyDraftKeys() {
+    if (typeof localStorage === 'undefined') return;
+    FAMILY_PLANNER_KEYS.forEach(key => {
+        try { localStorage.removeItem(key); } catch {}
+    });
+}
 
 const MODES = [
     {
@@ -90,6 +131,7 @@ function ModeCard({ mode, onPress, delay }) {
 export default function ModeSelectScreen({ navigation }) {
     const headerFade  = useRef(new Animated.Value(0)).current;
     const headerSlide = useRef(new Animated.Value(-20)).current;
+    const [pendingFamilyRoute, setPendingFamilyRoute] = useState(null);
 
     useEffect(() => {
         Animated.parallel([
@@ -99,36 +141,29 @@ export default function ModeSelectScreen({ navigation }) {
     }, []);
 
     const handleCardPress = (mode) => {
-        // When starting Feed My Family, confirm before wiping any existing saved plan.
-        if (mode.key === 'family' && typeof localStorage !== 'undefined') {
-            const existingPlan = (() => {
-                try { return localStorage.getItem('acrelogic_family_planner_planResult'); } catch { return null; }
-            })();
-            const clearFamilyKeys = () => {
-                [
-                    'acrelogic_family_planner_selectedIds',
-                    'acrelogic_family_planner_planResult',
-                    'acrelogic_family_planner_excludedIds',
-                    'acrelogic_family_planner_familySize',
-                    'acrelogic_family_planner_gardenProfile',
-                ].forEach(key => { try { localStorage.removeItem(key); } catch {} });
-            };
-            if (existingPlan) {
-                const msg = 'Start a fresh family garden plan? Your saved family plan will be cleared.';
-                if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
-                    if (window.confirm(msg)) clearFamilyKeys();
-                } else {
-                    Alert.alert('Start Fresh Plan?', msg, [
-                        { text: 'Keep Existing', style: 'cancel', onPress: () => navigation.navigate(mode.route) },
-                        { text: 'Start Fresh', style: 'destructive', onPress: () => { clearFamilyKeys(); navigation.navigate(mode.route); } },
-                    ]);
-                    return;
-                }
-            } else {
-                clearFamilyKeys();
-            }
+        // When starting Feed My Family, confirm before clearing any saved or partial plan.
+        if (mode.key === 'family' && hasSavedFamilyDraft()) {
+            setPendingFamilyRoute(mode.route);
+            return;
         }
         navigation.navigate(mode.route);
+    };
+
+    const handleKeepExisting = () => {
+        const route = pendingFamilyRoute || 'FamilyPlanner';
+        setPendingFamilyRoute(null);
+        navigation.navigate(route);
+    };
+
+    const handleStartFresh = () => {
+        const route = pendingFamilyRoute || 'FamilyPlanner';
+        setPendingFamilyRoute(null);
+        clearFamilyDraftKeys();
+        navigation.navigate(route, { freshStart: Date.now() });
+    };
+
+    const handleCancelModal = () => {
+        setPendingFamilyRoute(null);
     };
 
     return (
@@ -189,6 +224,38 @@ export default function ModeSelectScreen({ navigation }) {
                 )}
 
             </ScrollView>
+
+            <Modal
+                transparent
+                visible={!!pendingFamilyRoute}
+                animationType="fade"
+                onRequestClose={handleCancelModal}
+            >
+                <View style={styles.modalOverlay}>
+                    <TouchableOpacity
+                        style={styles.modalBackdrop}
+                        activeOpacity={1}
+                        onPress={handleCancelModal}
+                    />
+                    <View style={styles.modalCard}>
+                        <Text style={styles.modalTitle}>Saved Family Plan Found</Text>
+                        <Text style={styles.modalBody}>
+                            Would you like to continue your existing plan or start fresh? Canceling keeps all saved progress untouched.
+                        </Text>
+                        <View style={styles.modalActions}>
+                            <TouchableOpacity style={styles.modalPrimaryBtn} onPress={handleKeepExisting} activeOpacity={0.85}>
+                                <Text style={styles.modalPrimaryBtnText}>Keep Existing</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity style={styles.modalDestructiveBtn} onPress={handleStartFresh} activeOpacity={0.85}>
+                                <Text style={styles.modalDestructiveBtnText}>Start Fresh</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity style={styles.modalCancelBtn} onPress={handleCancelModal} activeOpacity={0.75}>
+                                <Text style={styles.modalCancelBtnText}>Cancel</Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </View>
+            </Modal>
         </View>
     );
 }
@@ -301,6 +368,76 @@ const styles = StyleSheet.create({
         marginTop: Spacing.lg,
         marginBottom: Spacing.sm,
         lineHeight: 16,
+    },
+
+    // ── Saved Plan Confirmation Modal ─────────────────────────────────────────
+    modalOverlay: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: Spacing.lg,
+    },
+    modalBackdrop: {
+        ...StyleSheet.absoluteFillObject,
+        backgroundColor: 'rgba(26,46,15,0.52)',
+    },
+    modalCard: {
+        width: '100%',
+        maxWidth: 380,
+        backgroundColor: '#FDFBF7',
+        borderRadius: Radius.lg,
+        padding: Spacing.xl,
+        gap: Spacing.md,
+        borderWidth: 1,
+        borderColor: 'rgba(45,79,30,0.14)',
+        ...Shadows.card,
+    },
+    modalTitle: {
+        fontSize: Typography.lg,
+        fontWeight: Typography.bold,
+        color: Colors.primaryGreen,
+    },
+    modalBody: {
+        fontSize: Typography.sm,
+        color: '#5A6454',
+        lineHeight: 20,
+    },
+    modalActions: {
+        gap: Spacing.sm,
+        marginTop: Spacing.xs,
+    },
+    modalPrimaryBtn: {
+        backgroundColor: Colors.primaryGreen,
+        borderRadius: Radius.md,
+        paddingVertical: 12,
+        alignItems: 'center',
+    },
+    modalPrimaryBtnText: {
+        color: Colors.cream,
+        fontSize: Typography.sm,
+        fontWeight: Typography.bold,
+    },
+    modalDestructiveBtn: {
+        backgroundColor: '#FDF2EC',
+        borderWidth: 1,
+        borderColor: '#994000',
+        borderRadius: Radius.md,
+        paddingVertical: 12,
+        alignItems: 'center',
+    },
+    modalDestructiveBtnText: {
+        color: '#994000',
+        fontSize: Typography.sm,
+        fontWeight: Typography.bold,
+    },
+    modalCancelBtn: {
+        paddingVertical: 10,
+        alignItems: 'center',
+    },
+    modalCancelBtnText: {
+        color: '#5A6454',
+        fontSize: Typography.sm,
+        fontWeight: Typography.semiBold,
     },
 
     // ── DEV ONLY — remove before launch ──────────────────────────────────────

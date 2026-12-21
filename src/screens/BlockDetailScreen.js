@@ -265,7 +265,50 @@ const CropDetailModal = ({
     ];
 
     return (
-        <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+        <Modal
+            visible={visible}
+            transparent
+            animationType="slide"
+            onRequestClose={() => (pendingCrop ? setPendingCrop(null) : onClose?.())}
+        >
+            {pendingCrop ? (
+                <View style={modStyles.modalContainer}>
+                    <TouchableOpacity style={modStyles.backdrop} activeOpacity={1} onPress={() => setPendingCrop(null)} />
+                    <View style={[modStyles.sheet, { minHeight: 0, paddingBottom: 24, paddingHorizontal: 20 }]}>
+                        <Text style={[modStyles.titleRow, { textAlign: 'center', marginTop: 10 }]}>
+                            What bed % should {pendingCrop?.name} fill?
+                        </Text>
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 20, gap: 10 }}>
+                            {[
+                                { value: 0.25, label: '¼' },
+                                { value: 0.5,  label: '½' },
+                                { value: 0.75, label: '¾' },
+                                { value: 1.0,  label: 'Full' },
+                            ].map(f => (
+                                <TouchableOpacity
+                                    key={f.value}
+                                    style={{ flex: 1, paddingVertical: 14, backgroundColor: '#F4F5F0', borderRadius: 8, borderWidth: 1, borderColor: '#D7D6CB', alignItems: 'center' }}
+                                    onPress={() => {
+                                        const c = pendingCrop;
+                                        setPendingCrop(null);
+                                        onPickCrop?.({
+                                            crop_id: c.id,
+                                            crop_name: c.name,
+                                            coverage: f.value,
+                                            start_date: null, end_date: null,
+                                        });
+                                    }}
+                                >
+                                    <Text style={{ fontSize: 16, fontWeight: '800', color: '#1B3B1A' }}>{f.label}</Text>
+                                </TouchableOpacity>
+                            ))}
+                        </View>
+                        <TouchableOpacity style={{ marginTop: 20, paddingVertical: 12, alignItems: 'center' }} onPress={() => setPendingCrop(null)}>
+                            <Text style={{ fontSize: 15, fontWeight: '600', color: '#5A6454' }}>Cancel</Text>
+                        </TouchableOpacity>
+                    </View>
+                </View>
+            ) : (
             <View style={modStyles.modalContainer}>
                 <TouchableOpacity style={modStyles.backdrop} activeOpacity={1} onPress={onClose} />
                 <View style={modStyles.sheet}>
@@ -438,50 +481,7 @@ const CropDetailModal = ({
                     </TouchableOpacity>
                 </View>
             </View>
-
-            {/* Contextual Coverage Picker Modal */}
-            <Modal
-                visible={!!pendingCrop}
-                transparent
-                animationType="fade"
-                onRequestClose={() => setPendingCrop(null)}
-            >
-                <View style={modStyles.modalContainer}>
-                    <View style={[modStyles.sheet, { minHeight: 0, paddingBottom: 24, paddingHorizontal: 20 }]}>
-                        <Text style={[modStyles.titleRow, { textAlign: 'center', marginTop: 10 }]}>
-                            What bed % should {pendingCrop?.name} fill?
-                        </Text>
-                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 20, gap: 10 }}>
-                            {[
-                                { value: 0.25, label: '¼' },
-                                { value: 0.5,  label: '½' },
-                                { value: 0.75, label: '¾' },
-                                { value: 1.0,  label: 'Full' },
-                            ].map(f => (
-                                <TouchableOpacity
-                                    key={f.value}
-                                    style={{ flex: 1, paddingVertical: 14, backgroundColor: '#F4F5F0', borderRadius: 8, borderWidth: 1, borderColor: '#D7D6CB', alignItems: 'center' }}
-                                    onPress={() => {
-                                        const c = pendingCrop;
-                                        setPendingCrop(null);
-                                        onPickCrop?.({
-                                            crop_id: c.id,
-                                            crop_name: c.name,
-                                            coverage: f.value,
-                                            start_date: null, end_date: null,
-                                        });
-                                    }}
-                                >
-                                    <Text style={{ fontSize: 16, fontWeight: '800', color: '#1B3B1A' }}>{f.label}</Text>
-                                </TouchableOpacity>
-                            ))}
-                        </View>
-                        <TouchableOpacity style={{ marginTop: 20, paddingVertical: 12, alignItems: 'center' }} onPress={() => setPendingCrop(null)}>
-                            <Text style={{ fontSize: 15, fontWeight: '600', color: '#9CA3AF' }}>Cancel</Text>
-                        </TouchableOpacity>
-                    </View>
-                </View>
-            </Modal>
+            )}
         </Modal>
     );
 };

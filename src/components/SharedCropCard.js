@@ -146,7 +146,7 @@ export default function SharedCropCard({
                     )}
                     {crop.season === 'cool' && (
                         <View style={[styles.seasonPill, styles.seasonPillCool]}>
-                            <Text style={styles.seasonPillText}>❌️ Cool</Text>
+                            <Text style={styles.seasonPillText}>❄️ Cool</Text>
                         </View>
                     )}
                     {crop.season === 'warm' && (

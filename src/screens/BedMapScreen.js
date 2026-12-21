@@ -15,8 +15,9 @@ import {
 import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
 import CROP_IMAGES from '../data/cropImages';
 import { getCropsForWindow } from '../services/database';
-import { loadRotationHistory } from '../services/persistence';
+import { loadRotationHistory, loadBlockBeds, saveBlockBeds, saveBedSuccessions } from '../services/persistence';
 import { getSuccessionCandidatesRanked } from '../services/successionEngine';
+import { resolveCropId } from '../services/cropCatalog';
 import BedNoteModal from '../components/BedNoteModal';
 import HomeLogoButton from '../components/HomeLogoButton';
 
@@ -171,7 +172,34 @@ const CropCard = ({ crop, selected, onPress, onDragStart }) => {
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 export default function BedMapScreen({ navigation, route }) {
-    const { farmProfile, bedSuccessions: initialSuccessions = {}, frostFreeDays = 170, selectedCropIds = [] } = route?.params ?? {};
+    const {
+        farmProfile,
+        bedSuccessions: initialSuccessions = {},
+        frostFreeDays = 170,
+        selectedCropIds = [],
+        planId = null,
+        block = null,
+    } = route?.params ?? {};
+
+    // Persist durably to block-bed storage (preserving shelterType) or 8-bed workspace storage
+    const persistBedMap = useCallback((nextSuccessions) => {
+        if (block?.id) {
+            const existing = loadBlockBeds(block.id) || {};
+            const blockFormat = {};
+            const allBedKeys = new Set([...Object.keys(existing), ...Object.keys(nextSuccessions || {})]);
+            for (const bedKey of allBedKeys) {
+                const prevBed = existing[bedKey];
+                const shelterType = (prevBed && !Array.isArray(prevBed) && prevBed.shelterType) ? prevBed.shelterType : 'none';
+                const succs = Object.prototype.hasOwnProperty.call(nextSuccessions || {}, bedKey)
+                    ? (nextSuccessions[bedKey] ?? [])
+                    : (Array.isArray(prevBed) ? prevBed : (prevBed?.successions ?? []));
+                blockFormat[bedKey] = { successions: succs, shelterType };
+            }
+            saveBlockBeds(block.id, blockFormat);
+        } else {
+            saveBedSuccessions(nextSuccessions ?? {});
+        }
+    }, [block?.id]);
 
     const [noteBed, setNoteBed] = useState(null); // null = modal closed
 
@@ -247,8 +275,9 @@ export default function BedMapScreen({ navigation, route }) {
         flashStatus(`"${crop.name}" selected — tap a bed to plant it`);
     }, []);
 
-    const handleBedPress = useCallback(async (bedNum) => {
-        if (!selectedCrop) {
+    const handleBedPress = useCallback(async (bedNum, cropOverride = null) => {
+        const cropToPlant = cropOverride ?? selectedCrop;
+        if (!cropToPlant) {
             flashStatus('Tap a crop card first, then tap a bed');
             return;
         }
@@ -261,18 +290,19 @@ export default function BedMapScreen({ navigation, route }) {
         // Rotation enforcement happens cross-season via saveSeasonSnapshot
 
         try {
-            // Get a dated succession candidate from the engine
+            // Get a dated succession candidate for the EXACT requested crop ID
             const candidates = await getSuccessionCandidatesRanked(
                 { successions: currentSuccessions },
                 farmProfile ?? { frost_free_days: frostFreeDays },
-                { maxResults: 20 }
+                { maxResults: 20, forceIncludeCropId: cropToPlant.id }
             );
 
-            // Find the matching crop in candidates
-            const best = candidates.find(c => c.crop?.id === selectedCrop.id) ?? candidates[0];
+            // STRICT exact crop match — NEVER substitute candidates[0] for a missing/ineligible crop
+            const targetId = resolveCropId(cropToPlant.id);
+            const best = candidates.find(c => resolveCropId(c.crop?.id) === targetId);
 
-            if (!best?.fits) {
-                flashStatus(`${selectedCrop.name} doesn't fit — not enough days left in Bed ${bedNum}`);
+            if (!best || !best.fits) {
+                flashStatus(`${cropToPlant.name} doesn't fit — not enough days left in Bed ${bedNum}`);
                 setPlantingBed(null);
                 return;
             }
@@ -291,12 +321,14 @@ export default function BedMapScreen({ navigation, route }) {
                 succession_slot: currentSuccessions.length + 1,
             };
 
-            setBedSuccessions(prev => ({
-                ...prev,
-                [bedNum]: [...(prev[bedNum] ?? []), newSlot],
-            }));
+            const nextState = {
+                ...bedSuccessions,
+                [bedNum]: [...(bedSuccessions[bedNum] ?? []), newSlot],
+            };
+            setBedSuccessions(nextState);
+            persistBedMap(nextState);
             setHasChanges(true);
-            flashStatus(`✓ ${selectedCrop.name} planted in Bed ${bedNum}`);
+            flashStatus(`✓ ${cropToPlant.name} planted in Bed ${bedNum}`);
             setSelectedCrop(null);
 
         } catch (err) {
@@ -305,28 +337,38 @@ export default function BedMapScreen({ navigation, route }) {
         } finally {
             setPlantingBed(null);
         }
-    }, [selectedCrop, bedSuccessions, farmProfile, frostFreeDays]);
+    }, [selectedCrop, bedSuccessions, farmProfile, frostFreeDays, persistBedMap]);
 
-    // Web HTML5 drop handler
+    // Web HTML5 drop handler — passes crop directly to avoid stale state closure
     const handleDrop = useCallback(async (bedNum, cropId) => {
-        const crop = availableCrops.find(c => c.id === cropId);
+        const canonicalId = resolveCropId(cropId);
+        const crop = availableCrops.find(c => resolveCropId(c.id) === canonicalId);
         if (crop) {
             setSelectedCrop(crop);
-            await handleBedPress(bedNum);
+            await handleBedPress(bedNum, crop);
         }
     }, [availableCrops, handleBedPress]);
 
     const handleSaveAndBack = useCallback(() => {
+        persistBedMap(bedSuccessions);
+        if (block?.id && navigation.canGoBack()) {
+            navigation.goBack();
+            return;
+        }
         navigation.navigate('FarmDesigner', {
             farmProfile,
+            planId,
+            bedSuccessions,
         });
-    }, [bedSuccessions, farmProfile, navigation, route]);
+    }, [bedSuccessions, farmProfile, planId, block?.id, navigation, persistBedMap]);
 
     const handleClearBed = useCallback((bedNum) => {
-        setBedSuccessions(prev => ({ ...prev, [bedNum]: [] }));
+        const nextState = { ...bedSuccessions, [bedNum]: [] };
+        setBedSuccessions(nextState);
+        persistBedMap(nextState);
         setHasChanges(true);
         flashStatus(`Bed ${bedNum} cleared`);
-    }, []);
+    }, [bedSuccessions, persistBedMap]);
 
     const beds = Array.from({ length: 8 }, (_, i) => i + 1);
 

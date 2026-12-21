@@ -62,7 +62,7 @@ export default function SuccessScreen({ route, navigation }) {
                     <Text style={styles.featureItem}>✓ Unlimited family size</Text>
                     <Text style={styles.featureItem}>✓ Unlimited crops</Text>
                     <Text style={styles.featureItem}>
-                        ✓ {tierName === 'Premium' ? 'Unlimited acreage' : '¼ acre limit'}
+                        ✓ {tierName === 'Beta' || tierName === 'Premium' ? 'Unlimited acreage' : '¼ acre limit'}
                     </Text>
                 </View>
 

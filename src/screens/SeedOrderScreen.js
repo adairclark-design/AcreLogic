@@ -405,7 +405,7 @@ const SeedCard = ({ item, precomputedVendors }) => {
                 {item.plantingDays && item.plantingDays.length > 0 && (
                     <View style={styles.cardBreakdownWrapper}>
                         <Text style={styles.cardSectionTitle}>PLANTING DATES</Text>
-                        {item.plantingDays
+                        {[...item.plantingDays]
                             .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''))
                             .map((pd, i) => (
                                 <View key={i} style={styles.cardBreakdownRow}>
@@ -659,7 +659,7 @@ export default function SeedOrderScreen({ navigation, route }) {
                 </View>
                 <View style={styles.summaryChip}>
                     <Text style={styles.summaryChipNum}>
-                        {seedList.filter(s => s.seedType === 'DS').length}DS / {seedList.filter(s => s.seedType !== 'DS').length}TP
+                        {seedList.filter(s => s.seedType === 'DS').length} DS / {seedList.filter(s => s.seedType !== 'DS').length} TP
                     </Text>
                     <Text style={styles.summaryChipLabel}>Direct / Transplant</Text>
                 </View>
@@ -691,7 +691,7 @@ export default function SeedOrderScreen({ navigation, route }) {
                     <NeedSoonBanner urgentItems={urgentItems} />
 
                     <Text style={styles.sectionHint}>
-                        Crops grouped by purchase month. Tap a row to see the planting-day breakdown and per-bed split.
+                        Crops grouped by purchase month with planting-day breakdowns and per-bed splits.
                     </Text>
 
                     {waves.map((wave, waveIdx) => (

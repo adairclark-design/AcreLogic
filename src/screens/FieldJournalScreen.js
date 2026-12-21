@@ -132,8 +132,39 @@ export default function FieldJournalScreen({ navigation, route }) {
             return 'ALL';
         });
 
+        // Consume one-shot navigation prefill params (e.g. from Dashboard / Bed view)
+        const initialText = route?.params?.initialText;
+        const initialBedTag = route?.params?.initialBedTag;
+        if (initialText || initialBedTag) {
+            if (initialText) {
+                setNewText(String(initialText));
+                setEntryType('note');
+                setShowForm(true);
+                Animated.spring(formAnim, { toValue: 1, tension: 60, friction: 11, useNativeDriver: true }).start();
+            }
+            if (initialBedTag && typeof initialBedTag === 'string') {
+                const parts = initialBedTag.split(' - ');
+                if (parts.length === 2) {
+                    const matchedBlock = loadedBlocks.find(b => b.name === parts[0]);
+                    if (matchedBlock) {
+                        setActiveBlockId(matchedBlock.id);
+                        if (parts[1] === 'General') {
+                            setActiveBedNum('General');
+                        } else if (parts[1].startsWith('Bed ')) {
+                            const bedN = parseInt(parts[1].replace('Bed ', ''), 10);
+                            if (Number.isFinite(bedN)) setActiveBedNum(bedN);
+                        }
+                    }
+                } else if (initialBedTag.startsWith('Bed ')) {
+                    const bedN = parseInt(initialBedTag.replace('Bed ', ''), 10);
+                    if (Number.isFinite(bedN)) setActiveBedNum(bedN);
+                }
+            }
+            navigation?.setParams?.({ initialText: undefined, initialBedTag: undefined });
+        }
+
         Animated.timing(fadeAnim, { toValue: 1, duration: 350, useNativeDriver: true }).start();
-    }, []));
+    }, [route?.params?.planId, route?.params?.initialText, route?.params?.initialBedTag, navigation]));
 
     const activeBlock = blocks.find(b => b.id === activeBlockId) || null;
     const currentBlockName = activeBlock?.name || 'Legacy Workspace';

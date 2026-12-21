@@ -30,7 +30,14 @@ import { fetchFarmProfile } from '../services/climateService';
 import UpgradeModal from '../components/UpgradeModal';
 import CROP_IMAGES from '../data/cropImages';
 import CategorySidebar from '../components/CategorySidebar';
+import { MEGA_CATEGORIES } from '../components/MegaMenuBar';
 import { exportFamilyPlan } from '../services/planExporter';
+
+const FLOWER_CATEGORY = MEGA_CATEGORIES.find(cat => cat.label === 'Flowers');
+const FLOWER_FILTER_LABELS = new Set([
+    'Flowers',
+    ...(FLOWER_CATEGORY?.subcategories?.map(s => s.label) ?? []),
+]);
 import SharedCropCard from '../components/SharedCropCard';
 import ActionCalendar from '../components/ActionCalendar';
 import SeedShoppingList from '../components/SeedShoppingList';
@@ -154,7 +161,9 @@ function SettingsBar({ gardenProfile, onProfileFetched, familySize, onAdjustFami
 
                 {/* Crop count */}
                 <Text style={styles.settingsCropCount}>
-                    {selectedCount}/{limits.maxCropsSelected} crops
+                    {Number.isFinite(limits.maxCropsSelected)
+                        ? `${selectedCount}/${limits.maxCropsSelected} crops`
+                        : `${selectedCount} selected`}
                 </Text>
             </View>
 
@@ -487,7 +496,7 @@ function getPlanColumns(viewportWidth) {
 }
 
 // ─── Main Screen ─────────────────────────────────────────────────────────────
-export default function FamilyPlannerScreen({ navigation }) {
+export default function FamilyPlannerScreen({ navigation, route }) {
     const GAP = Spacing.sm; // 8px
     const { width } = useWindowDimensions();
     const isDesktop = width >= 1024;
@@ -577,6 +586,23 @@ export default function FamilyPlannerScreen({ navigation }) {
     const gridRef  = useRef(null);  // grid container for web DOM ref
     const slideAnim = useRef(new Animated.Value(0)).current;
 
+    // Reset React state when ModeSelect explicitly launches a fresh plan
+    const freshStartToken = route?.params?.freshStart;
+    useEffect(() => {
+        if (!freshStartToken) return;
+        setStep(0);
+        setPlanResult(null);
+        setSelectedIds(new Set());
+        setExcludedCropIds(new Set());
+        setFamilySize(2);
+        setGardenProfile(null);
+        setCoveragePct(100);
+        setFilterObj({ fn: () => true });
+        setActiveFilterLabel('All');
+        setSearchQuery('');
+        navigation?.setParams?.({ freshStart: undefined });
+    }, [freshStartToken]);
+
     // ── Persist selections on every change ────────────────────────────────
     useEffect(() => {
         try {
@@ -655,8 +681,10 @@ export default function FamilyPlannerScreen({ navigation }) {
     // CSS grid injection removed — we now use Flex+Wrap via ScrollView
     const limits = LIMITS[activeTier] ?? LIMITS[TIER.FREE];
 
+    const isFlowerFilterActive = FLOWER_FILTER_LABELS.has(activeFilterLabel);
     const filteredCrops = PLANTABLE_CROPS
         .filter(filterObj.fn)
+        .filter(c => isFlowerFilterActive || c.category !== 'Flower' || selectedIds.has(c.id))
         .filter(c => !searchQuery.trim() || c.name.toLowerCase().includes(searchQuery.toLowerCase()) || (c.variety ?? '').toLowerCase().includes(searchQuery.toLowerCase()))
         .sort((a, b) => {
             try {

@@ -264,7 +264,7 @@ function StampPanel({ widthFt, setWidthFt, lengthFt, setLengthFt, orientation, s
                 </Text>
             </TouchableOpacity>
 
-            <Text style={{ color: 'rgba(255,255,255,0.45)', fontSize: 10, marginTop: 4 }}>Esc to exit stamp mode</Text>
+            <Text style={{ color: '#5A6454', fontSize: 10, marginTop: 4 }}>Esc to exit stamp mode</Text>
 
             {lastStampName ? (
                 <View style={styles.stampLastBadge}>
@@ -400,7 +400,7 @@ function DrawingPanel({ sqFt, bedLengthFt, setBedLengthFt, bedWidthFt, setBedWid
 
             {isDraftBlock && !isSavedBlock && (
                 <View style={{ gap: 6, marginTop: 12 }}>
-                    <Text style={{ fontSize: 13, color: Colors.textMuted, marginBottom: 4, fontWeight: '500' }}>
+                    <Text style={{ fontSize: 13, color: Colors.mutedText, marginBottom: 4, fontWeight: '500' }}>
                         What are the preferred bed dimensions, path width and bed orientation for the block?
                     </Text>
                     <TouchableOpacity style={styles.drawCreateBtn} onPress={onCreateBlock}>
@@ -4506,8 +4506,8 @@ const styles = StyleSheet.create({
     drawCheckRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 5, gap: 6 },
     drawCheckBox: { fontSize: 14, color: Colors.darkText },
     drawCheckLabel: { fontSize: 12, color: Colors.darkText, flex: 1 },
-    drawZIndexRow: { flexDirection: 'column', gap: 6, paddingVertical: 6, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.1)', marginTop: 4 },
-    drawZIndexLink: { fontSize: 11, color: '#81C784', textDecorationLine: 'underline' },
+    drawZIndexRow: { flexDirection: 'column', gap: 6, paddingVertical: 6, borderTopWidth: 1, borderTopColor: 'rgba(45,79,30,0.16)', marginTop: 4 },
+    drawZIndexLink: { fontSize: 11, color: '#2D4F1E', textDecorationLine: 'underline' },
 
 
     undoRedoBtn: {

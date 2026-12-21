@@ -10,7 +10,7 @@
     "build:web": "expo export --platform web",
     "build:pwa": "npm_config_cache=/tmp/npm-cache npx expo export -c -p web && rm -rf dist/crops && cp -r public/crops dist/crops && node scripts/pwa-inject.js",
     "build:cloudflare": "npm run build:pwa",
-    "test": "node tests/wave1_stabilization.test.mjs && node tests/wave2_data_and_migrations.test.mjs && node tests/wave3_images_integrity.test.mjs && node tests/wave3_reverse_revenue.test.mjs && node tests/wave3_satellite_geometry.test.mjs && node tests/wave4_revenue_ui.test.mjs && node tests/phase0_1_stabilization.test.mjs && node tests/phase2_persistence_calendar.test.mjs && node tests/phase3_agronomic_units.test.mjs",
+    "test": "node tests/wave1_stabilization.test.mjs && node tests/wave2_data_and_migrations.test.mjs && node tests/wave3_images_integrity.test.mjs && node tests/wave3_reverse_revenue.test.mjs && node tests/wave3_satellite_geometry.test.mjs && node tests/wave4_revenue_ui.test.mjs && node tests/phase0_1_stabilization.test.mjs && node tests/phase2_persistence_calendar.test.mjs && node tests/phase3_agronomic_units.test.mjs && node tests/wave0_correctness_ui.test.mjs",
     "pwa:inject": "node scripts/pwa-inject.js",
     "deploy": "npm run build:pwa && NODE_OPTIONS=--dns-result-order=ipv4first npx wrangler pages deploy dist --project-name acrelogic-preview",
     "wrangler:login": "wrangler login"

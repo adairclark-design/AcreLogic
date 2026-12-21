@@ -210,9 +210,6 @@ export default function FarmDesignerScreen({ navigation, route }) {
                                 </View>
                             </View>
                             <View style={styles.headerButtons}>
-                                <TouchableOpacity style={styles.resetBtn} activeOpacity={0.7} onPress={() => {}}>
-                                    <Text style={styles.resetBtnText}>⟲ Reset</Text>
-                                </TouchableOpacity>
                                 <TouchableOpacity
                                     style={styles.addSatBtn}
                                     onPress={() => navigation.navigate('FarmSatellite', { farmProfile, planId })}
@@ -238,6 +235,23 @@ export default function FarmDesignerScreen({ navigation, route }) {
                                     <Text style={styles.emptyIcon}>🌱</Text>
                                     <Text style={styles.emptyTitle}>No blocks yet</Text>
                                     <Text style={styles.emptySubtitle}>Divide your farm into named blocks to start planning.</Text>
+                                    <View style={styles.emptyActionsRow}>
+                                        <TouchableOpacity
+                                            style={styles.newBlockBtn}
+                                            onPress={() => navigation.navigate('BlockSetupWizard', { farmProfile, planId })}
+                                            activeOpacity={0.9}
+                                        >
+                                            <Text style={styles.newBlockBtnText}>+ New Block</Text>
+                                        </TouchableOpacity>
+                                        <TouchableOpacity
+                                            style={styles.addSatBtn}
+                                            onPress={() => navigation.navigate('FarmSatellite', { farmProfile, planId })}
+                                            activeOpacity={0.8}
+                                        >
+                                            <Text style={styles.addSatBtnIcon}>🛰️</Text>
+                                            <Text style={styles.addSatBtnText}>Add Blocks via Satellite</Text>
+                                        </TouchableOpacity>
+                                    </View>
                                 </View>
                             ) : (
                                 blocks.map(b => (
@@ -269,11 +283,6 @@ export default function FarmDesignerScreen({ navigation, route }) {
                     </View>
                 </View>
             </ScrollView>
-
-            {/* Tools FAB */}
-            <TouchableOpacity style={styles.fabBtn} activeOpacity={0.9}>
-                <Text style={styles.fabBtnText}>🛠 Tools</Text>
-            </TouchableOpacity>
 
             {/* ── Context Menu Modal ─────────────────────────────────────── */}
             <Modal
@@ -574,8 +583,9 @@ const styles = StyleSheet.create({
     renameActions: { flexDirection: 'row', gap: 8 },
 
     // ── Empty State ───────────────────────────────────────────
-    emptyView: { alignItems: 'center', paddingVertical: 60, paddingHorizontal: 32, width: '100%' },
+    emptyView: { alignItems: 'center', paddingVertical: 60, paddingHorizontal: 32, width: '100%', gap: 10 },
     emptyIcon: { fontSize: 52 },
     emptyTitle: { fontSize: Typography.xl, fontWeight: '800', color: Colors.primaryGreen },
     emptySubtitle: { fontSize: Typography.sm, color: Colors.mutedText, textAlign: 'center' },
+    emptyActionsRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12, marginTop: 8 },
 });

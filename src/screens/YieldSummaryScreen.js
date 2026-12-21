@@ -284,6 +284,8 @@ export default function YieldSummaryScreen({ navigation, route }) {
                     </View>
 
                     {/* ── Per-Bed Breakdown ────────────────────────────────────────────── */}
+                    {Object.entries(yieldData?.byBed ?? {}).some(([, list]) => list.length > 0) && (
+                        <>
                     <SectionHeader title="Harvest Plan by Bed" subtitle="All succession yields calculated" />
                     <View style={isLargeScreen ? styles.gridWrapRow : undefined}>
                         {Object.entries(yieldData?.byBed ?? {})
@@ -333,6 +335,8 @@ export default function YieldSummaryScreen({ navigation, route }) {
                                 );
                             })}
                     </View>
+                        </>
+                    )}
 
                     {/* ── Export ───────────────────────────────────────────────── */}
                     <SectionHeader title="Export Farm Documentation" subtitle="Generate files directly to device" />
@@ -372,7 +376,7 @@ const ExportButton = ({ icon, label, subtitle, onPress, disabled, primary, isLar
         <Text style={styles.exportBtnIcon}>{icon}</Text>
         <View style={styles.exportBtnText}>
             <Text style={[styles.exportBtnLabel, primary && styles.exportBtnLabelPrimary]}>{label}</Text>
-            <Text style={styles.exportBtnSubtitle}>{subtitle}</Text>
+            <Text style={[styles.exportBtnSubtitle, primary && styles.exportBtnSubtitlePrimary]}>{subtitle}</Text>
         </View>
         {!isLargeScreen && <Text style={[styles.exportBtnArrow, primary && styles.exportBtnArrowPrimary]}>›</Text>}
     </TouchableOpacity>
@@ -393,7 +397,7 @@ const styles = StyleSheet.create({
     headerActionText: { fontSize: 18 },
     loadingContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.md },
     loadingText: { fontSize: Typography.sm, color: Colors.mutedText },
-    scrollContent: { padding: Spacing.lg, gap: Spacing.sm, paddingBottom: 48 },
+    scrollContent: { padding: Spacing.lg, gap: Spacing.sm, paddingBottom: 96 },
 
     flexFull: { flex: 1, width: '100%' },
     gridWrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md, paddingBottom: Spacing.md },
@@ -459,6 +463,7 @@ const styles = StyleSheet.create({
     exportBtnLabel: { fontSize: Typography.sm, fontWeight: Typography.bold, color: Colors.primaryGreen },
     exportBtnLabelPrimary: { color: Colors.cream },
     exportBtnSubtitle: { fontSize: Typography.xs, color: Colors.mutedText },
+    exportBtnSubtitlePrimary: { color: 'rgba(245,245,220,0.82)' },
     exportBtnArrow: { fontSize: 24, color: Colors.mutedText },
     exportBtnArrowPrimary: { color: 'rgba(255,255,255,0.5)' },
     exportingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.sm, padding: Spacing.md },

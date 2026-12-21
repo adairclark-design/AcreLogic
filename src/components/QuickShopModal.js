@@ -22,7 +22,7 @@ export default function QuickShopModal({ visible, cropName, priceData, onClose }
         // Build affiliate cart URL for this single crop
         const url = buildCartUrl(vendor, [priceData.cropId]);
         if (Platform.OS === 'web') {
-            window.open(url, '_blank');
+            window.open(url, '_blank', 'noopener,noreferrer');
         } else {
             Linking.openURL(url);
         }
@@ -189,5 +189,11 @@ const styles = StyleSheet.create({
         color: Colors.mutedText,
         fontSize: Typography.md,
         fontWeight: Typography.semiBold,
+    },
+    disclaimerText: {
+        fontSize: 11,
+        color: Colors.mutedText,
+        textAlign: 'center',
+        marginTop: 8,
     },
 });

@@ -190,7 +190,7 @@ export default function YieldForecast({ crops, gardenProfile }) {
             {/* ── Yield chip grid: 10-across ── */}
             <View style={styles.section}>
                 <Text style={styles.sectionTitle}>Yield by Crop</Text>
-                <Text style={styles.sectionSub}>Tap to see retail value · sorted by projected harvest</Text>
+                <Text style={styles.sectionSub}>Estimated retail value · sorted by projected harvest</Text>
                 <View style={styles.yChipGrid}>
                     {sortedByYield.map(c => (
                         <YieldChip

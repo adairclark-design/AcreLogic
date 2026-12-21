@@ -129,7 +129,7 @@ function rotationChipStyle(priorCrops, currentSuccessions) {
 }
 
 // ─── Bed Component (with Gantt timeline) ─────────────────────────────────────
-const BedRow = ({ bedNumber, successions, onPress, seasonStart, seasonEnd, firstFrostDate, priorCrops, shelterType, bedLengthFt }) => {
+const BedRow = ({ bedNumber, successions, onPress, onLongPress, seasonStart, seasonEnd, firstFrostDate, priorCrops, shelterType, bedLengthFt }) => {
     const hasSuccessions = successions?.length > 0;
     const seasonDays = seasonStart && seasonEnd ? daysBetween(seasonStart, seasonEnd) : 0;
     const showGantt = hasSuccessions && seasonDays > 10 &&
@@ -4502,7 +4502,7 @@ const styles = StyleSheet.create({
     strategyCardLabel: { fontSize: Typography.sm, fontWeight: '800', color: Colors.primaryGreen },
     strategyCardLabelActive: { color: Colors.primaryGreen },
     strategyCardDesc: { fontSize: Typography.xs, color: Colors.mutedText, lineHeight: 16 },
-    strategyCardDescActive: { color: Colors.primaryGreen, opacity: 0.8 },
+    strategyCardDescActive: { color: '#1A2E0F' },
     strategySelectedBadge: { backgroundColor: Colors.primaryGreen, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
     strategySelectedBadgeText: { fontSize: 11, color: Colors.cream, fontWeight: '800' },
     strategyBar: { flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', gap: 1 },
@@ -4515,30 +4515,30 @@ const styles = StyleSheet.create({
     // ── Auto-Fill crop filters ─────────────────────────────────────────────────
     filterSection: {
         marginTop: Spacing.sm, paddingTop: Spacing.sm,
-        borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.25)',
+        borderTopWidth: 1, borderTopColor: 'rgba(45,79,30,0.18)',
     },
     filterSectionLabel: {
-        fontSize: 9, fontWeight: '800', color: 'rgba(255,255,255,0.7)',
+        fontSize: 9, fontWeight: '800', color: '#1A2E0F',
         textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 6,
     },
     filterGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
     filterChip: {
         flexDirection: 'row', alignItems: 'center', gap: 4,
         paddingVertical: 5, paddingHorizontal: 8, borderRadius: Radius.sm,
-        backgroundColor: 'rgba(255,255,255,0.12)',
-        borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)',
+        backgroundColor: 'rgba(45,79,30,0.06)',
+        borderWidth: 1, borderColor: 'rgba(45,79,30,0.2)',
     },
-    filterChipOn: { backgroundColor: 'rgba(255,255,255,0.22)', borderColor: 'rgba(255,255,255,0.5)' },
+    filterChipOn: { backgroundColor: '#E1EFE0', borderColor: Colors.primaryGreen },
     filterChipEmoji: { fontSize: 11 },
-    filterChipLabel: { fontSize: 10, fontWeight: '700', color: 'rgba(255,255,255,0.6)' },
-    filterChipLabelOn: { color: Colors.cream },
+    filterChipLabel: { fontSize: 10, fontWeight: '700', color: '#5A6454' },
+    filterChipLabelOn: { color: '#1A2E0F' },
     filterChipBadge: {
         width: 16, height: 16, borderRadius: 8,
-        backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center',
+        backgroundColor: 'rgba(45,79,30,0.12)', alignItems: 'center', justifyContent: 'center',
     },
-    filterChipBadgeOn: { backgroundColor: Colors.warmTan },
-    filterChipBadgeText: { fontSize: 8, fontWeight: '900', color: 'rgba(255,255,255,0.5)' },
-    filterChipBadgeTextOn: { color: Colors.primaryGreen },
+    filterChipBadgeOn: { backgroundColor: Colors.primaryGreen },
+    filterChipBadgeText: { fontSize: 8, fontWeight: '900', color: '#5A6454' },
+    filterChipBadgeTextOn: { color: Colors.cream },
 
     drawerScrim: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.48)', zIndex: 10 },
     drawer: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: Colors.cardBg, borderTopLeftRadius: Radius.xl, borderTopRightRadius: Radius.xl, maxHeight: height * 0.75, zIndex: 11, paddingBottom: 32 },

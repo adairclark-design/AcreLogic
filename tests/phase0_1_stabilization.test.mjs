@@ -156,9 +156,10 @@ await test('Phase 1D: BedWorkspace, FamilyPlanner, ModeSelect, FarmPlanList, Vis
     assert.ok(fp.includes('Array.isArray(parsed.supported)'));
 
     const ms = read('src/screens/ModeSelectScreen.js');
-    assert.ok(/\bAlert\b/.test(ms.slice(0, 800)), 'ModeSelectScreen must import Alert');
-    assert.ok(ms.includes("localStorage.getItem('acrelogic_family_planner_planResult')"));
-    assert.ok(ms.includes("Alert.alert('Start Fresh Plan?'"));
+    assert.ok(/\bModal\b/.test(ms.slice(0, 800)), 'ModeSelectScreen must use 3-choice Modal');
+    assert.ok(ms.includes('hasSavedFamilyDraft()'), 'ModeSelectScreen must detect partial and completed family drafts');
+    assert.ok(ms.includes('Keep Existing') && ms.includes('Start Fresh') && ms.includes('Cancel'), 'ModeSelectScreen modal must offer Keep Existing, Start Fresh, and Cancel');
+    assert.ok(ms.includes("freshStart: Date.now()"), 'ModeSelectScreen Start Fresh must pass freshStart token');
 
     const fpl = read('src/screens/FarmPlanListScreen.js');
     assert.ok(/\bAlert\b/.test(fpl.slice(0, 800)), 'FarmPlanListScreen must import Alert');
