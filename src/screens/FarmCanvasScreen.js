@@ -146,6 +146,15 @@ function KonvaCanvas({ blocks, onBlockMove, onBlockClick, canvasW, canvasH }) {
 // ─── Pure HTML5 Canvas implementation (more reliable in Expo Web) ──────────────
 function FarmCanvas({ blocks, onBlockMove, onBlockClick, width, height }) {
     const canvasRef = useRef(null);
+    const blocksRef = useRef(blocks);
+    const onBlockMoveRef = useRef(onBlockMove);
+    const onBlockClickRef = useRef(onBlockClick);
+    blocksRef.current = blocks;
+    onBlockMoveRef.current = onBlockMove;
+    onBlockClickRef.current = onBlockClick;
+
+    const dpr = Platform.OS === 'web' && typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1;
+
     const stateRef = useRef({
         positions: {},      // blockId → { x, y }
         scale: 1,           // uniform scale factor (set from dynamicScale)
@@ -154,6 +163,7 @@ function FarmCanvas({ blocks, onBlockMove, onBlockClick, width, height }) {
         zoom: 1,
         panning: false,
         panStart: null,
+        pinch: null,        // { startDist, startZoom, startMid, startPan }
     });
     const [, forceRender] = useState(0);
 
@@ -206,6 +216,7 @@ function FarmCanvas({ blocks, onBlockMove, onBlockClick, width, height }) {
         const st = stateRef.current;
         const { zoom, pan } = st;
 
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, width, height);
 
         // Background
@@ -319,7 +330,7 @@ function FarmCanvas({ blocks, onBlockMove, onBlockClick, width, height }) {
         // Compass rose (fixed, top-right)
         ctx.restore();
         drawCompass(ctx, width - 50, 50, 30);
-    }, [blocks, width, height]);
+    }, [blocks, width, height, dpr]);
 
     useEffect(() => { redraw(); }, [blocks, redraw]);
 
@@ -365,13 +376,14 @@ function FarmCanvas({ blocks, onBlockMove, onBlockClick, width, height }) {
     }
 
     // ── Hit test ──────────────────────────────────────────────────────────────
-    function hitTest(canvasX, canvasY) {
+    const hitTest = useCallback((canvasX, canvasY) => {
         const st = stateRef.current;
+        const list = blocksRef.current;
         const wx = (canvasX - st.pan.x) / st.zoom;
         const wy = (canvasY - st.pan.y) / st.zoom;
         // Iterate in reverse so top-most block wins
-        for (let i = blocks.length - 1; i >= 0; i--) {
-            const block = blocks[i];
+        for (let i = list.length - 1; i >= 0; i--) {
+            const block = list[i];
             const pos = st.positions[block.id];
             if (!pos) continue;
             const { w, h } = blockPixelSize(block, st.scale); // same scale as render
@@ -380,19 +392,24 @@ function FarmCanvas({ blocks, onBlockMove, onBlockClick, width, height }) {
             }
         }
         return null;
-    }
+    }, []);
 
-    // ── Pointer events ────────────────────────────────────────────────────────
-    const getXY = (e) => {
+    // ── Pointer helpers ───────────────────────────────────────────────────────
+    const getClientXY = (src) => {
         const rect = canvasRef.current.getBoundingClientRect();
-        if (e.touches) {
-            return { x: e.touches[0].clientX - rect.left, y: e.touches[0].clientY - rect.top };
-        }
-        return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+        return { x: src.clientX - rect.left, y: src.clientY - rect.top };
     };
 
-    const onPointerDown = (e) => {
-        const { x, y } = getXY(e);
+    const getTouchMetrics = (t0, t1) => {
+        const p0 = getClientXY(t0);
+        const p1 = getClientXY(t1);
+        return {
+            dist: Math.hypot(p1.x - p0.x, p1.y - p0.y),
+            mid: { x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2 },
+        };
+    };
+
+    const startSinglePointer = useCallback((x, y) => {
         const st = stateRef.current;
         const block = hitTest(x, y);
         if (block) {
@@ -402,11 +419,9 @@ function FarmCanvas({ blocks, onBlockMove, onBlockClick, width, height }) {
             st.panning = true;
             st.panStart = { x: x - st.pan.x, y: y - st.pan.y };
         }
-        e.preventDefault();
-    };
+    }, [hitTest]);
 
-    const onPointerMove = (e) => {
-        const { x, y } = getXY(e);
+    const moveSinglePointer = useCallback((x, y) => {
         const st = stateRef.current;
         if (st.dragging) {
             const dx = (x - st.dragging.startX) / st.zoom;
@@ -421,43 +436,135 @@ function FarmCanvas({ blocks, onBlockMove, onBlockClick, width, height }) {
             st.pan = { x: x - st.panStart.x, y: y - st.panStart.y };
             redraw();
         }
-        e.preventDefault();
-    };
+    }, [redraw]);
 
-    const onPointerUp = (e) => {
+    const endSinglePointer = useCallback(() => {
         const st = stateRef.current;
         if (st.dragging) {
             const { blockId, moved } = st.dragging;
             if (!moved) {
-                // Click — navigate to detail
-                const block = blocks.find(b => b.id === blockId);
-                if (block) onBlockClick(block);
+                const block = blocksRef.current.find(b => b.id === blockId);
+                if (block) onBlockClickRef.current(block);
             } else {
-                // Snap + save
                 const pos = st.positions[blockId];
                 const snapped = { x: snap(pos.x), y: snap(pos.y) };
                 st.positions[blockId] = snapped;
-                onBlockMove(blockId, snapped);
+                onBlockMoveRef.current(blockId, snapped);
                 redraw();
             }
             st.dragging = null;
         }
         st.panning = false;
         st.panStart = null;
-    };
+    }, [redraw]);
 
-    const onWheel = (e) => {
-        const st = stateRef.current;
-        const { x, y } = getXY(e);
-        const factor = e.deltaY > 0 ? 0.9 : 1.1;
-        const newZoom = Math.min(3, Math.max(0.3, st.zoom * factor));
-        // Zoom toward cursor
-        st.pan.x = x - (x - st.pan.x) * (newZoom / st.zoom);
-        st.pan.y = y - (y - st.pan.y) * (newZoom / st.zoom);
-        st.zoom = newZoom;
-        redraw();
+    const onMouseDown = (e) => {
+        const { x, y } = getClientXY(e);
+        startSinglePointer(x, y);
         e.preventDefault();
     };
+
+    const onMouseMove = (e) => {
+        const { x, y } = getClientXY(e);
+        moveSinglePointer(x, y);
+        e.preventDefault();
+    };
+
+    const onMouseUp = () => {
+        endSinglePointer();
+    };
+
+    // Attach native non-passive touch & wheel listeners (avoids passive listener console errors)
+    useEffect(() => {
+        if (Platform.OS !== 'web') return;
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+
+        const handleTouchStart = (e) => {
+            const st = stateRef.current;
+            if (e.touches.length === 2) {
+                e.preventDefault();
+                st.dragging = null;
+                st.panning = false;
+                st.panStart = null;
+                const { dist, mid } = getTouchMetrics(e.touches[0], e.touches[1]);
+                st.pinch = {
+                    startDist: dist,
+                    startZoom: st.zoom,
+                    startMid: mid,
+                    startPan: { ...st.pan },
+                };
+            } else if (e.touches.length === 1) {
+                e.preventDefault();
+                st.pinch = null;
+                const { x, y } = getClientXY(e.touches[0]);
+                startSinglePointer(x, y);
+            }
+        };
+
+        const handleTouchMove = (e) => {
+            const st = stateRef.current;
+            if (e.touches.length === 2 && st.pinch && st.pinch.startDist > 0) {
+                e.preventDefault();
+                const { dist, mid } = getTouchMetrics(e.touches[0], e.touches[1]);
+                const newZoom = Math.min(3, Math.max(0.3, st.pinch.startZoom * (dist / st.pinch.startDist)));
+                const wx = (st.pinch.startMid.x - st.pinch.startPan.x) / st.pinch.startZoom;
+                const wy = (st.pinch.startMid.y - st.pinch.startPan.y) / st.pinch.startZoom;
+                st.zoom = newZoom;
+                st.pan.x = mid.x - wx * newZoom;
+                st.pan.y = mid.y - wy * newZoom;
+                redraw();
+            } else if (e.touches.length === 1) {
+                e.preventDefault();
+                const { x, y } = getClientXY(e.touches[0]);
+                moveSinglePointer(x, y);
+            }
+        };
+
+        const handleTouchEnd = (e) => {
+            const st = stateRef.current;
+            if (e.touches.length === 1 && st.pinch) {
+                // Transitioned from 2-finger pinch down to 1 finger: continue panning smoothly
+                st.pinch = null;
+                const { x, y } = getClientXY(e.touches[0]);
+                st.panning = true;
+                st.panStart = { x: x - st.pan.x, y: y - st.pan.y };
+                return;
+            }
+            if (e.touches.length < 2) {
+                st.pinch = null;
+            }
+            if (e.touches.length === 0) {
+                endSinglePointer();
+            }
+        };
+
+        const handleWheel = (e) => {
+            e.preventDefault();
+            const st = stateRef.current;
+            const { x, y } = getClientXY(e);
+            const factor = e.deltaY > 0 ? 0.9 : 1.1;
+            const newZoom = Math.min(3, Math.max(0.3, st.zoom * factor));
+            st.pan.x = x - (x - st.pan.x) * (newZoom / st.zoom);
+            st.pan.y = y - (y - st.pan.y) * (newZoom / st.zoom);
+            st.zoom = newZoom;
+            redraw();
+        };
+
+        canvas.addEventListener('touchstart', handleTouchStart, { passive: false });
+        canvas.addEventListener('touchmove', handleTouchMove, { passive: false });
+        canvas.addEventListener('touchend', handleTouchEnd, { passive: false });
+        canvas.addEventListener('touchcancel', handleTouchEnd, { passive: false });
+        canvas.addEventListener('wheel', handleWheel, { passive: false });
+
+        return () => {
+            canvas.removeEventListener('touchstart', handleTouchStart);
+            canvas.removeEventListener('touchmove', handleTouchMove);
+            canvas.removeEventListener('touchend', handleTouchEnd);
+            canvas.removeEventListener('touchcancel', handleTouchEnd);
+            canvas.removeEventListener('wheel', handleWheel);
+        };
+    }, [startSinglePointer, moveSinglePointer, endSinglePointer, redraw]);
 
     // Zoom reset
     const resetView = () => {
@@ -480,17 +587,13 @@ function FarmCanvas({ blocks, onBlockMove, onBlockClick, width, height }) {
         <View style={{ flex: 1 }}>
             <canvas
                 ref={canvasRef}
-                width={width}
-                height={height}
-                style={{ display: 'block', cursor: 'grab', touchAction: 'none' }}
-                onMouseDown={onPointerDown}
-                onMouseMove={onPointerMove}
-                onMouseUp={onPointerUp}
-                onMouseLeave={onPointerUp}
-                onTouchStart={onPointerDown}
-                onTouchMove={onPointerMove}
-                onTouchEnd={onPointerUp}
-                onWheel={onWheel}
+                width={Math.max(1, Math.round(width * dpr))}
+                height={Math.max(1, Math.round(height * dpr))}
+                style={{ display: 'block', width: `${width}px`, height: `${height}px`, cursor: 'grab', touchAction: 'none' }}
+                onMouseDown={onMouseDown}
+                onMouseMove={onMouseMove}
+                onMouseUp={onMouseUp}
+                onMouseLeave={onMouseUp}
             />
             {/* Toolbar */}
             <View style={styles.toolbar}>
@@ -498,7 +601,7 @@ function FarmCanvas({ blocks, onBlockMove, onBlockClick, width, height }) {
                     <BotanicalIcon name="rotate-ccw" size={14} color={Colors.cream} />
                     <Text style={styles.toolBtnText}>Reset</Text>
                 </TouchableOpacity>
-                <Text style={styles.toolHint}>Drag blocks to arrange • scroll to zoom • click block to open</Text>
+                <Text style={styles.toolHint}>Drag blocks • pinch or scroll to zoom • tap block to open</Text>
             </View>
         </View>
     );
@@ -508,7 +611,7 @@ function FarmCanvas({ blocks, onBlockMove, onBlockClick, width, height }) {
 export default function FarmCanvasScreen({ navigation, route }) {
     const farmProfile = route?.params?.farmProfile ?? null;
     const [blocks, setBlocks] = useState([]);
-    const [dimensions, setDimensions] = useState({ w: 800, h: 600 });
+    const [dimensions, setDimensions] = useState(null);
 
     const planId = route?.params?.planId;
 
@@ -532,7 +635,9 @@ export default function FarmCanvasScreen({ navigation, route }) {
 
     const onLayout = (e) => {
         const { width, height } = e.nativeEvent.layout;
-        setDimensions({ w: width, h: height });
+        if (width > 0 && height > 0) {
+            setDimensions({ w: width, h: height });
+        }
     };
 
     return (
@@ -581,13 +686,15 @@ export default function FarmCanvasScreen({ navigation, route }) {
                 </View>
             ) : (
                 <View style={{ flex: 1 }} onLayout={onLayout}>
-                    <FarmCanvas
-                        blocks={blocks}
-                        onBlockMove={handleMoveSave}
-                        onBlockClick={handleBlockClick}
-                        width={dimensions.w}
-                        height={dimensions.h}
-                    />
+                    {dimensions && dimensions.w > 0 && dimensions.h > 0 ? (
+                        <FarmCanvas
+                            blocks={blocks}
+                            onBlockMove={handleMoveSave}
+                            onBlockClick={handleBlockClick}
+                            width={dimensions.w}
+                            height={dimensions.h}
+                        />
+                    ) : null}
                 </View>
             )}
         </View>
@@ -609,7 +716,7 @@ const styles = StyleSheet.create({
     addBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(245,245,220,0.16)', paddingVertical: 7, paddingHorizontal: 14, borderRadius: Radius.full, borderWidth: 1, borderColor: 'rgba(245,245,220,0.28)' },
     addBtnText: { color: Colors.cream, fontFamily: FontFamily.sansSemiBold, fontSize: Typography.xs },
 
-    legend: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: Spacing.lg, paddingVertical: 8, backgroundColor: Colors.inset, borderBottomWidth: 1, borderBottomColor: Colors.borderDecorative },
+    legend: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 4, paddingHorizontal: Spacing.lg, paddingVertical: 8, backgroundColor: Colors.inset, borderBottomWidth: 1, borderBottomColor: Colors.borderDecorative },
     legendText: { fontFamily: FontFamily.sansSemiBold, fontSize: Typography.xs, color: Colors.primaryGreen, fontVariant: ['tabular-nums'] },
     legendHint: { fontFamily: FontFamily.sansRegular, fontSize: 11, color: Colors.textSecondary, fontStyle: 'italic' },
 

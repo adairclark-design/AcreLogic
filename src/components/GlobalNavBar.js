@@ -43,11 +43,21 @@ export default function GlobalNavBar({ navigation, farmProfile, planId, activeRo
     const insets = useSafeAreaInsets();
     const [menuOpen, setMenuOpen] = useState(false);
 
+    const isPhone = width < 768;
     const isCompact = width < 1180;
     const isNarrowDesktop = width < 1320;
     const resolvedActive = ACTIVE_ROUTE_ALIASES[activeRoute] ?? activeRoute;
     const isOverviewActive = activeRoute === 'Dashboard';
+    const isGardenHealthActive = activeRoute === 'GardenHealth';
+    const isSatelliteActive = activeRoute === 'FarmSatellite';
+    const activeLabel =
+        isOverviewActive ? 'Overview' :
+        isGardenHealthActive ? 'Garden Health' :
+        isSatelliteActive ? 'Satellite Map' :
+        (NAV_TABS.find((t) => t.route === resolvedActive)?.label ?? 'Menu');
     const topPad = Platform.OS === 'web' ? Math.max(12, insets.top) : Math.max(44, insets.top);
+    const padLeft = isCompact ? Math.max(10, insets.left) : Math.max(Spacing.xl, insets.left);
+    const padRight = isCompact ? Math.max(10, insets.right) : Math.max(Spacing.xl, insets.right);
 
     const navigateTo = (name) => {
         setMenuOpen(false);
@@ -80,11 +90,24 @@ export default function GlobalNavBar({ navigation, farmProfile, planId, activeRo
         );
     });
 
+    const getTabIcon = (route) => {
+        switch (route) {
+            case 'FarmDesigner': return 'layout';
+            case 'VegetableGrid': return 'feather';
+            case 'SeedOrder': return 'shopping-bag';
+            case 'CropCalendar': return 'calendar';
+            case 'FieldJournal': return 'book-open';
+            case 'YieldSummary': return 'bar-chart-2';
+            case 'RevenuePlanner': return 'dollar-sign';
+            default: return 'circle';
+        }
+    };
+
     return (
         <View
             style={[
                 styles.topNavContainer,
-                { paddingTop: topPad },
+                { paddingTop: topPad, paddingLeft: padLeft, paddingRight: padRight },
                 isCompact && styles.topNavCompact,
             ]}
         >
@@ -100,7 +123,7 @@ export default function GlobalNavBar({ navigation, farmProfile, planId, activeRo
                 }}
                 accessibilityRole="button"
                 accessibilityLabel="Go back"
-                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
             >
                 <BotanicalIcon name="chevron-left" size={22} color={Colors.cream} />
             </TouchableOpacity>
@@ -135,7 +158,21 @@ export default function GlobalNavBar({ navigation, farmProfile, planId, activeRo
             )}
 
             {/* Responsive nav links */}
-            {isCompact ? (
+            {isPhone ? (
+                <View style={styles.phoneRouteWrap}>
+                    <TouchableOpacity
+                        style={styles.phoneRoutePill}
+                        onPress={() => setMenuOpen(true)}
+                        activeOpacity={0.78}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Current section: ${activeLabel}. Open navigation menu`}
+                        accessibilityState={{ expanded: menuOpen }}
+                    >
+                        <Text style={styles.phoneRouteText} numberOfLines={1}>{activeLabel}</Text>
+                        <BotanicalIcon name="chevron-down" size={14} color={Colors.cream} />
+                    </TouchableOpacity>
+                </View>
+            ) : isCompact ? (
                 <ScrollView
                     horizontal
                     showsHorizontalScrollIndicator={false}
@@ -178,7 +215,7 @@ export default function GlobalNavBar({ navigation, farmProfile, planId, activeRo
                 </View>
             ) : (
                 <View style={styles.utilitiesRow}>
-                    {rightAction ? rightAction : null}
+                    {!isPhone && rightAction ? rightAction : null}
                     <TouchableOpacity
                         style={styles.iconBtn}
                         onPress={() => setMenuOpen(true)}
@@ -192,7 +229,7 @@ export default function GlobalNavBar({ navigation, farmProfile, planId, activeRo
                 </View>
             )}
 
-            {/* Compact overflow menu */}
+            {/* Compact / Phone overflow route menu */}
             <Modal
                 transparent
                 visible={menuOpen}
@@ -206,36 +243,69 @@ export default function GlobalNavBar({ navigation, farmProfile, planId, activeRo
                     accessibilityLabel="Close menu"
                 >
                     <View
-                        style={[styles.menuCard, { top: topPad + 48 }]}
+                        style={[
+                            styles.menuCard,
+                            { top: topPad + 52, right: Math.max(12, insets.right) },
+                        ]}
                         onStartShouldSetResponder={() => true}
                     >
-                        <TouchableOpacity
-                            style={styles.menuItem}
-                            onPress={() => navigateTo('Dashboard')}
-                            accessibilityRole="menuitem"
+                        <ScrollView
+                            style={styles.menuScroll}
+                            showsVerticalScrollIndicator={false}
+                            bounces={false}
                         >
-                            <BotanicalIcon name="grid" size={16} color={Colors.primaryGreen} />
-                            <Text style={styles.menuItemText}>Overview Dashboard</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                            style={styles.menuItem}
-                            onPress={() => navigateTo('FarmSatellite')}
-                            accessibilityRole="menuitem"
-                        >
-                            <BotanicalIcon name="map" size={16} color={Colors.primaryGreen} />
-                            <Text style={styles.menuItemText}>Satellite Map</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                            style={[styles.menuItem, styles.menuItemLast]}
-                            onPress={() => {
-                                setMenuOpen(false);
-                                Linking.openURL('https://tally.so/r/68WBDA');
-                            }}
-                            accessibilityRole="menuitem"
-                        >
-                            <BotanicalIcon name="message-square" size={16} color={Colors.primaryGreen} />
-                            <Text style={styles.menuItemText}>Beta Feedback</Text>
-                        </TouchableOpacity>
+                            <TouchableOpacity
+                                style={[styles.menuItem, isOverviewActive && styles.menuItemActive]}
+                                onPress={() => navigateTo('Dashboard')}
+                                accessibilityRole="menuitem"
+                            >
+                                <BotanicalIcon name="grid" size={16} color={Colors.primaryGreen} />
+                                <Text style={[styles.menuItemText, isOverviewActive && styles.menuItemTextActive]}>Overview Dashboard</Text>
+                            </TouchableOpacity>
+
+                            {NAV_TABS.map((tab) => {
+                                const isActive = tab.route === resolvedActive && !isOverviewActive && !isGardenHealthActive && !isSatelliteActive;
+                                return (
+                                    <TouchableOpacity
+                                        key={tab.route}
+                                        style={[styles.menuItem, isActive && styles.menuItemActive]}
+                                        onPress={() => navigateTo(tab.route)}
+                                        accessibilityRole="menuitem"
+                                    >
+                                        <BotanicalIcon name={getTabIcon(tab.route)} size={16} color={Colors.primaryGreen} />
+                                        <Text style={[styles.menuItemText, isActive && styles.menuItemTextActive]}>{tab.label}</Text>
+                                    </TouchableOpacity>
+                                );
+                            })}
+
+                            <TouchableOpacity
+                                style={[styles.menuItem, isGardenHealthActive && styles.menuItemActive]}
+                                onPress={() => navigateTo('GardenHealth')}
+                                accessibilityRole="menuitem"
+                            >
+                                <BotanicalIcon name="heart" size={16} color={Colors.primaryGreen} />
+                                <Text style={[styles.menuItemText, isGardenHealthActive && styles.menuItemTextActive]}>Garden Health</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                style={[styles.menuItem, isSatelliteActive && styles.menuItemActive]}
+                                onPress={() => navigateTo('FarmSatellite')}
+                                accessibilityRole="menuitem"
+                            >
+                                <BotanicalIcon name="map" size={16} color={Colors.primaryGreen} />
+                                <Text style={[styles.menuItemText, isSatelliteActive && styles.menuItemTextActive]}>Satellite Map</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                style={[styles.menuItem, styles.menuItemLast]}
+                                onPress={() => {
+                                    setMenuOpen(false);
+                                    Linking.openURL('https://tally.so/r/68WBDA');
+                                }}
+                                accessibilityRole="menuitem"
+                            >
+                                <BotanicalIcon name="message-square" size={16} color={Colors.primaryGreen} />
+                                <Text style={styles.menuItemText}>Beta Feedback</Text>
+                            </TouchableOpacity>
+                        </ScrollView>
                     </View>
                 </TouchableOpacity>
             </Modal>
@@ -260,11 +330,37 @@ const styles = StyleSheet.create({
         gap: 6,
     },
     iconBtn: {
-        width: 36,
-        height: 36,
-        borderRadius: 18,
+        width: 44,
+        height: 44,
+        borderRadius: 22,
         alignItems: 'center',
         justifyContent: 'center',
+    },
+    phoneRouteWrap: {
+        flex: 1,
+        minWidth: 0,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: 4,
+    },
+    phoneRoutePill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        maxWidth: '100%',
+        minHeight: 38,
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: Radius.full,
+        backgroundColor: 'rgba(245,245,220,0.14)',
+        borderWidth: 1,
+        borderColor: 'rgba(245,245,220,0.22)',
+    },
+    phoneRouteText: {
+        fontFamily: FontFamily.sansSemiBold,
+        fontSize: 13,
+        color: Colors.cream,
+        flexShrink: 1,
     },
     overviewBtn: {
         flexDirection: 'row',
@@ -357,22 +453,32 @@ const styles = StyleSheet.create({
     menuCard: {
         position: 'absolute',
         right: 12,
-        minWidth: 210,
+        minWidth: 220,
+        maxWidth: '88%',
+        maxHeight: '75%',
         backgroundColor: Colors.surface,
         borderRadius: Radius.md,
         borderWidth: 1,
         borderColor: Colors.borderDecorative,
         paddingVertical: 6,
+        overflow: 'hidden',
         ...Elevation.lifted,
+    },
+    menuScroll: {
+        flexGrow: 0,
     },
     menuItem: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 10,
+        minHeight: 46,
         paddingHorizontal: 16,
-        paddingVertical: 12,
+        paddingVertical: 11,
         borderBottomWidth: 1,
         borderBottomColor: Colors.borderDecorative,
+    },
+    menuItemActive: {
+        backgroundColor: Colors.selectedBg,
     },
     menuItemLast: {
         borderBottomWidth: 0,
@@ -381,5 +487,9 @@ const styles = StyleSheet.create({
         fontFamily: FontFamily.sansSemiBold,
         fontSize: 14,
         color: Colors.textPrimary,
+    },
+    menuItemTextActive: {
+        fontFamily: FontFamily.sansBold,
+        color: Colors.primaryGreen,
     },
 });

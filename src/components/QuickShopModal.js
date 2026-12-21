@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Modal, Linking, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Modal, Linking, Platform, ScrollView } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors, Elevation, FontFamily, Radius, Spacing, TypeScale } from '../theme';
 import { BotanicalIcon } from './ui';
 import { buildCartUrl } from '../services/seedCostOptimizer';
@@ -17,6 +18,7 @@ const VENDOR_NAMES = {
 };
 
 export default function QuickShopModal({ visible, cropName, priceData, onClose }) {
+    const insets = useSafeAreaInsets();
     if (!visible || !priceData) return null;
 
     const handleBuy = (vendor) => {
@@ -38,62 +40,76 @@ export default function QuickShopModal({ visible, cropName, priceData, onClose }
         >
             <View style={styles.overlay}>
                 <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose} />
-                <View style={styles.panel}>
+                <View
+                    style={[
+                        styles.panel,
+                        {
+                            paddingBottom: Math.max(insets.bottom + 16, Platform.OS === 'web' ? 32 : 40),
+                            paddingLeft: Math.max(Spacing.xl, insets.left),
+                            paddingRight: Math.max(Spacing.xl, insets.right),
+                        },
+                    ]}
+                >
                     <View style={styles.dragHandle} />
+                    <ScrollView
+                        style={styles.panelScroll}
+                        contentContainerStyle={styles.panelScrollContent}
+                        showsVerticalScrollIndicator={false}
+                    >
+                        <View style={styles.titleRow}>
+                            <BotanicalIcon name="shopping-bag" size={20} color={Colors.primaryGreen} />
+                            <Text style={styles.title}>Shop {cropName} Seeds</Text>
+                        </View>
+                        <Text style={styles.subtitle}>Direct vendor links open securely in a new tab.</Text>
 
-                    <View style={styles.titleRow}>
-                        <BotanicalIcon name="shopping-bag" size={20} color={Colors.primaryGreen} />
-                        <Text style={styles.title}>Shop {cropName} Seeds</Text>
-                    </View>
-                    <Text style={styles.subtitle}>Direct vendor links open securely in a new tab.</Text>
+                        <View style={styles.vendorList}>
+                            {['Johnnys', 'BakerCreek', 'Territorial'].map(vendor => {
+                                const vData = priceData.vendors[vendor];
+                                if (!vData) return null;
 
-                    <View style={styles.vendorList}>
-                        {['Johnnys', 'BakerCreek', 'Territorial'].map(vendor => {
-                            const vData = priceData.vendors[vendor];
-                            if (!vData) return null;
+                                const isOOS = !vData.stock;
+                                const hasPrice = vData.price > 0;
 
-                            const isOOS = !vData.stock;
-                            const hasPrice = vData.price > 0;
+                                return (
+                                    <View key={vendor} style={styles.vendorRow}>
+                                        <View style={styles.vendorInfo}>
+                                            <View style={[styles.vendorDot, { backgroundColor: VENDOR_COLORS[vendor] }]} />
+                                            <Text style={styles.vendorName}>{VENDOR_NAMES[vendor]}</Text>
+                                        </View>
 
-                            return (
-                                <View key={vendor} style={styles.vendorRow}>
-                                    <View style={styles.vendorInfo}>
-                                        <View style={[styles.vendorDot, { backgroundColor: VENDOR_COLORS[vendor] }]} />
-                                        <Text style={styles.vendorName}>{VENDOR_NAMES[vendor]}</Text>
+                                        <View style={styles.vendorAction}>
+                                            {!hasPrice ? (
+                                                <Text style={styles.oosText}>Unavailable</Text>
+                                            ) : isOOS ? (
+                                                <Text style={styles.oosText}>Out of Stock</Text>
+                                            ) : (
+                                                <TouchableOpacity
+                                                    style={[styles.buyBtn, { backgroundColor: VENDOR_COLORS[vendor] }]}
+                                                    onPress={() => handleBuy(vendor)}
+                                                    activeOpacity={0.85}
+                                                >
+                                                    <Text style={[
+                                                        styles.buyBtnText,
+                                                        vendor === 'Johnnys' && { color: Colors.textPrimary },
+                                                    ]}>
+                                                        Buy ~${vData.price.toFixed(2)}
+                                                    </Text>
+                                                </TouchableOpacity>
+                                            )}
+                                        </View>
                                     </View>
+                                );
+                            })}
+                        </View>
 
-                                    <View style={styles.vendorAction}>
-                                        {!hasPrice ? (
-                                            <Text style={styles.oosText}>Unavailable</Text>
-                                        ) : isOOS ? (
-                                            <Text style={styles.oosText}>Out of Stock</Text>
-                                        ) : (
-                                            <TouchableOpacity
-                                                style={[styles.buyBtn, { backgroundColor: VENDOR_COLORS[vendor] }]}
-                                                onPress={() => handleBuy(vendor)}
-                                                activeOpacity={0.85}
-                                            >
-                                                <Text style={[
-                                                    styles.buyBtnText,
-                                                    vendor === 'Johnnys' && { color: Colors.textPrimary },
-                                                ]}>
-                                                    Buy ~${vData.price.toFixed(2)}
-                                                </Text>
-                                            </TouchableOpacity>
-                                        )}
-                                    </View>
-                                </View>
-                            );
-                        })}
-                    </View>
+                        <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
+                            <Text style={styles.closeBtnText}>Cancel</Text>
+                        </TouchableOpacity>
 
-                    <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
-                        <Text style={styles.closeBtnText}>Cancel</Text>
-                    </TouchableOpacity>
-
-                    <Text style={styles.disclaimerText}>
-                        * Prices shown are approximate categorical market averages.
-                    </Text>
+                        <Text style={styles.disclaimerText}>
+                            * Prices shown are approximate categorical market averages.
+                        </Text>
+                    </ScrollView>
                 </View>
             </View>
         </Modal>
@@ -113,12 +129,19 @@ const styles = StyleSheet.create({
         backgroundColor: Colors.surface,
         borderTopLeftRadius: Radius.xl,
         borderTopRightRadius: Radius.xl,
-        padding: Spacing.xl,
-        paddingBottom: Platform.OS === 'web' ? 40 : 60,
+        paddingTop: Spacing.lg,
+        maxHeight: Platform.OS === 'web' ? '90dvh' : '90%',
         alignItems: 'center',
         borderTopWidth: 1,
         borderColor: Colors.borderDecorative,
         ...Elevation.modal,
+    },
+    panelScroll: {
+        width: '100%',
+    },
+    panelScrollContent: {
+        alignItems: 'center',
+        paddingBottom: Spacing.xs,
     },
     dragHandle: {
         width: 40,

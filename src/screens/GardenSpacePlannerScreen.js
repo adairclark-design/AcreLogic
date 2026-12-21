@@ -12,7 +12,7 @@ import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import {
     View, Text, StyleSheet, TouchableOpacity, ScrollView,
     TextInput, Image as RNImage, Switch, Animated,
-    Platform, Alert, ActivityIndicator, Linking,
+    Platform, Alert, ActivityIndicator, Linking, useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
@@ -213,19 +213,20 @@ function FactRow({ icon, label, value, highlight }) {
 }
 
 // ─── Labelled number input ────────────────────────────────────────────────────
-function DimInput({ label, hint, value, onChangeText, suffix = 'ft', keyboardType = 'decimal-pad' }) {
+function DimInput({ label, hint, value, onChangeText, suffix = 'ft', keyboardType = 'decimal-pad', stacked = false }) {
     return (
-        <View style={styles.dimRow}>
-            <View style={styles.dimLabel}>
+        <View style={[styles.dimRow, stacked && styles.dimRowStacked]}>
+            <View style={[styles.dimLabel, stacked && styles.dimLabelStacked]}>
                 <Text style={styles.dimLabelText}>{label}</Text>
                 {hint ? <Text style={styles.dimHint}>{hint}</Text> : null}
             </View>
-            <View style={styles.dimField}>
+            <View style={[styles.dimField, stacked && styles.dimFieldStacked]}>
                 <TextInput
-                    style={styles.dimInput}
+                    style={[styles.dimInput, stacked && styles.dimInputStacked]}
                     value={value}
                     onChangeText={onChangeText}
                     keyboardType={keyboardType}
+                    inputMode="decimal"
                     placeholder="0"
                     placeholderTextColor={Colors.textSecondary}
                     selectTextOnFocus
@@ -250,10 +251,19 @@ function StatTile({ icon, label, value, sub, wide }) {
     );
 }
 
+const BACKYARD_PRESETS = [
+    { label: '4×8 ft', length: '8', width: '4' },
+    { label: '10×20 ft', length: '20', width: '10' },
+    { label: '20×40 ft', length: '40', width: '20' },
+];
+
 // ─── Main Screen ─────────────────────────────────────────────────────────────
-export default function GardenSpacePlannerScreen({ navigation }) {
+export default function GardenSpacePlannerScreen({ navigation, route }) {
     const insets = useSafeAreaInsets();
     const reducedMotion = useReducedMotion();
+    const { width } = useWindowDimensions();
+    const isNarrowHeader = width < 520;
+    const isCompactChrome = width < 600;
 
     // ── Step state ────────────────────────────────────────────────────────────
     const [step, setStep] = useState(0);   // 0 Location | 1 Dimensions | 2 Results | 3 Crops
@@ -285,6 +295,7 @@ export default function GardenSpacePlannerScreen({ navigation }) {
     const [planResult, setPlanResult]   = useState(null);
     const [showReport, setShowReport]   = useState(false);
     const [viewMode, setViewMode]       = useState('cards');
+    const [showStep3Settings, setShowStep3Settings] = useState(false);
 
     // ── Upgrade modal ─────────────────────────────────────────────────────────
     const [upgradeVisible, setUpgradeVisible]   = useState(false);
@@ -298,16 +309,19 @@ export default function GardenSpacePlannerScreen({ navigation }) {
     const [resolvedProfile, setResolvedProfile] = useState(null);
     const [gardenFarmProfile, setGardenFarmProfile] = useState(null);
 
-    // Reset to Step 0 every time the screen gains focus
+    // Reset to Step 0 only when explicitly launched with freshStart param
+    const freshStartToken = route?.params?.freshStart;
     useFocusEffect(
         useCallback(() => {
+            if (!freshStartToken) return;
             setStep(0);
             setSpaceResult(null);
             setSoilResult(null);
             setPlanResult(null);
             setShowReport(false);
             setDimError(null);
-        }, [])
+            navigation?.setParams?.({ freshStart: undefined });
+        }, [freshStartToken, navigation])
     );
 
     useEffect(() => {
@@ -514,10 +528,10 @@ export default function GardenSpacePlannerScreen({ navigation }) {
     };
 
     const HEADINGS = {
-        0: { step: 'PLAN MY GARDEN', title: 'Your Location' },
-        1: { step: 'STEP 1 OF 3', title: 'Your Garden Space' },
-        2: { step: 'STEP 2 OF 3', title: 'Space Results' },
-        3: { step: 'STEP 3 OF 3', title: showReport ? 'Your Planting Plan' : 'Crops & Family' },
+        0: { step: 'STEP 1 OF 4', title: 'Your Location' },
+        1: { step: 'STEP 2 OF 4', title: 'Your Garden Space' },
+        2: { step: 'STEP 3 OF 4', title: 'Space Results' },
+        3: { step: 'STEP 4 OF 4', title: showReport ? 'Your Planting Plan' : 'Crops & Family' },
     };
 
     const areaSqFt = (parseFloat(lengthFt) || 0) * (parseFloat(widthFt) || 0);
@@ -525,7 +539,7 @@ export default function GardenSpacePlannerScreen({ navigation }) {
     return (
         <View style={styles.container}>
             {/* ── Header ── */}
-            <View style={[styles.header, { paddingTop: Math.max(insets.top, 14) + Spacing.sm }]}>
+            <View style={[styles.header, { paddingTop: Math.max(insets.top, 14) + Spacing.sm, flexWrap: 'wrap' }]}>
                 <TouchableOpacity
                     style={styles.backBtn}
                     onPress={handleBack}
@@ -536,22 +550,46 @@ export default function GardenSpacePlannerScreen({ navigation }) {
                     <BotanicalIcon name="chevron-left" size={22} color={Colors.cream} />
                 </TouchableOpacity>
                 <HomeLogoButton navigation={navigation} />
-                <View style={{ flex: 1 }}>
-                    <Text style={styles.stepLabel}>{HEADINGS[step].step}</Text>
-                    <Text style={styles.heading}>{HEADINGS[step].title}</Text>
-                </View>
-                {step === 3 && selectedIds.size > 0 && !showReport && (
-                    <View style={styles.countBadge}>
-                        <Text style={styles.countBadgeText}>{selectedIds.size}</Text>
-                    </View>
+                {isNarrowHeader ? (
+                    <>
+                        <View style={{ flex: 1 }} />
+                        {step === 3 && selectedIds.size > 0 && !showReport && (
+                            <View style={styles.countBadge}>
+                                <Text style={styles.countBadgeText}>{selectedIds.size}</Text>
+                            </View>
+                        )}
+                        <TouchableOpacity
+                            style={styles.feedbackBtn}
+                            onPress={() => Linking.openURL('https://tally.so/r/68WBDA')}
+                            activeOpacity={0.75}
+                        >
+                            <Text style={styles.feedbackBtnText}>Feedback</Text>
+                        </TouchableOpacity>
+                        <View style={{ width: '100%', paddingTop: Spacing.xs }}>
+                            <Text style={styles.stepLabel}>{HEADINGS[step].step}</Text>
+                            <Text style={styles.heading}>{HEADINGS[step].title}</Text>
+                        </View>
+                    </>
+                ) : (
+                    <>
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                            <Text style={styles.stepLabel}>{HEADINGS[step].step}</Text>
+                            <Text style={styles.heading}>{HEADINGS[step].title}</Text>
+                        </View>
+                        {step === 3 && selectedIds.size > 0 && !showReport && (
+                            <View style={styles.countBadge}>
+                                <Text style={styles.countBadgeText}>{selectedIds.size}</Text>
+                            </View>
+                        )}
+                        <TouchableOpacity
+                            style={styles.feedbackBtn}
+                            onPress={() => Linking.openURL('https://tally.so/r/68WBDA')}
+                            activeOpacity={0.75}
+                        >
+                            <Text style={styles.feedbackBtnText}>Beta Feedback</Text>
+                        </TouchableOpacity>
+                    </>
                 )}
-                <TouchableOpacity
-                    style={styles.feedbackBtn}
-                    onPress={() => Linking.openURL('https://tally.so/r/68WBDA')}
-                    activeOpacity={0.75}
-                >
-                    <Text style={styles.feedbackBtnText}>Beta Feedback</Text>
-                </TouchableOpacity>
             </View>
 
             {/* ── Progress rail ── */}
@@ -592,8 +630,31 @@ export default function GardenSpacePlannerScreen({ navigation }) {
                         <View style={styles.narrowInner}>
                             <Text style={styles.sectionTitle}>Space Dimensions</Text>
 
-                            <DimInput label="Length" hint="The longest side of your space" value={lengthFt} onChangeText={setLengthFt} />
-                            <DimInput label="Width" hint="The shorter side of your space" value={widthFt} onChangeText={setWidthFt} />
+                            <View style={styles.presetRow}>
+                                <Text style={styles.presetLabel}>Quick presets:</Text>
+                                {BACKYARD_PRESETS.map(preset => {
+                                    const active = lengthFt === preset.length && widthFt === preset.width;
+                                    return (
+                                        <TouchableOpacity
+                                            key={preset.label}
+                                            style={[styles.presetChip, active && styles.presetChipActive]}
+                                            onPress={() => {
+                                                setLengthFt(preset.length);
+                                                setWidthFt(preset.width);
+                                                setDimError(null);
+                                            }}
+                                            activeOpacity={0.8}
+                                        >
+                                            <Text style={[styles.presetChipText, active && styles.presetChipTextActive]}>
+                                                {preset.label}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                            </View>
+
+                            <DimInput label="Length" hint="The longest side of your space" value={lengthFt} onChangeText={setLengthFt} stacked={isNarrowHeader} />
+                            <DimInput label="Width" hint="The shorter side of your space" value={widthFt} onChangeText={setWidthFt} stacked={isNarrowHeader} />
 
                             {areaSqFt > 0 && (
                                 <View style={styles.areaPreview}>
@@ -630,21 +691,22 @@ export default function GardenSpacePlannerScreen({ navigation }) {
                                     value={bedHeightIn}
                                     onChangeText={setBedHeightIn}
                                     suffix="in"
+                                    stacked={isNarrowHeader}
                                 />
                             )}
 
-                            <DimInput label="Bed Length" hint="Length of each individual bed" value={bedLengthFt} onChangeText={setBedLengthFt} />
-                            <DimInput label="Bed Width" hint="4ft is standard (reachable from both sides)" value={bedWidthFt} onChangeText={setBedWidthFt} />
+                            <DimInput label="Bed Length" hint="Length of each individual bed" value={bedLengthFt} onChangeText={setBedLengthFt} stacked={isNarrowHeader} />
+                            <DimInput label="Bed Width" hint="4ft is standard (reachable from both sides)" value={bedWidthFt} onChangeText={setBedWidthFt} stacked={isNarrowHeader} />
 
                             <View style={styles.divider} />
                             <Text style={styles.sectionTitle}>Orientation</Text>
 
-                            <View style={styles.dimRow}>
-                                <View style={styles.dimLabel}>
+                            <View style={[styles.dimRow, isNarrowHeader && styles.dimRowStacked]}>
+                                <View style={[styles.dimLabel, isNarrowHeader && styles.dimLabelStacked]}>
                                     <Text style={styles.dimLabelText}>Bed Orientation</Text>
                                     <Text style={styles.dimHint}>N/S maximizes sun; E/W suits slope drainage</Text>
                                 </View>
-                                <View style={styles.segRow}>
+                                <View style={[styles.segRow, isNarrowHeader && { alignSelf: 'flex-start' }]}>
                                     {['NS', 'EW'].map(opt => {
                                         const active = orientation === opt;
                                         return (
@@ -666,7 +728,7 @@ export default function GardenSpacePlannerScreen({ navigation }) {
                             <View style={styles.divider} />
                             <Text style={styles.sectionTitle}>Pathways</Text>
 
-                            <DimInput label="Path Width" hint="Space between beds (min 2ft for comfort)" value={pathwayFt} onChangeText={setPathwayFt} />
+                            <DimInput label="Path Width" hint="Space between beds (min 2ft for comfort)" value={pathwayFt} onChangeText={setPathwayFt} stacked={isNarrowHeader} />
 
                             <View style={styles.sectionSubheader}>
                                 <Text style={styles.dimLabelText}>Access Pathways (Wheelbarrow / UTV)</Text>
@@ -712,13 +774,14 @@ export default function GardenSpacePlannerScreen({ navigation }) {
                                         hint="Shared width for all access paths"
                                         value={mainPathWidthFt}
                                         onChangeText={setMainPathWidthFt}
+                                        stacked={isNarrowHeader}
                                     />
-                                    <View style={styles.dimRow}>
-                                        <View style={styles.dimLabel}>
+                                    <View style={[styles.dimRow, isNarrowHeader && styles.dimRowStacked]}>
+                                        <View style={[styles.dimLabel, isNarrowHeader && styles.dimLabelStacked]}>
                                             <Text style={styles.dimLabelText}>Placement</Text>
                                             <Text style={styles.dimHint}>Edge = border · Even = divide space equally</Text>
                                         </View>
-                                        <View style={styles.segRow}>
+                                        <View style={[styles.segRow, isNarrowHeader && { alignSelf: 'flex-start' }]}>
                                             {[false, true].map(opt => {
                                                 const active = equidistant === opt;
                                                 return (
@@ -976,52 +1039,84 @@ export default function GardenSpacePlannerScreen({ navigation }) {
                 {/* ══════ STEP 3: CROPS ══════ */}
                 {step === 3 && !showReport && (
                     <View style={{ flex: 1 }}>
-                        <View style={styles.familyRow}>
-                            <View style={{ flex: 1 }}>
-                                <Text style={styles.familyTitle}>Family Size</Text>
-                                <Text style={styles.familyHint}>Quantities are sized to feed everyone.</Text>
-                            </View>
-                            <View style={styles.stepper}>
-                                <TouchableOpacity style={styles.stepperBtn} onPress={() => adjustFamily(-1)}>
-                                    <BotanicalIcon name="minus" size={15} color={Colors.cream} />
-                                </TouchableOpacity>
-                                <Text style={styles.stepperValue}>
-                                    {familySize >= MAX_GARDEN_FAMILY ? `${MAX_GARDEN_FAMILY}+` : familySize}
-                                </Text>
-                                <TouchableOpacity style={styles.stepperBtn} onPress={() => adjustFamily(+1)}>
-                                    <BotanicalIcon name="plus" size={15} color={Colors.cream} />
-                                </TouchableOpacity>
-                            </View>
-                        </View>
-
-                        <View style={styles.spaceReminder}>
-                            <BotanicalIcon name="grid" size={13} color={Colors.primaryGreen} />
-                            <Text style={styles.spaceReminderText}>
-                                {spaceResult?.totalBeds ?? 0} beds available in your space · you'll decide what fits where
-                            </Text>
-                        </View>
-
-                        {activeZoneLabel ? (
-                            <View style={styles.zoneBadgeStep3}>
-                                <BotanicalIcon name="map-pin" size={13} color={Colors.primaryGreen} />
-                                <Text style={styles.zoneBadgeStep3Text}>{activeZoneLabel} · planting dates included</Text>
-                            </View>
-                        ) : (
-                            <View style={styles.zoneBadgeStep3Absent}>
-                                <BotanicalIcon name="info" size={13} color={Colors.accentText} />
-                                <Text style={styles.zoneBadgeStep3AbsentText}>
-                                    No growing zone set — go back to Step 1 to add planting dates
-                                </Text>
-                            </View>
+                        {isCompactChrome && (
+                            <TouchableOpacity
+                                style={styles.compactSettingsToggle}
+                                onPress={() => setShowStep3Settings(prev => !prev)}
+                                activeOpacity={0.8}
+                                accessibilityRole="button"
+                                accessibilityState={{ expanded: showStep3Settings }}
+                            >
+                                <View style={styles.compactSettingsSummary}>
+                                    <BotanicalIcon name="sliders" size={14} color={Colors.primaryGreen} />
+                                    <Text style={styles.compactSettingsText} numberOfLines={1}>
+                                        Family {familySize >= MAX_GARDEN_FAMILY ? `${MAX_GARDEN_FAMILY}+` : familySize} · {spaceResult?.totalBeds ?? 0} beds
+                                        {gardenFarmProfile?.usda_zone ? ` · Zone ${gardenFarmProfile.usda_zone.toUpperCase()}` : ''}
+                                    </Text>
+                                </View>
+                                <View style={styles.compactSettingsRight}>
+                                    {getActiveTier() === TIER.FREE && (
+                                        <Text style={styles.compactSettingsCount}>{selectedIds.size}/{limits.maxCropsSelected}</Text>
+                                    )}
+                                    <BotanicalIcon
+                                        name={showStep3Settings ? 'chevron-up' : 'chevron-down'}
+                                        size={16}
+                                        color={Colors.primaryGreen}
+                                    />
+                                </View>
+                            </TouchableOpacity>
                         )}
 
-                        {getActiveTier() === TIER.FREE && (
-                            <View style={styles.tierBar}>
-                                <Text style={styles.tierBarText}>
-                                    Free · up to {limits.maxFamilyMembers} people · {limits.maxCropsSelected} crops
-                                </Text>
-                                <Text style={styles.tierBarCount}>{selectedIds.size}/{limits.maxCropsSelected}</Text>
-                            </View>
+                        {(!isCompactChrome || showStep3Settings) && (
+                            <>
+                                <View style={styles.familyRow}>
+                                    <View style={{ flex: 1 }}>
+                                        <Text style={styles.familyTitle}>Family Size</Text>
+                                        <Text style={styles.familyHint}>Quantities are sized to feed everyone.</Text>
+                                    </View>
+                                    <View style={styles.stepper}>
+                                        <TouchableOpacity style={styles.stepperBtn} onPress={() => adjustFamily(-1)}>
+                                            <BotanicalIcon name="minus" size={15} color={Colors.cream} />
+                                        </TouchableOpacity>
+                                        <Text style={styles.stepperValue}>
+                                            {familySize >= MAX_GARDEN_FAMILY ? `${MAX_GARDEN_FAMILY}+` : familySize}
+                                        </Text>
+                                        <TouchableOpacity style={styles.stepperBtn} onPress={() => adjustFamily(+1)}>
+                                            <BotanicalIcon name="plus" size={15} color={Colors.cream} />
+                                        </TouchableOpacity>
+                                    </View>
+                                </View>
+
+                                <View style={styles.spaceReminder}>
+                                    <BotanicalIcon name="grid" size={13} color={Colors.primaryGreen} />
+                                    <Text style={styles.spaceReminderText}>
+                                        {spaceResult?.totalBeds ?? 0} beds available in your space · you'll decide what fits where
+                                    </Text>
+                                </View>
+
+                                {activeZoneLabel ? (
+                                    <View style={styles.zoneBadgeStep3}>
+                                        <BotanicalIcon name="map-pin" size={13} color={Colors.primaryGreen} />
+                                        <Text style={styles.zoneBadgeStep3Text}>{activeZoneLabel} · planting dates included</Text>
+                                    </View>
+                                ) : (
+                                    <View style={styles.zoneBadgeStep3Absent}>
+                                        <BotanicalIcon name="info" size={13} color={Colors.accentText} />
+                                        <Text style={styles.zoneBadgeStep3AbsentText}>
+                                            No growing zone set — go back to Location to add planting dates
+                                        </Text>
+                                    </View>
+                                )}
+
+                                {getActiveTier() === TIER.FREE && (
+                                    <View style={styles.tierBar}>
+                                        <Text style={styles.tierBarText}>
+                                            Free · up to {limits.maxFamilyMembers} people · {limits.maxCropsSelected} crops
+                                        </Text>
+                                        <Text style={styles.tierBarCount}>{selectedIds.size}/{limits.maxCropsSelected}</Text>
+                                    </View>
+                                )}
+                            </>
                         )}
 
                         <MegaMenuBar
@@ -1105,7 +1200,12 @@ export default function GardenSpacePlannerScreen({ navigation }) {
                             </Text>
                         </View>
 
-                        <View style={styles.viewTabBar}>
+                        <ScrollView
+                            horizontal
+                            showsHorizontalScrollIndicator={false}
+                            style={styles.viewTabBarScroll}
+                            contentContainerStyle={styles.viewTabBar}
+                        >
                             {[
                                 { id: 'cards',    label: 'Cards',    icon: 'list' },
                                 { id: 'calendar', label: 'Calendar', icon: 'calendar' },
@@ -1127,13 +1227,13 @@ export default function GardenSpacePlannerScreen({ navigation }) {
                                             size={13}
                                             color={active ? Colors.cream : Colors.primaryGreen}
                                         />
-                                        <Text style={[styles.viewTabText, active && styles.viewTabTextActive]}>
+                                        <Text style={[styles.viewTabText, active && styles.viewTabTextActive]} numberOfLines={1}>
                                             {tab.label}
                                         </Text>
                                     </TouchableOpacity>
                                 );
                             })}
-                        </View>
+                        </ScrollView>
 
                         {viewMode === 'calendar' ? (
                             <ActionCalendar crops={planResult.supported} gardenProfile={gardenFarmProfile} />
@@ -1344,7 +1444,16 @@ const styles = StyleSheet.create({
         borderColor: Colors.borderDecorative,
         gap: Spacing.sm,
     },
+    dimRowStacked: {
+        flexDirection: 'column',
+        alignItems: 'stretch',
+        gap: Spacing.xs + 2,
+    },
     dimLabel: { flex: 1 },
+    dimLabelStacked: {
+        flex: 0,
+        width: '100%',
+    },
     dimLabelText: {
         fontFamily: FontFamily.sansSemiBold,
         fontSize: 15,
@@ -1361,13 +1470,16 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         gap: 6,
     },
+    dimFieldStacked: {
+        width: '100%',
+    },
     dimInput: {
         fontFamily: FontFamily.sansBold,
-        fontSize: 18,
+        fontSize: 16,
         color: Colors.primaryGreen,
         minWidth: 72,
         textAlign: 'right',
-        paddingVertical: 6,
+        paddingVertical: 8,
         paddingHorizontal: 10,
         borderWidth: 1.5,
         borderColor: Colors.borderControl,
@@ -1375,11 +1487,51 @@ const styles = StyleSheet.create({
         backgroundColor: Colors.canvas,
         fontVariant: ['tabular-nums'],
     },
+    dimInputStacked: {
+        flex: 1,
+        textAlign: 'left',
+    },
     dimSuffix: {
         fontFamily: FontFamily.sansMedium,
         fontSize: 13,
         color: Colors.textSecondary,
         minWidth: 20,
+    },
+    presetRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: Spacing.xs + 2,
+        marginBottom: 4,
+    },
+    presetLabel: {
+        fontFamily: FontFamily.sansMedium,
+        fontSize: 12,
+        color: Colors.textSecondary,
+    },
+    presetChip: {
+        minHeight: 36,
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: Radius.full,
+        borderWidth: 1.5,
+        borderColor: Colors.borderControl,
+        backgroundColor: Colors.surface,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    presetChipActive: {
+        backgroundColor: Colors.primaryGreen,
+        borderColor: Colors.primaryGreen,
+    },
+    presetChipText: {
+        fontFamily: FontFamily.sansSemiBold,
+        fontSize: 12,
+        color: Colors.primaryGreen,
+        fontVariant: ['tabular-nums'],
+    },
+    presetChipTextActive: {
+        color: Colors.cream,
     },
 
     toggleRow: {
@@ -1499,7 +1651,7 @@ const styles = StyleSheet.create({
     locationTextInput: {
         flex: 1,
         fontFamily: FontFamily.sansRegular,
-        fontSize: 15,
+        fontSize: 16,
         color: Colors.textPrimary,
         paddingVertical: 8,
     },
@@ -1723,6 +1875,44 @@ const styles = StyleSheet.create({
         marginTop: Spacing.xs,
     },
 
+    compactSettingsToggle: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        minHeight: 42,
+        paddingHorizontal: Spacing.md,
+        paddingVertical: 8,
+        backgroundColor: Colors.surface,
+        borderBottomWidth: 1,
+        borderBottomColor: Colors.borderDecorative,
+        gap: Spacing.sm,
+    },
+    compactSettingsSummary: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        flex: 1,
+        minWidth: 0,
+    },
+    compactSettingsText: {
+        flex: 1,
+        fontFamily: FontFamily.sansSemiBold,
+        fontSize: 12,
+        color: Colors.primaryGreen,
+    },
+    compactSettingsRight: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        flexShrink: 0,
+    },
+    compactSettingsCount: {
+        fontFamily: FontFamily.sansBold,
+        fontSize: 12,
+        color: Colors.textSecondary,
+        fontVariant: ['tabular-nums'],
+    },
+
     // ── Step 3 Crop selection ─────────────────────────────────────────────────
     familyRow: {
         flexDirection: 'row',
@@ -1841,7 +2031,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: Spacing.sm,
         paddingVertical: 10,
         fontFamily: FontFamily.sansRegular,
-        fontSize: 14,
+        fontSize: 16,
         color: Colors.textPrimary,
     },
     grid: {
@@ -1886,20 +2076,29 @@ const styles = StyleSheet.create({
         lineHeight: 17,
     },
 
-    viewTabBar: {
-        flexDirection: 'row',
-        paddingHorizontal: Spacing.lg,
-        paddingVertical: 10,
-        gap: 8,
+    viewTabBarScroll: {
+        flexGrow: 0,
+        flexShrink: 0,
         borderBottomWidth: 1,
         borderBottomColor: Colors.borderDecorative,
         backgroundColor: Colors.surface,
     },
+    viewTabBar: {
+        flexDirection: 'row',
+        flexGrow: 1,
+        paddingHorizontal: Spacing.md,
+        paddingVertical: 10,
+        gap: 8,
+        alignItems: 'center',
+    },
     viewTab: {
-        flex: 1,
+        flexGrow: 1,
+        flexShrink: 0,
         flexDirection: 'row',
         gap: 5,
+        minHeight: 40,
         paddingVertical: 9,
+        paddingHorizontal: 14,
         alignItems: 'center',
         justifyContent: 'center',
         borderRadius: Radius.md,

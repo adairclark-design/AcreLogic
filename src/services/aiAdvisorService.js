@@ -7,6 +7,18 @@
 
 export const CLIMATE_WORKER_URL = 'https://acrelogic-climate-worker.adair-clark.workers.dev';
 
+const REQUEST_TIMEOUT_MS = 25_000;
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = REQUEST_TIMEOUT_MS) {
+    const controller = new AbortController();
+    const timerId = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+        return await fetch(url, { ...options, signal: controller.signal });
+    } finally {
+        clearTimeout(timerId);
+    }
+}
+
 // ─ Demo-mode fallback ─ used when the Worker /ai-advisor endpoint isn't deployed yet
 // Matches keywords in the last user message and returns a helpful farming reply.
 function demoFallback(messages = []) {
@@ -40,7 +52,7 @@ export async function askAdvisor(messages, farmContext = {}) {
     const url = `${CLIMATE_WORKER_URL}/ai-advisor`;
 
     try {
-        const response = await fetch(url, {
+        const response = await fetchWithTimeout(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ messages, farmContext }),
@@ -109,7 +121,7 @@ export function getStarterQuestions(farmContext = {}) {
  */
 export async function callAiPlanGenerator(farmProfile, memberCount, availableCrops = []) {
     const url = `${CLIMATE_WORKER_URL}/ai-plan-generator`;
-    const response = await fetch(url, {
+    const response = await fetchWithTimeout(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ farmProfile, memberCount, availableCrops }),
@@ -131,7 +143,7 @@ export async function callAiPlanGenerator(farmProfile, memberCount, availableCro
  */
 export async function askAdvisorWithImage(imageBase64, mimeType = 'image/jpeg', farmContext = {}) {
     const url = `${CLIMATE_WORKER_URL}/ai-vision`;
-    const response = await fetch(url, {
+    const response = await fetchWithTimeout(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ imageBase64, mimeType, farmContext }),

@@ -25,6 +25,7 @@ import {
     useWindowDimensions,
     Platform,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
     Colors,
     Elevation,
@@ -82,7 +83,11 @@ function stripCurrencyToEditable(raw) {
 
 export default function RevenuePlannerScreen({ navigation, route }) {
     const { width } = useWindowDimensions();
+    const insets = useSafeAreaInsets();
     const isMobile = width < 768;
+    const isCompactPlan = width < 900;
+    const isNarrow = width < 640;
+    const isTiny = width < 400;
 
     const savedPlan = useMemo(() => {
         try { return loadSavedPlan(); } catch { return null; }
@@ -412,11 +417,11 @@ export default function RevenuePlannerScreen({ navigation, route }) {
             )}
 
             {step === 'select' ? (
-                <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 112 }}>
-                    <View style={styles.settingsBar}>
+                <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: selectedCropIds.length >= MIN_CROPS ? Math.max(112, 96 + insets.bottom) : 48 }}>
+                    <View style={[styles.settingsBar, isMobile && styles.settingsBarMobile]}>
                         <View style={styles.settingsInner}>
                             <View style={styles.settingsTopRow}>
-                                <View style={{ flex: 1, minWidth: 240 }}>
+                                <View style={{ flex: 1, minWidth: isTiny ? '100%' : 240 }}>
                                     <Text style={styles.eyebrow}>REVERSE-ENGINEER REVENUE GOAL</Text>
                                     <Text style={[isMobile ? TypeScale.pageTitleMobile : TypeScale.pageTitle, styles.heading]}>
                                         What do you want to earn this season?
@@ -426,7 +431,7 @@ export default function RevenuePlannerScreen({ navigation, route }) {
                                     </Text>
                                 </View>
 
-                                <View style={styles.targetBox}>
+                                <View style={[styles.targetBox, isMobile && styles.targetBoxMobile]}>
                                     <Text style={styles.fieldLabel}>Gross Target</Text>
                                     <View style={[styles.currencyRow, targetFocused && styles.currencyRowFocused]}>
                                         <Text style={styles.currencyPrefix}>$</Text>
@@ -437,6 +442,7 @@ export default function RevenuePlannerScreen({ navigation, route }) {
                                             onFocus={handleTargetFocus}
                                             onBlur={handleTargetBlur}
                                             keyboardType="numeric"
+                                            inputMode="decimal"
                                             placeholder="30,000"
                                             placeholderTextColor={Colors.textSecondary}
                                             accessibilityLabel="Gross revenue target in dollars"
@@ -540,16 +546,16 @@ export default function RevenuePlannerScreen({ navigation, route }) {
                                         </TouchableOpacity>
                                     </View>
                                     {windowMode === 'custom' && (
-                                        <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+                                        <View style={[styles.dateInputsRow, isTiny && styles.dateInputsRowStacked]}>
                                             <TextInput
-                                                style={styles.dateInput}
+                                                style={[styles.dateInput, isTiny && styles.dateInputFull]}
                                                 value={customStart}
                                                 onChangeText={setCustomStart}
                                                 placeholder="YYYY-MM-DD start"
                                                 placeholderTextColor={Colors.textSecondary}
                                             />
                                             <TextInput
-                                                style={styles.dateInput}
+                                                style={[styles.dateInput, isTiny && styles.dateInputFull]}
                                                 value={customEnd}
                                                 onChangeText={setCustomEnd}
                                                 placeholder="YYYY-MM-DD end"
@@ -632,7 +638,7 @@ export default function RevenuePlannerScreen({ navigation, route }) {
                     </View>
                 </ScrollView>
             ) : (
-                <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.planScroll}>
+                <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.planScroll, isMobile && styles.planScrollMobile]}>
                     {/* Step 2 Header & Strategy Toggle */}
                     <View style={styles.planHeaderRow}>
                         <ActionButton
@@ -698,8 +704,8 @@ export default function RevenuePlannerScreen({ navigation, route }) {
                     )}
 
                     {/* PRIMARY OUTPUT TABLE — STRICTLY plant counts, spacing, planting dates */}
-                    <View style={styles.tableCard}>
-                        <Text style={[isMobile ? TypeScale.pageTitleMobile : TypeScale.pageTitle, styles.tableTitle]}>
+                    <View style={[styles.tableCard, isCompactPlan && styles.tableCardCompact]}>
+                        <Text style={[isCompactPlan ? TypeScale.pageTitleMobile : TypeScale.pageTitle, styles.tableTitle]}>
                             Your Planting &amp; Spacing Plan
                         </Text>
                         <Text style={styles.tableSubtitle}>
@@ -712,7 +718,7 @@ export default function RevenuePlannerScreen({ navigation, route }) {
                             <Text style={styles.emptyTableText}>
                                 No feasible crops in the selected window. Adjust your growing window or crop selection.
                             </Text>
-                        ) : isMobile ? (
+                        ) : isCompactPlan ? (
                             <View style={{ gap: 10, marginTop: 12 }}>
                                 {planResult.primaryPlan.map(item => (
                                     <View key={item.cropId} style={styles.mobilePlanCard}>
@@ -899,17 +905,17 @@ export default function RevenuePlannerScreen({ navigation, route }) {
                                 {planResult.primaryPlan.map(item => {
                                     const d = planResult.detailsByCrop[item.cropId];
                                     return (
-                                        <View key={item.cropId} style={styles.optRow}>
-                                            <Text style={[styles.cropName, { flex: 1.5 }]}>{item.cropName}</Text>
-                                            <Text style={[styles.optStat, { flex: 1.4 }]}>
+                                        <View key={item.cropId} style={[styles.optRow, isNarrow && styles.optRowStacked]}>
+                                            <Text style={[styles.cropName, !isNarrow && { flex: 1.5 }]}>{item.cropName}</Text>
+                                            <Text style={[styles.optStat, !isNarrow && { flex: 1.4 }]}>
                                                 {d.seedsToSow !== null
                                                     ? `${d.seedsToSow.toLocaleString()} seeds`
                                                     : `${(d.startsOrPropagulesNeeded || 0).toLocaleString()} starts/cloves`}
                                             </Text>
-                                            <Text style={[styles.optStat, { flex: 1.3 }]}>
+                                            <Text style={[styles.optStat, !isNarrow && { flex: 1.3 }]}>
                                                 ~{d.peakConcurrentRowFt.toLocaleString()} row ft ({d.peakConcurrentSqFt.toLocaleString()} sq ft)
                                             </Text>
-                                            <Text style={[styles.optStat, { flex: 1.3, textAlign: 'right' }]}>
+                                            <Text style={[styles.optStat, !isNarrow && { flex: 1.3, textAlign: 'right' }]}>
                                                 Alloc ${Math.round(d.allocatedRevenueCents / 100).toLocaleString()} / Est ${Math.round(d.projectedRevenueCents / 100).toLocaleString()}
                                             </Text>
                                         </View>
@@ -937,21 +943,21 @@ export default function RevenuePlannerScreen({ navigation, route }) {
                 </ScrollView>
             )}
 
-            {/* Sticky Bottom CTA on Step 1 */}
-            {step === 'select' && (
-                <View style={styles.bottomBar}>
-                    <Text style={styles.bottomMeta}>
-                        {selectedCropIds.length < MIN_CROPS
-                            ? `Select at least ${MIN_CROPS} focus crops (${selectedCropIds.length}/${MIN_CROPS})`
-                            : `${selectedCropIds.length} crops selected · Target $${Math.round(targetRevenueDollars).toLocaleString()}`}
-                    </Text>
-                    <ActionButton
-                        label="Generate Planting Plan"
-                        variant="accent"
-                        iconRight="arrow-right"
-                        disabled={!canGenerate}
+            {/* Sticky Bottom CTA on Step 1 — appears once 3+ crops selected */}
+            {step === 'select' && selectedCropIds.length >= MIN_CROPS && (
+                <View style={[styles.bottomBar, { paddingBottom: Math.max(12, insets.bottom + 8) }]}>
+                    <TouchableOpacity
+                        style={styles.bottomCtaBtn}
                         onPress={handleGoToPlan}
-                    />
+                        disabled={!canGenerate}
+                        activeOpacity={0.86}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${selectedCropIds.length} crops selected. Generate Planting Plan`}
+                    >
+                        <Text style={styles.bottomCtaText}>
+                            {`${selectedCropIds.length} crops selected · Generate Planting Plan →`}
+                        </Text>
+                    </TouchableOpacity>
                 </View>
             )}
         </View>
@@ -1012,6 +1018,10 @@ const styles = StyleSheet.create({
         paddingHorizontal: Spacing.lg,
         paddingVertical: Spacing.lg,
     },
+    settingsBarMobile: {
+        paddingHorizontal: Spacing.md,
+        paddingVertical: Spacing.md,
+    },
     settingsInner: {
         width: '100%',
         maxWidth: 1160,
@@ -1046,6 +1056,10 @@ const styles = StyleSheet.create({
         padding: Spacing.md,
         minWidth: 272,
     },
+    targetBoxMobile: {
+        width: '100%',
+        minWidth: 0,
+    },
     fieldLabel: {
         ...TypeScale.eyebrow,
         color: Colors.textSecondary,
@@ -1074,15 +1088,20 @@ const styles = StyleSheet.create({
     targetInput: {
         flex: 1,
         fontFamily: FontFamily.sansBold,
-        fontSize: 22,
+        fontSize: 16,
         color: Colors.primaryGreen,
-        paddingVertical: 8,
+        paddingVertical: 10,
+        minHeight: 44,
         fontVariant: ['tabular-nums'],
     },
     presetRow: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
     presetChip: {
-        paddingHorizontal: 9,
-        paddingVertical: 5,
+        paddingHorizontal: 11,
+        paddingVertical: 8,
+        minHeight: 40,
+        minWidth: 48,
+        alignItems: 'center',
+        justifyContent: 'center',
         borderRadius: Radius.sm,
         backgroundColor: Colors.surface,
         borderWidth: 1,
@@ -1097,9 +1116,9 @@ const styles = StyleSheet.create({
     },
     presetChipTextActive: { color: Colors.cream },
 
-    optionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.lg, alignItems: 'flex-start' },
-    optionGroup: { gap: 2 },
-    pillGroup: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
+    optionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md, alignItems: 'flex-start' },
+    optionGroup: { gap: 2, maxWidth: '100%' },
+    pillGroup: { flexDirection: 'row', gap: 6, flexWrap: 'wrap', maxWidth: '100%' },
     segmented: {
         flexDirection: 'row',
         borderRadius: Radius.sm,
@@ -1107,7 +1126,7 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: Colors.borderControl,
     },
-    segBtn: { paddingHorizontal: 12, paddingVertical: 8, backgroundColor: Colors.surface },
+    segBtn: { paddingHorizontal: 12, paddingVertical: 8, minHeight: 40, justifyContent: 'center', backgroundColor: Colors.surface },
     segBtnActive: { backgroundColor: Colors.primaryGreen },
     segBtnText: {
         fontFamily: FontFamily.sansSemiBold,
@@ -1118,10 +1137,13 @@ const styles = StyleSheet.create({
     togglePill: {
         paddingHorizontal: 12,
         paddingVertical: 8,
+        minHeight: 40,
+        justifyContent: 'center',
         borderRadius: Radius.full,
         borderWidth: 1,
         borderColor: Colors.borderControl,
         backgroundColor: Colors.surface,
+        flexShrink: 1,
     },
     togglePillActive: { backgroundColor: Colors.primaryGreen, borderColor: Colors.primaryGreen },
     togglePillWarn: { backgroundColor: Colors.accentBg, borderColor: Colors.accentBg },
@@ -1131,6 +1153,17 @@ const styles = StyleSheet.create({
         color: Colors.textPrimary,
     },
     togglePillTextActive: { color: Colors.cream },
+    dateInputsRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 8,
+        marginTop: 6,
+        maxWidth: '100%',
+    },
+    dateInputsRowStacked: {
+        flexDirection: 'column',
+        width: '100%',
+    },
     dateInput: {
         width: 146,
         borderWidth: 1,
@@ -1138,11 +1171,15 @@ const styles = StyleSheet.create({
         borderRadius: Radius.sm,
         backgroundColor: Colors.surface,
         paddingHorizontal: 10,
-        paddingVertical: 7,
+        paddingVertical: 8,
+        minHeight: 40,
         fontFamily: FontFamily.sansRegular,
-        fontSize: 12.5,
+        fontSize: 16,
         color: Colors.textPrimary,
         fontVariant: ['tabular-nums'],
+    },
+    dateInputFull: {
+        width: '100%',
     },
 
     selectedStrip: { gap: 6 },
@@ -1194,7 +1231,7 @@ const styles = StyleSheet.create({
         flex: 1,
         paddingVertical: 10,
         fontFamily: FontFamily.sansRegular,
-        fontSize: 14,
+        fontSize: 16,
         color: Colors.textPrimary,
         ...Platform.select({ web: { outlineStyle: 'none' } }),
     },
@@ -1227,14 +1264,29 @@ const styles = StyleSheet.create({
         backgroundColor: Colors.deepForest,
         borderTopWidth: 1,
         borderTopColor: 'rgba(210,180,140,0.2)',
+        paddingHorizontal: Spacing.md,
+        paddingTop: 12,
+        alignItems: 'center',
+        justifyContent: 'center',
+        ...Elevation.lifted,
+    },
+    bottomCtaBtn: {
+        width: '100%',
+        maxWidth: 640,
+        minHeight: 48,
+        borderRadius: Radius.full,
+        backgroundColor: Colors.accentBg,
+        alignItems: 'center',
+        justifyContent: 'center',
         paddingHorizontal: Spacing.lg,
         paddingVertical: 12,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: 10,
-        ...Elevation.lifted,
+    },
+    bottomCtaText: {
+        fontFamily: FontFamily.sansBold,
+        color: Colors.cream,
+        fontSize: 15,
+        textAlign: 'center',
+        fontVariant: ['tabular-nums'],
     },
     bottomMeta: {
         fontFamily: FontFamily.sansSemiBold,
@@ -1251,6 +1303,9 @@ const styles = StyleSheet.create({
         alignSelf: 'center',
         gap: Spacing.md,
         paddingBottom: 64,
+    },
+    planScrollMobile: {
+        padding: Spacing.md,
     },
     planHeaderRow: {
         flexDirection: 'row',
@@ -1326,6 +1381,9 @@ const styles = StyleSheet.create({
         borderColor: Colors.borderDecorative,
         ...Elevation.card,
     },
+    tableCardCompact: {
+        padding: Spacing.sm + 4,
+    },
     tableTitle: { color: Colors.primaryGreen },
     tableSubtitle: { ...TypeScale.meta, color: Colors.textSecondary, marginTop: 4 },
     emptyTableText: { ...TypeScale.body, color: Colors.textSecondary, paddingVertical: 16 },
@@ -1393,7 +1451,7 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: Colors.borderDecorative,
         borderRadius: Radius.md,
-        padding: Spacing.md,
+        padding: 12,
         backgroundColor: Colors.canvas,
     },
     plantCountLg: {
@@ -1451,11 +1509,15 @@ const styles = StyleSheet.create({
         backgroundColor: Colors.inset,
         borderWidth: 1,
         borderColor: Colors.borderDecorative,
-        paddingHorizontal: 9,
-        paddingVertical: 5,
+        paddingHorizontal: 10,
+        paddingVertical: 8,
+        minHeight: 40,
+        minWidth: 44,
+        alignItems: 'center',
+        justifyContent: 'center',
         borderRadius: 6,
     },
-    stepBtnText: { fontFamily: FontFamily.sansBold, fontSize: 11.5, color: Colors.textPrimary },
+    stepBtnText: { fontFamily: FontFamily.sansBold, fontSize: 12, color: Colors.textPrimary },
     pctText: {
         width: 40,
         textAlign: 'center',
@@ -1465,7 +1527,11 @@ const styles = StyleSheet.create({
         fontVariant: ['tabular-nums'],
     },
     lockBtn: {
-        padding: 6,
+        minHeight: 40,
+        minWidth: 40,
+        padding: 8,
+        alignItems: 'center',
+        justifyContent: 'center',
         borderRadius: 6,
         backgroundColor: Colors.inset,
         borderWidth: 1,
@@ -1473,14 +1539,15 @@ const styles = StyleSheet.create({
     },
     lockBtnActive: { backgroundColor: Colors.warningBg, borderColor: '#E6C27A' },
     overrideInput: {
-        width: 76,
+        width: 82,
+        minHeight: 40,
         borderWidth: 1,
         borderColor: Colors.borderControl,
         borderRadius: 6,
         paddingHorizontal: 8,
-        paddingVertical: 5,
+        paddingVertical: 6,
         fontFamily: FontFamily.sansMedium,
-        fontSize: 12.5,
+        fontSize: 16,
         backgroundColor: Colors.surface,
         color: Colors.textPrimary,
         fontVariant: ['tabular-nums'],
@@ -1488,8 +1555,11 @@ const styles = StyleSheet.create({
     smallOutlineBtn: {
         borderWidth: 1,
         borderColor: Colors.borderControl,
-        paddingHorizontal: 10,
-        paddingVertical: 6,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        minHeight: 40,
+        justifyContent: 'center',
+        alignItems: 'center',
         borderRadius: 6,
         backgroundColor: Colors.surface,
     },
@@ -1500,9 +1570,14 @@ const styles = StyleSheet.create({
         flexWrap: 'wrap',
         alignItems: 'center',
         gap: 8,
-        paddingVertical: 7,
+        paddingVertical: 8,
         borderBottomWidth: 1,
         borderBottomColor: Colors.borderDecorative,
+    },
+    optRowStacked: {
+        flexDirection: 'column',
+        alignItems: 'flex-start',
+        gap: 4,
     },
     optStat: {
         fontFamily: FontFamily.sansMedium,

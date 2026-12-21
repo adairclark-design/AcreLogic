@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import {
     View,
     Text,
@@ -121,27 +121,31 @@ function VegetableGridScreenInner({ navigation, route }) {
 
     const { width } = useWindowDimensions();
     const isDesktop = width >= 1024;
+    const isNarrow = width < 640;
 
-    const filteredCrops = CROPS
-        .filter(filterObj.fn)
-        .filter(c => !searchQuery.trim() ||
-            c.name.toLowerCase().includes(searchQuery.trim().toLowerCase()) ||
-            (c.variety ?? '').toLowerCase().includes(searchQuery.trim().toLowerCase())
-        )
-        .sort((a, b) => {
-            try {
-                const offsetA = getCropEarliestActionOffset(a);
-                const offsetB = getCropEarliestActionOffset(b);
-                if (offsetA !== offsetB) return offsetA - offsetB;
-            } catch { /* defensive */ }
-            return (cropFrequency[b.id] ?? 0) - (cropFrequency[a.id] ?? 0) || a.name.localeCompare(b.name);
-        });
+    const filteredCrops = useMemo(() => {
+        const q = searchQuery.trim().toLowerCase();
+        return CROPS
+            .filter(filterObj.fn)
+            .filter(c => !q ||
+                c.name.toLowerCase().includes(q) ||
+                (c.variety ?? '').toLowerCase().includes(q)
+            )
+            .sort((a, b) => {
+                try {
+                    const offsetA = getCropEarliestActionOffset(a);
+                    const offsetB = getCropEarliestActionOffset(b);
+                    if (offsetA !== offsetB) return offsetA - offsetB;
+                } catch { /* defensive */ }
+                return (cropFrequency[b.id] ?? 0) - (cropFrequency[a.id] ?? 0) || a.name.localeCompare(b.name);
+            });
+    }, [filterObj, searchQuery, cropFrequency]);
 
     const selCount = selectedCropIds.length;
 
     const renderSearchAndGrid = () => (
         <View style={styles.mainColumn}>
-            <View style={styles.searchRow}>
+            <View style={[styles.searchRow, isNarrow && styles.searchRowNarrow]}>
                 <BotanicalIcon name="search" size={16} color={Colors.textSecondary} />
                 <TextInput
                     style={styles.searchInput}
@@ -200,9 +204,9 @@ function VegetableGridScreenInner({ navigation, route }) {
             />
 
             {/* Editorial Selection Banner */}
-            <View style={styles.selectionBanner}>
+            <View style={[styles.selectionBanner, isNarrow && styles.selectionBannerNarrow]}>
                 <View style={styles.selectionBannerLeft}>
-                    <Text style={styles.selectionBannerTitle}>Crop Library</Text>
+                    <Text style={[styles.selectionBannerTitle, isNarrow && styles.selectionBannerTitleNarrow]}>Crop Library</Text>
                     <Text style={styles.selectionBannerSub}>
                         {selCount === 0
                             ? 'Select crops to add them to your farm plan'
@@ -288,6 +292,11 @@ const styles = StyleSheet.create({
         borderBottomColor: Colors.borderDecorative,
         gap: Spacing.md,
     },
+    selectionBannerNarrow: {
+        paddingHorizontal: Spacing.md,
+        paddingVertical: Spacing.xs + 4,
+        gap: Spacing.sm,
+    },
     selectionBannerLeft: {
         flex: 1,
         gap: 2,
@@ -295,6 +304,10 @@ const styles = StyleSheet.create({
     selectionBannerTitle: {
         ...TypeScale.pageTitleMobile,
         color: Colors.primaryGreen,
+    },
+    selectionBannerTitleNarrow: {
+        fontSize: 20,
+        lineHeight: 24,
     },
     selectionBannerSub: {
         ...TypeScale.meta,
@@ -339,11 +352,15 @@ const styles = StyleSheet.create({
         gap: 8,
         ...Elevation.subtle,
     },
+    searchRowNarrow: {
+        marginTop: Spacing.sm,
+        marginBottom: Spacing.xs + 2,
+    },
     searchInput: {
         flex: 1,
         paddingVertical: 10,
         fontFamily: FontFamily.sansRegular,
-        fontSize: 14,
+        fontSize: 16,
         color: Colors.textPrimary,
         ...Platform.select({ web: { outlineStyle: 'none' } }),
     },

@@ -4,7 +4,7 @@ import {
     Text,
     StyleSheet,
     TouchableOpacity,
-    Dimensions,
+    useWindowDimensions,
     Animated,
     ScrollView,
     FlatList,
@@ -35,7 +35,6 @@ import AIAdvisorWidget from '../components/AIAdvisorWidget';
 import GlobalNavBar from '../components/GlobalNavBar';
 import { MEGA_CATEGORIES } from '../components/MegaMenuBar';
 
-const { width, height } = Dimensions.get('window');
 const NUM_BEDS = 8;
 
 // ─── Crop Color Palette ─────────────────────────────────────────────────────────
@@ -307,6 +306,8 @@ const BedRow = ({ bedNumber, successions, onPress, onLongPress, seasonStart, sea
 
 // ─── Overhead Grid View ───────────────────────────────────────────────────────
 const OverheadGrid = ({ bedSuccessions, onPressBed, onLongPressBed }) => {
+    const { width: winW } = useWindowDimensions();
+    const isPhone = winW < 600;
     const beds = Array.from({ length: NUM_BEDS }, (_, i) => i + 1);
 
     const fmtDate = (iso) => {
@@ -328,6 +329,7 @@ const OverheadGrid = ({ bedSuccessions, onPressBed, onLongPressBed }) => {
                         key={bedNum}
                         style={[
                             styles.gridTile,
+                            isPhone && styles.gridTilePhone,
                             Shadows.card,
                             color && { backgroundColor: color.bg, borderColor: color.text + '40' },
                         ]}
@@ -409,6 +411,8 @@ const OverheadGrid = ({ bedSuccessions, onPressBed, onLongPressBed }) => {
 
 // ─── Succession Drawer ────────────────────────────────────────────────────────
 const SuccessionDrawer = ({ visible, bedNumber, blockName, currentSuccessions, allBedSuccessions, candidates, loading, frostFreeDays, onClose, onPlant, onPlantOutOfSeason, onRemoveSuccession, onShiftDates, fillRemainingDtm, onEditCoverage, bedShelterType, onSetShelter, farmProfile, fullPage, selectedCropIds = [], targetGap, onSetTargetGap, activeYear, setActiveYear, navigation, planId }) => {
+    const { width: winW, height: winH } = useWindowDimensions();
+    const isPhone = winW < 600;
     const [frostFilter, setFrostFilter] = React.useState(false);
     const [searchQuery, setSearchQuery] = React.useState('');
     const [activeCategory, setActiveCategory] = React.useState('All');
@@ -594,7 +598,7 @@ const SuccessionDrawer = ({ visible, bedNumber, blockName, currentSuccessions, a
         };
     }, [currentSuccessions, userZone, cropData]);
 
-    const translateY = useRef(new Animated.Value(height)).current;
+    const translateY = useRef(new Animated.Value(winH)).current;
     const opacity = useRef(new Animated.Value(0)).current;
 
     // Reset search & fraction when drawer closes or bed changes
@@ -633,11 +637,11 @@ const SuccessionDrawer = ({ visible, bedNumber, blockName, currentSuccessions, a
             ]).start();
         } else {
             Animated.parallel([
-                Animated.timing(translateY, { toValue: height, duration: 280, useNativeDriver: true }),
+                Animated.timing(translateY, { toValue: winH, duration: 280, useNativeDriver: true }),
                 Animated.timing(opacity, { toValue: 0, duration: 200, useNativeDriver: true }),
             ]).start();
         }
-    }, [visible]);
+    }, [visible, winH]);
 
     // Derived coverage state: available physical space in the time slot we are planning
     const remainingCoverage = (() => {
@@ -1290,6 +1294,22 @@ const SuccessionDrawer = ({ visible, bedNumber, blockName, currentSuccessions, a
                                                         </TouchableOpacity>
                                                     );
                                                 })}
+                                                {onShiftDates && (
+                                                    <View style={fpStyles.ganttShiftRow}>
+                                                        {[-7, -1, 1, 7].map(days => (
+                                                            <TouchableOpacity
+                                                                key={days}
+                                                                style={fpStyles.ganttShiftBtn}
+                                                                onPress={() => onShiftDates(editingIdx, days)}
+                                                                hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+                                                            >
+                                                                <Text style={fpStyles.ganttShiftText}>
+                                                                    {days > 0 ? `+${days}d` : `${days}d`}
+                                                                </Text>
+                                                            </TouchableOpacity>
+                                                        ))}
+                                                    </View>
+                                                )}
                                                 <TouchableOpacity
                                                     style={fpStyles.ganttRemoveBtn}
                                                     onPress={() => { setEditingIdx(null); onRemoveSuccession(editingIdx); }}
@@ -1440,44 +1460,46 @@ const SuccessionDrawer = ({ visible, bedNumber, blockName, currentSuccessions, a
                         </Text>
                     </TouchableOpacity>
 
-                    {/* ── Crop Table ── */}
+                    {/* ── Crop Table (Desktop) / Stacked Cards (Phone < 600px) ── */}
                     <View style={[fpStyles.tableCard, { flex: 1, minHeight: 150 }]}>
-                        {/* Table header */}
-                        <View style={fpStyles.tableHeader}>
-                            {(() => {
-                                const renderSortHeader = (label, sortKey, flex, align = 'center') => {
-                                    const isActive = tableSort.key === sortKey;
+                        {/* Table header — hidden on phone widths where stacked cards render */}
+                        {!isPhone && (
+                            <View style={fpStyles.tableHeader}>
+                                {(() => {
+                                    const renderSortHeader = (label, sortKey, flex, align = 'center') => {
+                                        const isActive = tableSort.key === sortKey;
+                                        return (
+                                            <TouchableOpacity 
+                                                style={{ flex, flexDirection: 'row', alignItems: 'center', justifyContent: align === 'left' ? 'flex-start' : 'center', borderRightWidth: 1, borderRightColor: '#E0E0E0', paddingHorizontal: 4 }}
+                                                onPress={() => setTableSort(prev => ({ key: sortKey, direction: prev.key === sortKey ? (prev.direction === 'asc' ? 'desc' : 'asc') : 'asc' }))}
+                                                activeOpacity={0.7}
+                                            >
+                                                <Text style={[fpStyles.tableHeaderCell, { flex: 0, borderRightWidth: 0, paddingHorizontal: 0 }]}>{label}</Text>
+                                                {isActive && (
+                                                    <Text style={{ marginLeft: 6, fontSize: 10, color: '#4CAF50', fontWeight: '800' }}>
+                                                        {tableSort.direction === 'asc' ? '▲' : '▼'}
+                                                    </Text>
+                                                )}
+                                            </TouchableOpacity>
+                                        );
+                                    };
                                     return (
-                                        <TouchableOpacity 
-                                            style={{ flex, flexDirection: 'row', alignItems: 'center', justifyContent: align === 'left' ? 'flex-start' : 'center', borderRightWidth: 1, borderRightColor: '#E0E0E0', paddingHorizontal: 4 }}
-                                            onPress={() => setTableSort(prev => ({ key: sortKey, direction: prev.key === sortKey ? (prev.direction === 'asc' ? 'desc' : 'asc') : 'asc' }))}
-                                            activeOpacity={0.7}
-                                        >
-                                            <Text style={[fpStyles.tableHeaderCell, { flex: 0, borderRightWidth: 0, paddingHorizontal: 0 }]}>{label}</Text>
-                                            {isActive && (
-                                                <Text style={{ marginLeft: 6, fontSize: 10, color: '#4CAF50', fontWeight: '800' }}>
-                                                    {tableSort.direction === 'asc' ? '▲' : '▼'}
-                                                </Text>
-                                            )}
-                                        </TouchableOpacity>
+                                        <>
+                                            {renderSortHeader('CROP NAME', 'name', 2.4, 'left')}
+                                            {renderSortHeader('DTM', 'dtm', 0.6)}
+                                            {renderSortHeader('IGD', 'igd', 0.6)}
+                                            <Text style={[fpStyles.tableHeaderCell, { flex: 1.5 }]}>PLANNED DATE</Text>
+                                            {renderSortHeader('OPTIMAL PLANTING DATE', 'optimal', 1.6)}
+                                            {renderSortHeader('EARLIEST PLANTING DATE', 'earliest', 2.0)}
+                                            <Text style={[fpStyles.tableHeaderCell, { flex: 0.5 }]}>RPB</Text>
+                                            <Text style={[fpStyles.tableHeaderCell, { flex: 0.5, borderRightWidth: 0 }]}>IRS</Text>
+                                        </>
                                     );
-                                };
-                                return (
-                                    <>
-                                        {renderSortHeader('CROP NAME', 'name', 2.4, 'left')}
-                                        {renderSortHeader('DTM', 'dtm', 0.6)}
-                                        {renderSortHeader('IGD', 'igd', 0.6)}
-                                        <Text style={[fpStyles.tableHeaderCell, { flex: 1.5 }]}>PLANNED DATE</Text>
-                                        {renderSortHeader('OPTIMAL PLANTING DATE', 'optimal', 1.6)}
-                                        {renderSortHeader('EARLIEST PLANTING DATE', 'earliest', 2.0)}
-                                        <Text style={[fpStyles.tableHeaderCell, { flex: 0.5 }]}>RPB</Text>
-                                        <Text style={[fpStyles.tableHeaderCell, { flex: 0.5, borderRightWidth: 0 }]}>IRS</Text>
-                                    </>
-                                );
-                            })()}
-                        </View>
+                                })()}
+                            </View>
+                        )}
 
-                        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={true}>
+                        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 96 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={true}>
                         {loading ? (
                             <View style={fpStyles.tableLoading}>
                                 <ActivityIndicator color="#2D4F1E" />
@@ -1607,6 +1629,97 @@ const SuccessionDrawer = ({ visible, bedNumber, blockName, currentSuccessions, a
                                     return s;
                                 })();
 
+                                const earliestPlantDate = item.start_date
+                                    ? `${method} ${new Date(item.start_date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
+                                    : gapDatesStr;
+                                const isQueued = selectedCropIds && selectedCropIds.includes(item.crop.id);
+
+                                if (isPhone) {
+                                    return (
+                                        <TouchableOpacity
+                                            key={item.crop.id}
+                                            style={[
+                                                fpStyles.mobileCard,
+                                                rowIdx % 2 === 1 && fpStyles.tableRowAlt,
+                                                isWinterCandidate && fpStyles.tableRowWinter,
+                                                hasConflict && fpStyles.tableRowConflict,
+                                                (bedFull || wouldExceed) && fpStyles.tableRowFull,
+                                                !fits && !isWinterCandidate && fpStyles.tableRowWarning,
+                                            ]}
+                                            onPress={(e) => {
+                                                e?.stopPropagation?.();
+                                                if (bedFull) {
+                                                    Alert.alert('Bed Full', 'This bed is fully planted during this timeframe. Remove an existing conflicting crop to make room.');
+                                                    return;
+                                                }
+                                                setPendingPlantItem({
+                                                    item,
+                                                    fits,
+                                                    isWinterCandidate,
+                                                    winterDtm,
+                                                    availableFraction: cropRemainingCoverage
+                                                });
+                                            }}
+                                            activeOpacity={bedFull ? 0.5 : 0.75}
+                                        >
+                                            {/* Row 1: crop name + Queued pill */}
+                                            <View style={fpStyles.mobileCardRow1}>
+                                                {maxSeverity && (
+                                                    <View style={[fpStyles.severityDotTable, { backgroundColor: maxSeverity === 'high' ? '#C62828' : maxSeverity === 'medium' ? '#E65100' : '#2E7D32' }]} />
+                                                )}
+                                                <Text style={[fpStyles.tableCropName, { flex: 1, fontSize: 15 }]} numberOfLines={2}>
+                                                    {item.crop.name}{item.crop.variety ? ` | ${item.crop.variety}` : ''}
+                                                </Text>
+                                                {isQueued && (
+                                                    <View style={fpStyles.queuedPill}>
+                                                        <Text style={fpStyles.queuedPillText}>✓ Queued</Text>
+                                                    </View>
+                                                )}
+                                            </View>
+                                            {hasConflict && (
+                                                <Text style={fpStyles.tableConflictNote} numberOfLines={1}>
+                                                    ⚠️ Companion conflict
+                                                </Text>
+                                            )}
+                                            {isWinterCandidate && (
+                                                <Text style={fpStyles.tableWinterNote} numberOfLines={2}>
+                                                    ❄️ Winter grow · est. {winterDtm}D · Very slow growth
+                                                </Text>
+                                            )}
+                                            {/* Row 2: DTM · IGD · RPB · IRS metadata chips */}
+                                            <View style={fpStyles.mobileMetaRow}>
+                                                <View style={fpStyles.mobileMetaChip}>
+                                                    <Text style={fpStyles.mobileMetaText}>DTM {dtm}</Text>
+                                                </View>
+                                                <View style={fpStyles.mobileMetaChip}>
+                                                    <Text style={fpStyles.mobileMetaText}>IGD {igd > 0 ? igd : '—'}</Text>
+                                                </View>
+                                                <View style={fpStyles.mobileMetaChip}>
+                                                    <Text style={fpStyles.mobileMetaText}>RPB {rpb}</Text>
+                                                </View>
+                                                <View style={fpStyles.mobileMetaChip}>
+                                                    <Text style={fpStyles.mobileMetaText}>IRS {irs}</Text>
+                                                </View>
+                                            </View>
+                                            {/* Row 3: Planned / Optimal / Earliest dates */}
+                                            <View style={fpStyles.mobileDatesRow}>
+                                                <Text style={fpStyles.mobileDateText}>
+                                                    <Text style={fpStyles.mobileDateLabel}>Planned: </Text>
+                                                    <Text style={{ color: '#1565C0', fontWeight: '600' }}>{plannedDate}</Text>
+                                                </Text>
+                                                <Text style={fpStyles.mobileDateText}>
+                                                    <Text style={fpStyles.mobileDateLabel}>Optimal: </Text>
+                                                    {idealPlantDate}
+                                                </Text>
+                                                <Text style={fpStyles.mobileDateText}>
+                                                    <Text style={fpStyles.mobileDateLabel}>Earliest: </Text>
+                                                    <Text style={{ color: '#1B5E20', fontWeight: '600' }}>{earliestPlantDate}</Text>
+                                                </Text>
+                                            </View>
+                                        </TouchableOpacity>
+                                    );
+                                }
+
                                 return (
                                     <TouchableOpacity
                                         key={item.crop.id}
@@ -1645,7 +1758,7 @@ const SuccessionDrawer = ({ visible, bedNumber, blockName, currentSuccessions, a
                                                     {item.crop.name}{item.crop.variety ? ` | ${item.crop.variety}` : ''}
                                                 </Text>
                                                 {/* ✓ Queued badge: shows the crop is in the active plan queue */}
-                                                {selectedCropIds && selectedCropIds.includes(item.crop.id) && (
+                                                {isQueued && (
                                                     <View style={{ marginLeft: 6, backgroundColor: '#2E7D32', borderRadius: 10, paddingHorizontal: 5, paddingVertical: 1 }}>
                                                         <Text style={{ fontSize: 10, color: '#fff', fontWeight: '700' }}>✓ Queued</Text>
                                                     </View>
@@ -1667,7 +1780,7 @@ const SuccessionDrawer = ({ visible, bedNumber, blockName, currentSuccessions, a
                                         <Text style={[fpStyles.tableCell, { flex: 1.5, color: '#1565C0', fontWeight: '600', fontSize: 12 }]}>{plannedDate}</Text>
                                         <Text style={[fpStyles.tableCell, { flex: 1.6 }]}>{idealPlantDate}</Text>
                                         <Text style={[fpStyles.tableCell, { flex: 2.0, fontSize: 13, color: '#1B5E20', fontWeight: '500' }]}>
-                                            {item.start_date ? `${method} ${new Date(item.start_date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : gapDatesStr}
+                                            {earliestPlantDate}
                                         </Text>
                                         <Text style={[fpStyles.tableCell, { flex: 0.5 }]}>{rpb}</Text>
                                         <Text style={[fpStyles.tableCell, { flex: 0.5 }]}>{irs}</Text>
@@ -1683,8 +1796,9 @@ const SuccessionDrawer = ({ visible, bedNumber, blockName, currentSuccessions, a
         );
     }
 
-    // ── Non-fullPage (rising drawer) path — unchanged ────────────────────────
-    const OuterWrap = ({ children }) => (
+    // ── Non-fullPage (rising drawer) path — render wrapper directly (no inline component!)
+    // so typing in the search TextInput never remounts and dismisses mobile keyboards.
+    return (
         <>
             <Animated.View
                 pointerEvents={visible ? 'auto' : 'none'}
@@ -1700,7 +1814,7 @@ const SuccessionDrawer = ({ visible, bedNumber, blockName, currentSuccessions, a
                     }}
                 />
             </Animated.View>
-            <Animated.View style={[styles.drawer, Shadows.drawer, { transform: [{ translateY }] }]}>
+            <Animated.View style={[styles.drawer, Shadows.drawer, { maxHeight: winH * 0.75, transform: [{ translateY }] }]}>
                 <View style={styles.drawerHandle} />
                 <View style={styles.drawerHeader}>
                     <View style={{ flex: 1 }}>
@@ -1719,13 +1833,6 @@ const SuccessionDrawer = ({ visible, bedNumber, blockName, currentSuccessions, a
                         <Text style={styles.drawerCloseText}>✕</Text>
                     </TouchableOpacity>
                 </View>
-                {children}
-            </Animated.View>
-        </>
-    );
-
-    return (
-        <OuterWrap>
 
                 {/* ── Enlarged Bed Diagram ── */}
                 <View style={styles.bedDiagramWrap}>
@@ -1928,6 +2035,24 @@ const SuccessionDrawer = ({ visible, bedNumber, blockName, currentSuccessions, a
                                                     );
                                                 })}
                                             </View>
+                                            {onShiftDates && (
+                                                <View style={{ marginTop: 8 }}>
+                                                    <Text style={styles.drawerInlineEditorLabel}>Shift dates:</Text>
+                                                    <View style={styles.drawerInlineEditorRow}>
+                                                        {[-7, -1, 1, 7].map(days => (
+                                                            <TouchableOpacity
+                                                                key={days}
+                                                                style={styles.drawerInlineFracBtn}
+                                                                onPress={() => onShiftDates(idx, days)}
+                                                            >
+                                                                <Text style={styles.drawerInlineFracText}>
+                                                                    {days > 0 ? `+${days}d` : `${days}d`}
+                                                                </Text>
+                                                            </TouchableOpacity>
+                                                        ))}
+                                                    </View>
+                                                </View>
+                                            )}
                                         </View>
                                     )}
                                 </View>
@@ -2118,6 +2243,93 @@ const SuccessionDrawer = ({ visible, bedNumber, blockName, currentSuccessions, a
                             })();
 
                             const bedFull = cropRemainingCoverage <= 0.01;
+                            const dtmText = item.crop.dtm > 0 ? `${item.crop.dtm}d` : 'CC';
+                            const igdText = igd > 0 ? `${igd}d` : '—';
+                            const earliestText = item.start_date
+                                ? `${method} ${new Date(item.start_date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
+                                : gapDatesStr;
+                            const isQueued = selectedCropIds && selectedCropIds.includes(item.crop.id);
+
+                            if (isPhone) {
+                                return (
+                                    <TouchableOpacity
+                                        style={[
+                                            fpStyles.mobileCard,
+                                            !effFits && !isWinterCandidate && styles.cropListRowDim,
+                                            isWinterCandidate && styles.cropListRowWinter,
+                                            hasConflict && styles.cropListRowConflict,
+                                            bedFull && styles.cropListRowFull,
+                                        ]}
+                                        onPress={(e) => {
+                                            e?.stopPropagation?.();
+                                            if (bedFull) return;
+                                            setPendingPlantItem({
+                                                item,
+                                                fits: effFits,
+                                                isWinterCandidate,
+                                                winterDtm,
+                                                availableFraction: cropRemainingCoverage
+                                            });
+                                        }}
+                                        activeOpacity={bedFull ? 1 : 0.75}
+                                    >
+                                        <View style={fpStyles.mobileCardRow1}>
+                                            <View style={{ flex: 1 }}>
+                                                <Text style={styles.cropListName}>
+                                                    {remainingCoverage >= 0.99 ? '[Full] ' : ''}{item.crop.name}
+                                                </Text>
+                                                <Text style={styles.cropListVariety}>{item.crop.variety ?? '—'}</Text>
+                                            </View>
+                                            {isQueued && (
+                                                <View style={fpStyles.queuedPill}>
+                                                    <Text style={fpStyles.queuedPillText}>✓ Queued</Text>
+                                                </View>
+                                            )}
+                                            <Text style={{
+                                                color: bedFull ? '#BF360C' : Colors.primaryGreen,
+                                                fontWeight: '800',
+                                                fontSize: bedFull ? 10 : 18,
+                                                marginLeft: 6,
+                                            }}>
+                                                {bedFull ? 'FULL' : '+'}
+                                            </Text>
+                                        </View>
+                                        {isWinterCandidate && (
+                                            <Text style={styles.cropListWinterLabel} numberOfLines={2}>
+                                                ❄️ Winter grow · est. {winterDtm}D · Very slow, extra coverage required
+                                            </Text>
+                                        )}
+                                        <View style={fpStyles.mobileMetaRow}>
+                                            <View style={fpStyles.mobileMetaChip}>
+                                                <Text style={fpStyles.mobileMetaText}>DTM {dtmText}</Text>
+                                            </View>
+                                            <View style={fpStyles.mobileMetaChip}>
+                                                <Text style={fpStyles.mobileMetaText}>IGD {igdText}</Text>
+                                            </View>
+                                            <View style={fpStyles.mobileMetaChip}>
+                                                <Text style={fpStyles.mobileMetaText}>RPB {rpb}</Text>
+                                            </View>
+                                            <View style={fpStyles.mobileMetaChip}>
+                                                <Text style={fpStyles.mobileMetaText}>IRS {irs}</Text>
+                                            </View>
+                                        </View>
+                                        <View style={fpStyles.mobileDatesRow}>
+                                            <Text style={fpStyles.mobileDateText}>
+                                                <Text style={fpStyles.mobileDateLabel}>Planned: </Text>
+                                                <Text style={{ color: '#1565C0', fontWeight: '600' }}>{plannedDate}</Text>
+                                            </Text>
+                                            <Text style={fpStyles.mobileDateText}>
+                                                <Text style={fpStyles.mobileDateLabel}>Optimal: </Text>
+                                                {idealPlantDate}
+                                            </Text>
+                                            <Text style={fpStyles.mobileDateText}>
+                                                <Text style={fpStyles.mobileDateLabel}>Earliest: </Text>
+                                                <Text style={{ color: '#1B5E20', fontWeight: '600' }}>{earliestText}</Text>
+                                            </Text>
+                                        </View>
+                                    </TouchableOpacity>
+                                );
+                            }
 
                             return (
                                 <View>
@@ -2156,12 +2368,12 @@ const SuccessionDrawer = ({ visible, bedNumber, blockName, currentSuccessions, a
                                                 </Text>
                                             )}
                                         </View>
-                                        <Text style={[styles.cropListCell, { flex: 0.6 }]}>{item.crop.dtm > 0 ? `${item.crop.dtm}d` : 'CC'}</Text>
-                                        <Text style={[styles.cropListCell, { flex: 0.6 }]}>{igd > 0 ? `${igd}d` : '—'}</Text>
+                                        <Text style={[styles.cropListCell, { flex: 0.6 }]}>{dtmText}</Text>
+                                        <Text style={[styles.cropListCell, { flex: 0.6 }]}>{igdText}</Text>
                                         <Text style={[styles.cropListCell, { flex: 1.3, fontSize: 11, color: '#1565C0', fontWeight: '600' }]}>{plannedDate}</Text>
                                         <Text style={[styles.cropListCell, { flex: 1.2, fontSize: 11 }]}>{idealPlantDate}</Text>
                                         <Text style={[styles.cropListCell, { flex: 2.3, fontSize: 11, color: '#1B5E20', fontWeight: '500' }]}>
-                                            {item.start_date ? `${method} ${new Date(item.start_date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : gapDatesStr}
+                                            {earliestText}
                                         </Text>
                                         <Text style={[styles.cropListCell, { flex: 0.5 }]}>{rpb}</Text>
                                         <Text style={[styles.cropListCell, {
@@ -2238,7 +2450,9 @@ const SuccessionDrawer = ({ visible, bedNumber, blockName, currentSuccessions, a
                         </TouchableOpacity>
                     </TouchableOpacity>
                 </Modal>
-        </OuterWrap>
+                {sharedCoverageModal}
+            </Animated.View>
+        </>
     );
 };
 
@@ -3717,10 +3931,32 @@ const fpStyles = StyleSheet.create({
     },
     ganttRowActions: {
         flexDirection: 'row',
+        flexWrap: 'wrap',
         alignItems: 'center',
         gap: 6,
         marginTop: 4,
         paddingLeft: 4,
+    },
+    ganttShiftRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+    },
+    ganttShiftBtn: {
+        paddingHorizontal: 8,
+        paddingVertical: 5,
+        minHeight: 30,
+        justifyContent: 'center',
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: '#C3C8BB',
+        backgroundColor: '#F5F7F3',
+    },
+    ganttShiftText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#2D4F1E',
+        fontVariant: ['tabular-nums'],
     },
     ganttFracBtn: {
         paddingHorizontal: 10,
@@ -3830,7 +4066,7 @@ const fpStyles = StyleSheet.create({
     },
     searchInput: {
         flex: 1,
-        fontSize: 13,
+        fontSize: 16,
         color: '#1B1C19',
         outlineStyle: 'none',
     },
@@ -3965,6 +4201,62 @@ const fpStyles = StyleSheet.create({
         gap: 2,
         borderBottomWidth: 1,
         borderBottomColor: 'rgba(195,200,187,0.2)',
+    },
+    mobileCard: {
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        gap: 6,
+        borderBottomWidth: 1,
+        borderBottomColor: 'rgba(195,200,187,0.35)',
+        backgroundColor: '#FFFFFF',
+    },
+    mobileCardRow1: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+    },
+    queuedPill: {
+        backgroundColor: '#2E7D32',
+        borderRadius: 10,
+        paddingHorizontal: 7,
+        paddingVertical: 2,
+    },
+    queuedPillText: {
+        fontSize: 10,
+        color: '#fff',
+        fontWeight: '700',
+    },
+    mobileMetaRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 6,
+    },
+    mobileMetaChip: {
+        backgroundColor: 'rgba(45,79,30,0.08)',
+        borderRadius: 6,
+        paddingHorizontal: 7,
+        paddingVertical: 2,
+    },
+    mobileMetaText: {
+        fontSize: 11,
+        fontWeight: '600',
+        color: Colors.primaryGreen,
+        fontVariant: ['tabular-nums'],
+    },
+    mobileDatesRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 10,
+    },
+    mobileDateText: {
+        fontSize: 12,
+        color: Colors.textPrimary,
+        fontVariant: ['tabular-nums'],
+    },
+    mobileDateLabel: {
+        fontSize: 11,
+        color: Colors.textSecondary,
+        fontWeight: '600',
     },
     tableRowAlt: {
         backgroundColor: '#FAFAF7',
@@ -4133,7 +4425,7 @@ const styles = StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: Colors.canvas,
-        ...Platform.select({ web: { maxHeight: '100vh', overflow: 'hidden' } }),
+        ...Platform.select({ web: { maxHeight: '100dvh', overflow: 'hidden' } }),
     },
 
     header: {
@@ -4151,6 +4443,7 @@ const styles = StyleSheet.create({
     },
     headerRow2: {
         flexDirection: 'row',
+        flexWrap: 'wrap',
         gap: Spacing.xs,
         paddingBottom: Spacing.xs,
     },
@@ -4163,9 +4456,10 @@ const styles = StyleSheet.create({
     progressText: { color: Colors.textInverse, fontFamily: FontFamily.sansBold, fontSize: Typography.xs, fontVariant: ['tabular-nums'] },
     viewToggleBtn: {
         flex: 1,
+        minWidth: 72,
         backgroundColor: 'rgba(255,255,255,0.15)',
-        paddingVertical: 6,
-        paddingHorizontal: 4,
+        paddingVertical: 7,
+        paddingHorizontal: 6,
         borderRadius: Radius.sm,
         borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)',
         alignItems: 'center',
@@ -4364,6 +4658,12 @@ const styles = StyleSheet.create({
         alignItems: 'flex-start',
         justifyContent: 'flex-start',
     },
+    gridTilePhone: {
+        width: '48%',
+        aspectRatio: 0.9,
+        minHeight: 112,
+        padding: Spacing.sm,
+    },
     gridTileHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: '100%', marginBottom: 1 },
     gridExtraBadge: { paddingHorizontal: 4, paddingVertical: 1, borderRadius: 6, backgroundColor: 'rgba(45,79,30,0.12)' },
     gridExtraBadgeText: { fontSize: 7, fontWeight: '800', color: Colors.primaryGreen },
@@ -4538,7 +4838,7 @@ const styles = StyleSheet.create({
     filterChipBadgeTextOn: { color: Colors.cream },
 
     drawerScrim: { ...StyleSheet.absoluteFillObject, backgroundColor: Colors.overlayDark, zIndex: 10 },
-    drawer: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: Colors.surface, borderTopLeftRadius: Radius.lg, borderTopRightRadius: Radius.lg, maxHeight: height * 0.75, zIndex: 11, paddingBottom: 32, ...Elevation.modal },
+    drawer: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: Colors.surface, borderTopLeftRadius: Radius.lg, borderTopRightRadius: Radius.lg, zIndex: 11, paddingBottom: 32, ...Elevation.modal },
     drawerHandle: { width: 40, height: 4, backgroundColor: Colors.borderDecorative, borderRadius: 2, alignSelf: 'center', marginTop: Spacing.sm, marginBottom: 4 },
     drawerHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md, borderBottomWidth: 1, borderBottomColor: Colors.borderDecorative, gap: Spacing.sm },
     drawerTitle: { fontFamily: FontFamily.display, fontSize: 22, color: Colors.primaryGreen },
@@ -4548,7 +4848,7 @@ const styles = StyleSheet.create({
     drawerLoading: { padding: Spacing.xl, alignItems: 'center', gap: Spacing.sm },
     drawerLoadingText: { fontSize: Typography.sm, color: Colors.mutedText, fontStyle: 'italic' },
     drawerEmpty: { padding: Spacing.lg, color: Colors.mutedText, fontSize: Typography.sm, textAlign: 'center' },
-    drawerList: { paddingBottom: Spacing.lg },
+    drawerList: { paddingBottom: 96 },
 
     // ── Months bar ──────────────────────────────────────────────────────────
     monthsBar: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: Spacing.sm, paddingVertical: 6, flexWrap: 'wrap' },
@@ -4742,7 +5042,7 @@ const styles = StyleSheet.create({
         borderColor: Colors.borderControl, paddingHorizontal: 10, height: 38,
     },
     drawerSearchIcon: { fontSize: 13, marginRight: 6, color: Colors.textSecondary },
-    drawerSearchInput: { flex: 1, fontFamily: FontFamily.sansRegular, fontSize: Typography.sm, color: Colors.textPrimary, padding: 0 },
+    drawerSearchInput: { flex: 1, fontFamily: FontFamily.sansRegular, fontSize: 16, color: Colors.textPrimary, padding: 0 },
 
     // ── Companion conflict styles ───────────────────────────────────────────────
     drawerCropRowConflict: { backgroundColor: 'rgba(183,28,28,0.04)', borderLeftWidth: 3, borderLeftColor: '#EF9A9A' },

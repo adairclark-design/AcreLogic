@@ -38,7 +38,7 @@ function YieldChip({ crop, maxYield, zipCode, chipWidth }) {
             <Text style={styles.yChipEmoji}>{crop.emoji ?? '🌿'}</Text>
             <Text style={[styles.yChipName, { color: accent }]} numberOfLines={2}>{crop.cropName}</Text>
             {crop.variety ? (
-                <Text style={[styles.yChipName, { color: accent, fontSize: 8, opacity: 0.7, fontWeight: '400', marginTop: 0 }]} numberOfLines={1}>{crop.variety}</Text>
+                <Text style={[styles.yChipName, { color: accent, fontSize: 12, opacity: 0.78, fontWeight: '400', marginTop: 0 }]} numberOfLines={1}>{crop.variety}</Text>
             ) : null}
             {/* Mini bar */}
             <View style={styles.yChipTrack}>
@@ -54,10 +54,29 @@ function YieldChip({ crop, maxYield, zipCode, chipWidth }) {
 
 // ─── Breakdown table row ──────────────────────────────────────────────────────
 
-function TableRow({ crop, isAlt, zipCode }) {
+function TableRow({ crop, isAlt, zipCode, isCompact }) {
     const price = getRetailPrice(crop.cropId, crop.category, zipCode);
     const valueLow  = price != null ? Math.round((crop.yieldLow  ?? 0) * price) : null;
     const valueHigh = price != null ? Math.round((crop.yieldHigh ?? 0) * price) : null;
+
+    if (isCompact) {
+        return (
+            <View style={[styles.tableRowStacked, isAlt && styles.tableRowAlt]}>
+                <Text style={styles.tdCropStacked}>
+                    {crop.cropName}{crop.variety ? ` (${crop.variety})` : ''}
+                </Text>
+                <View style={styles.stackedMetaRow}>
+                    <Text style={styles.tdMetaStacked}>{fmtRange(crop.yieldLow ?? 0, crop.yieldHigh ?? 0)}</Text>
+                    <Text style={[styles.tdMetaStacked, price == null && styles.tdPriceMuted]}>
+                        {price != null ? `${fmt(price)}/lb` : '—'}
+                    </Text>
+                    <Text style={styles.tdValueStacked}>
+                        {valueLow != null ? `${fmt(valueLow)}–${fmt(valueHigh)}` : '—'}
+                    </Text>
+                </View>
+            </View>
+        );
+    }
 
     return (
         <View style={[styles.tableRow, isAlt && styles.tableRowAlt]}>
@@ -87,8 +106,9 @@ export default function YieldForecast({ crops, gardenProfile }) {
     const GAP       = 6;
     const HPAD      = 32;
     const available = Math.max(0, containerWidth - HPAD);
+    const isCompact = containerWidth > 0 && containerWidth < 520;
     const COLS      = available > 1020 ? 8 : available > 720 ? 6 : available > 460 ? 4 : 2;
-    const chipWidth = available > 0 ? Math.max(96, Math.floor((available - GAP * (COLS - 1)) / COLS)) : 120;
+    const chipWidth = available > 0 ? Math.max(116, Math.floor((available - GAP * (COLS - 1)) / COLS)) : 132;
 
     // Extract zip from gardenProfile — try explicit fields first, then regex on user input / address
     const _extractZip = (profile) => {
@@ -165,12 +185,12 @@ export default function YieldForecast({ crops, gardenProfile }) {
             </View>
 
             {/* ── Hero metrics ── */}
-            <View style={styles.hero}>
+            <View style={[styles.hero, isCompact && styles.heroStacked]}>
                 <View style={styles.heroStat}>
                     <Text style={styles.heroValue}>{totalLow}–{totalHigh}</Text>
                     <Text style={styles.heroLabel}>seasonal goal (lbs)</Text>
                 </View>
-                <View style={styles.heroDivider} />
+                <View style={isCompact ? styles.heroDividerHoriz : styles.heroDivider} />
                 <View style={styles.heroStat}>
                     <Text style={styles.heroValue}>{fmt(valueLow)}–{fmt(valueHigh)}</Text>
                     <Text style={styles.heroLabel}>estimated retail value</Text>
@@ -217,22 +237,34 @@ export default function YieldForecast({ crops, gardenProfile }) {
                 <Text style={styles.sectionSub}>USDA avg retail $/lb · crop-specific where available, category avg otherwise</Text>
                 <View style={[styles.tableCard, Shadows.card]}>
                     {/* Header */}
-                    <View style={[styles.tableRow, styles.tableHeader]}>
-                        <Text style={[styles.tdCrop, styles.thText]}>Crop</Text>
-                        <Text style={[styles.tdLbs, styles.thText]}>Yield</Text>
-                        <Text style={[styles.tdPrice, styles.thText]}>$/lb</Text>
-                        <Text style={[styles.tdValue, styles.thText]}>Est. Value</Text>
-                    </View>
+                    {!isCompact && (
+                        <View style={[styles.tableRow, styles.tableHeader]}>
+                            <Text style={[styles.tdCrop, styles.thText]}>Crop</Text>
+                            <Text style={[styles.tdLbs, styles.thText]}>Yield</Text>
+                            <Text style={[styles.tdPrice, styles.thText]}>$/lb</Text>
+                            <Text style={[styles.tdValue, styles.thText]}>Est. Value</Text>
+                        </View>
+                    )}
                     {sortedByYield.map((c, i) => (
-                        <TableRow key={c.cropId} crop={c} isAlt={i % 2 === 1} zipCode={zipCode} />
+                        <TableRow key={c.cropId} crop={c} isAlt={i % 2 === 1} zipCode={zipCode} isCompact={isCompact} />
                     ))}
                     {/* Total row */}
-                    <View style={styles.totalRow}>
-                        <Text style={styles.totalLabel}>Total</Text>
-                        <Text style={styles.totalLbs}>{fmtRange(totalLow, totalHigh)}</Text>
-                        <Text style={styles.totalPrice}> </Text>
-                        <Text style={styles.totalValue}>{fmt(valueLow)}–{fmt(valueHigh)}</Text>
-                    </View>
+                    {isCompact ? (
+                        <View style={styles.totalRowStacked}>
+                            <Text style={styles.totalLabel}>Total</Text>
+                            <View style={styles.stackedMetaRow}>
+                                <Text style={styles.totalLbsStacked}>{fmtRange(totalLow, totalHigh)}</Text>
+                                <Text style={styles.totalValueStacked}>{fmt(valueLow)}–{fmt(valueHigh)}</Text>
+                            </View>
+                        </View>
+                    ) : (
+                        <View style={styles.totalRow}>
+                            <Text style={styles.totalLabel}>Total</Text>
+                            <Text style={styles.totalLbs}>{fmtRange(totalLow, totalHigh)}</Text>
+                            <Text style={styles.totalPrice}> </Text>
+                            <Text style={styles.totalValue}>{fmt(valueLow)}–{fmt(valueHigh)}</Text>
+                        </View>
+                    )}
                 </View>
             </View>
 
@@ -270,6 +302,10 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
+    heroStacked: {
+        flexDirection: 'column',
+        gap: 12,
+    },
     heroStat: { alignItems: 'center', flex: 1 },
     heroValue: {
         fontSize: 20,
@@ -278,8 +314,8 @@ const styles = StyleSheet.create({
         textAlign: 'center',
     },
     heroLabel: {
-        fontSize: Typography.xs,
-        color: 'rgba(255,255,255,0.7)',
+        fontSize: 12,
+        color: 'rgba(255,255,255,0.8)',
         marginTop: 3,
         textAlign: 'center',
     },
@@ -287,6 +323,10 @@ const styles = StyleSheet.create({
         width: 1, height: 40,
         backgroundColor: 'rgba(255,255,255,0.25)',
         marginHorizontal: Spacing.lg,
+    },
+    heroDividerHoriz: {
+        width: '100%', height: 1,
+        backgroundColor: 'rgba(255,255,255,0.25)',
     },
 
     // ── Hero subtext ──────────────────────────────────────────────────────────
@@ -359,6 +399,26 @@ const styles = StyleSheet.create({
     tdPrice:{ flex: 1, fontSize: Typography.xs, color: Colors.mutedText, textAlign: 'center' },
     tdPriceMuted: { opacity: 0.5 },
     tdValue:{ flex: 2, fontSize: Typography.xs, color: Colors.burntOrange ?? '#BF360C', textAlign: 'right', fontWeight: Typography.semiBold },
+    tableRowStacked: {
+        paddingVertical: 10,
+        paddingHorizontal: 12,
+        gap: 4,
+        borderBottomWidth: 1,
+        borderBottomColor: 'rgba(45,79,30,0.08)',
+    },
+    tdCropStacked: { fontSize: 13.5, color: Colors.primaryGreen, fontWeight: Typography.semiBold },
+    stackedMetaRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+    tdMetaStacked: { fontSize: 12, color: Colors.mutedText },
+    tdValueStacked: { fontSize: 12.5, color: Colors.burntOrange ?? '#BF360C', fontWeight: Typography.semiBold },
+    totalRowStacked: {
+        paddingVertical: 12,
+        paddingHorizontal: 12,
+        gap: 4,
+        borderTopWidth: 2,
+        borderTopColor: Colors.primaryGreen,
+    },
+    totalLbsStacked: { fontSize: 13, fontWeight: Typography.bold, color: Colors.primaryGreen },
+    totalValueStacked: { fontSize: 13.5, fontWeight: Typography.bold, color: Colors.primaryGreen },
     totalRow: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -390,31 +450,31 @@ const styles = StyleSheet.create({
         letterSpacing: 0.3,
     },
     disclaimerBody: {
-        fontSize: 10,
+        fontSize: 12,
         color: '#795548',
-        lineHeight: 15,
+        lineHeight: 17,
     },
 
     // ── Yield chip grid ───────────────────────────────────────────────────────
     yChipGrid: {
         flexDirection: 'row',
         flexWrap: 'wrap',
-        gap: 5,
+        gap: 6,
     },
     yChip: {
         backgroundColor: '#fff',
         borderRadius: 8,
         borderWidth: 1,
-        padding: 6,
+        padding: 8,
         alignItems: 'center',
         ...Shadows.card,
     },
-    yChipEmoji: { fontSize: 16, marginBottom: 2 },
+    yChipEmoji: { fontSize: 18, marginBottom: 2 },
     yChipName: {
-        fontSize: 9,
+        fontSize: 12,
         fontWeight: '700',
         textAlign: 'center',
-        lineHeight: 11,
+        lineHeight: 15,
         marginBottom: 3,
     },
     yChipTrack: {
@@ -423,7 +483,7 @@ const styles = StyleSheet.create({
         backgroundColor: 'rgba(45,79,30,0.12)',
         borderRadius: 2,
         overflow: 'hidden',
-        marginBottom: 3,
+        marginBottom: 4,
     },
     yChipFill: {
         height: '100%',
@@ -431,17 +491,17 @@ const styles = StyleSheet.create({
         opacity: 0.8,
     },
     yChipYield: {
-        fontSize: 9,
+        fontSize: 12,
         color: '#555',
         textAlign: 'center',
-        lineHeight: 11,
+        lineHeight: 15,
     },
     yChipValue: {
-        fontSize: 9,
+        fontSize: 12,
         fontWeight: '700',
         textAlign: 'center',
-        lineHeight: 11,
-        marginTop: 1,
+        lineHeight: 15,
+        marginTop: 2,
     },
 
     // ── Notice ────────────────────────────────────────────────────────────────

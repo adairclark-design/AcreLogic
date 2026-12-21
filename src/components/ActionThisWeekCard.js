@@ -172,7 +172,13 @@ const styles = StyleSheet.create({
         backgroundColor: Colors.inset,
     },
     headerTitle: { fontFamily: FontFamily.sansBold, fontSize: 13, color: Colors.primaryGreen },
-    dismissBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4, paddingHorizontal: 10, borderRadius: Radius.full, backgroundColor: Colors.selectedBg, borderWidth: 1, borderColor: Colors.selectedBorder },
+    dismissBtn: {
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4,
+        minHeight: 40, minWidth: 44,
+        paddingVertical: 8, paddingHorizontal: 14,
+        borderRadius: Radius.full, backgroundColor: Colors.selectedBg,
+        borderWidth: 1, borderColor: Colors.selectedBorder,
+    },
     dismissText: { fontFamily: FontFamily.sansBold, fontSize: 11, color: Colors.primaryGreen },
 
     scrollContent: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, gap: Spacing.sm },

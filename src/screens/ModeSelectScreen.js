@@ -192,7 +192,11 @@ export default function ModeSelectScreen({ navigation }) {
             <ScrollView
                 contentContainerStyle={[
                     styles.cardsOuter,
-                    { paddingBottom: Math.max(36, insets.bottom + 24) },
+                    {
+                        paddingBottom: Math.max(36, insets.bottom + 24),
+                        paddingLeft: Math.max(Spacing.lg, insets.left),
+                        paddingRight: Math.max(Spacing.lg, insets.right),
+                    },
                 ]}
                 showsVerticalScrollIndicator={false}
                 style={Platform.OS === 'web' ? { overflowY: 'auto', flex: 1 } : { flex: 1 }}
@@ -238,15 +242,20 @@ export default function ModeSelectScreen({ navigation }) {
                         onPress={handleCancelModal}
                     />
                     <View style={styles.modalCard} accessibilityViewIsModal>
-                        <Text style={styles.modalTitle}>Saved Family Plan Found</Text>
-                        <Text style={styles.modalBody}>
-                            Would you like to continue your existing plan or start fresh? Canceling keeps all saved progress untouched.
-                        </Text>
-                        <View style={styles.modalActions}>
-                            <ActionButton label="Keep Existing" variant="primary" onPress={handleKeepExisting} fullWidth />
-                            <ActionButton label="Start Fresh" variant="danger" onPress={handleStartFresh} fullWidth />
-                            <ActionButton label="Cancel" variant="ghost" onPress={handleCancelModal} fullWidth />
-                        </View>
+                        <ScrollView
+                            showsVerticalScrollIndicator={false}
+                            contentContainerStyle={styles.modalScrollContent}
+                        >
+                            <Text style={styles.modalTitle}>Saved Family Plan Found</Text>
+                            <Text style={styles.modalBody}>
+                                Would you like to continue your existing plan or start fresh? Canceling keeps all saved progress untouched.
+                            </Text>
+                            <View style={styles.modalActions}>
+                                <ActionButton label="Keep Existing" variant="primary" onPress={handleKeepExisting} fullWidth />
+                                <ActionButton label="Start Fresh" variant="danger" onPress={handleStartFresh} fullWidth />
+                                <ActionButton label="Cancel" variant="ghost" onPress={handleCancelModal} fullWidth />
+                            </View>
+                        </ScrollView>
                     </View>
                 </View>
             </Modal>
@@ -305,6 +314,7 @@ const styles = StyleSheet.create({
     },
 
     cardsOuter: {
+        flexGrow: 1,
         padding: Spacing.lg,
         alignItems: 'center',
     },
@@ -392,13 +402,16 @@ const styles = StyleSheet.create({
     modalCard: {
         width: '100%',
         maxWidth: 400,
+        maxHeight: Platform.OS === 'web' ? '90dvh' : '90%',
         backgroundColor: Colors.surface,
         borderRadius: Radius.lg,
         padding: Spacing.xl,
-        gap: Spacing.md,
         borderWidth: 1,
         borderColor: Colors.borderDecorative,
         ...Elevation.modal,
+    },
+    modalScrollContent: {
+        gap: Spacing.md,
     },
     modalTitle: {
         ...TypeScale.sectionHeading,

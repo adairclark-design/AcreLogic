@@ -192,7 +192,7 @@ function SectionHeader({ emoji, title, subtitle }) {
     return (
         <View style={styles.sectionHeader}>
             <Text style={styles.sectionEmoji}>{emoji}</Text>
-            <View>
+            <View style={{ flex: 1, flexShrink: 1, minWidth: 0 }}>
                 <Text style={styles.sectionTitle}>{title}</Text>
                 {subtitle ? <Text style={styles.sectionSub}>{subtitle}</Text> : null}
             </View>
@@ -229,7 +229,7 @@ function SeedCard({ crop, cardWidth }) {
                 {crop.cropName}
             </Text>
             {crop.variety ? (
-                <Text style={[styles.seedCardName, { fontSize: 9, opacity: 0.65, fontWeight: '400', marginTop: 1 }]} numberOfLines={1}>
+                <Text style={[styles.seedCardName, { fontSize: 12, opacity: 0.72, fontWeight: '400', marginTop: 1 }]} numberOfLines={1}>
                     {crop.variety}
                 </Text>
             ) : null}
@@ -469,55 +469,55 @@ const styles = StyleSheet.create({
     seedCard: {
         backgroundColor: '#fff',
         borderRadius: 8,
-        padding: 5,
+        padding: 8,
         alignItems: 'center',
         marginBottom: 6,
     },
     seedCardImg: {
-        width: 32,
-        height: 32,
+        width: 36,
+        height: 36,
         borderRadius: 6,
         overflow: 'hidden',
         backgroundColor: 'rgba(45,79,30,0.08)',
         alignItems: 'center',
         justifyContent: 'center',
-        marginBottom: 3,
+        marginBottom: 4,
     },
-    seedCardImgEl: { width: 32, height: 32 },
-    seedCardEmoji: { fontSize: 18 },
+    seedCardImgEl: { width: 36, height: 36 },
+    seedCardEmoji: { fontSize: 20 },
     seedCardName: {
-        fontSize: 9,
+        fontSize: 12.5,
         fontWeight: '600',
         color: Colors.primaryGreen,
         textAlign: 'center',
-        lineHeight: 12,
+        lineHeight: 16,
         marginBottom: 2,
     },
     seedCardPackets: {
-        fontSize: 8,
+        fontSize: 12,
         color: Colors.mutedText,
         textAlign: 'center',
     },
     seedCardPrice: {
-        fontSize: 9,
+        fontSize: 12.5,
         fontWeight: '700',
         color: Colors.primaryGreen,
         textAlign: 'center',
-        marginTop: 1,
+        marginTop: 2,
     },
     seedCardDetail: {
-        fontSize: 7,
-        color: Colors.textLight ?? '#888',
+        fontSize: 12,
+        color: Colors.textLight ?? '#666',
         textAlign: 'center',
         marginTop: 2,
     },
     seedCardVolume: {
-        fontSize: 7,
+        fontSize: 12,
         color: '#1565C0',
         fontStyle: 'italic',
         textAlign: 'center',
-        marginTop: 1,
-        opacity: 0.85,
+        marginTop: 2,
+        opacity: 0.9,
     },
 
     // ── (legacy row styles kept for any fallback reference) ─────────────────

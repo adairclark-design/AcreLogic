@@ -56,34 +56,36 @@ const FEATURES = [
 
 // ─── Billing toggle ────────────────────────────────────────────────────────────
 function BillingToggle({ mode, onChange }) {
+    const { width } = useWindowDimensions();
     const reducedMotion = useReducedMotion();
-    const slideAnim = useRef(new Animated.Value(mode === 'monthly' ? 2 : 146)).current;
+    const tabWidth = width < 360 ? 124 : 144;
+    const slideAnim = useRef(new Animated.Value(mode === 'monthly' ? 2 : tabWidth + 2)).current;
 
     useEffect(() => {
         animateTiming(
             slideAnim,
-            { toValue: mode === 'monthly' ? 2 : 146, duration: DURATION.select },
+            { toValue: mode === 'monthly' ? 2 : tabWidth + 2, duration: DURATION.select },
             reducedMotion
         );
-    }, [mode, reducedMotion, slideAnim]);
+    }, [mode, reducedMotion, slideAnim, tabWidth]);
 
     return (
         <View style={toggle.wrap} accessibilityRole="tablist">
-            <Animated.View style={[toggle.pill, { transform: [{ translateX: slideAnim }] }]} />
+            <Animated.View style={[toggle.pill, { width: tabWidth, transform: [{ translateX: slideAnim }] }]} />
 
             <TouchableOpacity
-                style={toggle.tab}
+                style={[toggle.tab, { width: tabWidth }]}
                 onPress={() => onChange('monthly')}
                 activeOpacity={0.85}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: mode === 'monthly' }}
             >
-                <Text style={[toggle.tabText, mode === 'monthly' && toggle.tabTextActive]}>
+                <Text style={[toggle.tabText, mode === 'monthly' && toggle.tabTextActive]} numberOfLines={1}>
                     Monthly
                 </Text>
             </TouchableOpacity>
             <TouchableOpacity
-                style={toggle.tab}
+                style={[toggle.tab, { width: tabWidth }]}
                 onPress={() => onChange('season')}
                 activeOpacity={0.85}
                 accessibilityRole="tab"
@@ -95,7 +97,7 @@ function BillingToggle({ mode, onChange }) {
                         size={12}
                         color={mode === 'season' ? Colors.primaryGreen : Colors.textInverseMuted}
                     />
-                    <Text style={[toggle.tabText, mode === 'season' && toggle.tabTextActive]}>
+                    <Text style={[toggle.tabText, mode === 'season' && toggle.tabTextActive]} numberOfLines={1}>
                         Season Pass
                     </Text>
                 </View>
@@ -543,23 +545,31 @@ export default function PricingScreen({ navigation }) {
                     <View style={styles.compareTitleWrap}>
                         <Text style={styles.compareTitle}>Full Feature Comparison</Text>
                     </View>
-                    <View style={[styles.featureRow, isDesktop && styles.featureRowDesktop, styles.featureHeaderRow]}>
-                        <Text style={[styles.featureLabel, isDesktop && styles.featureLabelDesktop, styles.featureHeaderLabel]}>
-                            Feature
-                        </Text>
-                        {TIERS.map(t => (
-                            <Text key={t.key} style={[
-                                styles.featureCell,
-                                isDesktop ? styles.featureCellDesktop : styles.featureCellMobile,
-                                styles.featureHeaderCell,
-                            ]}>
-                                {t.key === 'premium' && billingMode === 'season' ? 'Season' : t.name}
-                            </Text>
-                        ))}
-                    </View>
-                    {FEATURES.map((f, i) => (
-                        <FeatureRow key={f.label} feature={f} isDesktop={isDesktop} index={i} />
-                    ))}
+                    <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        contentContainerStyle={styles.compareScrollContent}
+                    >
+                        <View style={styles.compareTableInner}>
+                            <View style={[styles.featureRow, isDesktop && styles.featureRowDesktop, styles.featureHeaderRow]}>
+                                <Text style={[styles.featureLabel, isDesktop && styles.featureLabelDesktop, styles.featureHeaderLabel]}>
+                                    Feature
+                                </Text>
+                                {TIERS.map(t => (
+                                    <Text key={t.key} style={[
+                                        styles.featureCell,
+                                        isDesktop ? styles.featureCellDesktop : styles.featureCellMobile,
+                                        styles.featureHeaderCell,
+                                    ]}>
+                                        {t.key === 'premium' && billingMode === 'season' ? 'Season' : t.name}
+                                    </Text>
+                                ))}
+                            </View>
+                            {FEATURES.map((f, i) => (
+                                <FeatureRow key={f.label} feature={f} isDesktop={isDesktop} index={i} />
+                            ))}
+                        </View>
+                    </ScrollView>
                 </SurfaceCard>
 
                 {/* ── Fine print ── */}
@@ -872,6 +882,13 @@ const styles = StyleSheet.create({
     // Feature comparison
     compareCard: {
         overflow: 'hidden',
+    },
+    compareScrollContent: {
+        flexGrow: 1,
+    },
+    compareTableInner: {
+        flex: 1,
+        minWidth: 340,
     },
     compareTitleWrap: {
         paddingHorizontal: Spacing.lg,

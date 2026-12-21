@@ -34,6 +34,7 @@ function FormField({
     onChangeText,
     placeholder,
     keyboardType = 'default',
+    inputMode = 'text',
     returnKeyType = 'next',
     onSubmitEditing,
     inputRef,
@@ -55,6 +56,7 @@ function FormField({
                 placeholder={placeholder}
                 placeholderTextColor={Colors.textSecondary}
                 keyboardType={keyboardType}
+                inputMode={inputMode}
                 returnKeyType={returnKeyType}
                 onSubmitEditing={onSubmitEditing}
                 onFocus={() => setFocused(true)}
@@ -87,7 +89,7 @@ const f = StyleSheet.create({
         paddingVertical: 12,
         paddingHorizontal: 14,
         fontFamily: FontFamily.sansMedium,
-        fontSize: 15,
+        fontSize: 16,
         color: Colors.textPrimary,
     },
     tabular: {
@@ -189,6 +191,7 @@ export default function EditFarmProfileScreen({ navigation, route }) {
         <KeyboardAvoidingView
             style={s.flex}
             behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top : 0}
         >
             <View style={s.container}>
                 {/* ── Header ─────────────────────────────────────────────── */}
@@ -279,6 +282,7 @@ export default function EditFarmProfileScreen({ navigation, route }) {
                                 onChangeText={setEmployees}
                                 placeholder="e.g. 3"
                                 keyboardType="number-pad"
+                                inputMode="numeric"
                                 returnKeyType="next"
                                 onSubmitEditing={() => zipRef.current?.focus()}
                                 autoCapitalize="none"
@@ -293,6 +297,7 @@ export default function EditFarmProfileScreen({ navigation, route }) {
                                 onChangeText={setZip}
                                 placeholder="e.g. 97401"
                                 keyboardType="number-pad"
+                                inputMode="numeric"
                                 returnKeyType="next"
                                 onSubmitEditing={() => locationRef.current?.focus()}
                                 autoCapitalize="none"

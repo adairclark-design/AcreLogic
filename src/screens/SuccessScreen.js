@@ -4,7 +4,7 @@
  * Confirmation screen shown after beta access or returning checkout sessions.
  */
 import React, { useEffect, useState, useRef } from 'react';
-import { View, Text, StyleSheet, Animated } from 'react-native';
+import { View, Text, StyleSheet, Animated, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
     Colors, FontFamily, TypeScale, Spacing, Elevation,
@@ -51,14 +51,18 @@ export default function SuccessScreen({ route, navigation }) {
     ];
 
     return (
-        <View
-            style={[
+        <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={[
                 styles.container,
                 {
                     paddingTop: Math.max(insets.top, Spacing.lg),
                     paddingBottom: Math.max(insets.bottom, Spacing.lg),
+                    paddingLeft: Math.max(Spacing.lg, insets.left),
+                    paddingRight: Math.max(Spacing.lg, insets.right),
                 },
             ]}
+            showsVerticalScrollIndicator={false}
         >
             <Animated.View style={[styles.cardWrap, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
                 <SurfaceCard style={styles.card}>
@@ -96,17 +100,20 @@ export default function SuccessScreen({ route, navigation }) {
                     />
                 </SurfaceCard>
             </Animated.View>
-        </View>
+        </ScrollView>
     );
 }
 
 const styles = StyleSheet.create({
-    container: {
+    scroll: {
         flex: 1,
+        backgroundColor: Colors.canvas,
+    },
+    container: {
+        flexGrow: 1,
         backgroundColor: Colors.canvas,
         alignItems: 'center',
         justifyContent: 'center',
-        paddingHorizontal: Spacing.lg,
     },
     cardWrap: {
         width: '100%',

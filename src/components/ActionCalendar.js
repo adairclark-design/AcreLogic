@@ -36,7 +36,7 @@
  * are dropped.
  */
 import React from 'react';
-import { View, Text, ScrollView, StyleSheet, Platform } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Platform, useWindowDimensions } from 'react-native';
 import { Colors, FontFamily, Typography, Spacing, Radius } from '../theme';
 
 // ─── Event type config ────────────────────────────────────────────────────────
@@ -436,12 +436,12 @@ function groupEvents(events) {
 }
 
 // ─── Chip component ───────────────────────────────────────────────────────────
-function EventChip({ ev }) {
+function EventChip({ ev, chipWidthStyle }) {
     const t  = EVENT_TYPES[ev.type] ?? EVENT_TYPES.sow;
     const sm = START_METHOD[ev.methodKey] ?? START_METHOD.direct_sow;
 
     return (
-        <View style={[styles.chip, { backgroundColor: t.bg, borderColor: t.border }]}>
+        <View style={[styles.chip, chipWidthStyle, { backgroundColor: t.bg, borderColor: t.border }]}>
             {/* Top row: emoji + action label */}
             <View style={styles.chipTop}>
                 <Text style={styles.chipEmoji}>{t.emoji}</Text>
@@ -503,27 +503,27 @@ function EventChip({ ev }) {
 }
 
 // ─── Week and Month sections ──────────────────────────────────────────────────
-function WeekSection({ week }) {
+function WeekSection({ week, chipWidthStyle }) {
     return (
         <View style={styles.weekSection}>
             <Text style={styles.weekLabel}>{week.weekLabel}</Text>
             <View style={styles.chipGrid}>
                 {week.events.map((ev, i) => (
-                    <EventChip key={`${ev.weekKey}-${ev.displayName}-${ev.type}-${i}`} ev={ev} />
+                    <EventChip key={`${ev.weekKey}-${ev.displayName}-${ev.type}-${i}`} ev={ev} chipWidthStyle={chipWidthStyle} />
                 ))}
             </View>
         </View>
     );
 }
 
-function MonthSection({ month }) {
+function MonthSection({ month, chipWidthStyle }) {
     return (
         <View style={styles.monthSection}>
             <Text style={[styles.monthLabel, month.isHighlight && { color: '#E65100' }]}>
                 {month.isHighlight ? month.monthLabel : month.monthLabel.toUpperCase()}
             </Text>
             <View style={[styles.monthDivider, month.isHighlight && { backgroundColor: '#E65100', opacity: 0.4 }]} />
-            {month.weeks.map(w => <WeekSection key={w.weekKey} week={w} />)}
+            {month.weeks.map(w => <WeekSection key={w.weekKey} week={w} chipWidthStyle={chipWidthStyle} />)}
         </View>
     );
 }
@@ -546,6 +546,13 @@ function Legend() {
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 export default function ActionCalendar({ crops, gardenProfile }) {
+    const { width } = useWindowDimensions();
+    // 2 cols on <640px, 3 cols on 640-899px, 6 cols on >=900px
+    const chipWidthStyle = width < 640
+        ? { width: Platform.OS === 'web' ? 'calc(50% - 4px)' : '48.5%' }
+        : width < 900
+            ? { width: Platform.OS === 'web' ? 'calc(33.33% - 5.34px)' : '31.8%' }
+            : { width: Platform.OS === 'web' ? 'calc(16.66% - 6.67px)' : '15.5%' };
     if (!gardenProfile) {
         return (
             <View style={styles.emptyState}>
@@ -619,7 +626,7 @@ export default function ActionCalendar({ crops, gardenProfile }) {
 
             <Legend />
 
-            {grouped.map(m => <MonthSection key={m.monthLabel} month={m} />)}
+            {grouped.map(m => <MonthSection key={m.monthLabel} month={m} chipWidthStyle={chipWidthStyle} />)}
 
             <View style={styles.footer}>
                 <Text style={styles.footerText}>
@@ -748,46 +755,44 @@ const styles = StyleSheet.create({
     chipGrid: {
         flexDirection: 'row',
         flexWrap: 'wrap',
-        gap: 4,
+        gap: 8,
     },
     chip: {
-        width: Platform.OS === 'web' ? 'calc(16.66% - 3.34px)' : '15.5%',
-        minWidth: 52,
         borderRadius: 6,
         borderWidth: 1,
-        padding: 5,
+        padding: 8,
     },
     chipTop: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 2,
-        marginBottom: 2,
+        gap: 4,
+        marginBottom: 3,
     },
-    chipEmoji:  { fontSize: 11 },
+    chipEmoji:  { fontSize: 12 },
     chipType: {
-        fontSize: 9,
+        fontSize: 11,
         fontWeight: '700',
         textTransform: 'uppercase',
-        letterSpacing: 0.3,
+        letterSpacing: 0.2,
         flex: 1,
     },
     chipCrop: {
-        fontSize: 11,
+        fontSize: 12.5,
         fontWeight: '700',
-        lineHeight: 13,
-        marginBottom: 3,
+        lineHeight: 16,
+        marginBottom: 4,
     },
 
     nurseryBadge: {
         backgroundColor: '#EDE7F6',
         borderRadius: 3,
-        paddingHorizontal: 3,
-        paddingVertical: 1,
-        marginBottom: 2,
+        paddingHorizontal: 4,
+        paddingVertical: 2,
+        marginBottom: 3,
         alignSelf: 'flex-start',
     },
     nurseryText: {
-        fontSize: 8,
+        fontSize: 11,
         color: '#4A0072',
         fontWeight: '700',
     },
@@ -818,9 +823,9 @@ const styles = StyleSheet.create({
         letterSpacing: 0.2,
     },
     chipSeeds: {
-        fontSize: 10,
+        fontSize: 12,
         color: '#333',
-        lineHeight: 13,
+        lineHeight: 16,
     },
     chipExpanded: {
         marginTop: 4,
@@ -830,9 +835,9 @@ const styles = StyleSheet.create({
         gap: 2,
     },
     chipDetail: {
-        fontSize: 10,
+        fontSize: 11.5,
         color: '#444',
-        lineHeight: 13,
+        lineHeight: 15,
     },
 
     emptyState: {

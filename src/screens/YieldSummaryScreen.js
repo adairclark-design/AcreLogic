@@ -148,6 +148,7 @@ export default function YieldSummaryScreen({ navigation, route }) {
 
     const { width } = useWindowDimensions();
     const isLargeScreen = width >= 768;
+    const isNarrow = width < 640;
 
     return (
         <View style={styles.container}>
@@ -158,39 +159,43 @@ export default function YieldSummaryScreen({ navigation, route }) {
                 activeRoute="YieldSummary"
                 rightAction={
                     <View style={{ flexDirection: 'row', gap: 8 }}>
-                        <TouchableOpacity
-                            style={styles.headerActionBtn}
-                            onPress={() => {
-                                const forecastBeds = {};
-                                Object.entries(byBed).forEach(([bedKey, ests]) => {
-                                    if (Array.isArray(ests) && ests.length > 0) {
-                                        const bn = ests[0].bed_number ?? bedKey;
-                                        if (!forecastBeds[bn]) forecastBeds[bn] = [];
-                                        ests.forEach(e => {
-                                            forecastBeds[bn].push({
-                                                crop_id: e.crop_id,
-                                                start_date: e.start_date,
-                                                end_date: e.end_date,
-                                            });
+                        {isLargeScreen && (
+                            <>
+                                <TouchableOpacity
+                                    style={styles.headerActionBtn}
+                                    onPress={() => {
+                                        const forecastBeds = {};
+                                        Object.entries(byBed).forEach(([bedKey, ests]) => {
+                                            if (Array.isArray(ests) && ests.length > 0) {
+                                                const bn = ests[0].bed_number ?? bedKey;
+                                                if (!forecastBeds[bn]) forecastBeds[bn] = [];
+                                                ests.forEach(e => {
+                                                    forecastBeds[bn].push({
+                                                        crop_id: e.crop_id,
+                                                        start_date: e.start_date,
+                                                        end_date: e.end_date,
+                                                    });
+                                                });
+                                            }
                                         });
-                                    }
-                                });
-                                const fallbackBeds = Object.keys(forecastBeds).length > 0 ? forecastBeds : (routeSuccs || {});
-                                navigation.navigate('HarvestForecast', { farmProfile, planId, bedSuccessions: fallbackBeds });
-                            }}
-                            accessibilityRole="button"
-                            accessibilityLabel="Open Harvest Forecast"
-                        >
-                            <BotanicalIcon name="calendar" size={17} color={Colors.cream} />
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                            style={styles.headerActionBtn}
-                            onPress={() => navigation.navigate('FieldJournal', { farmProfile, planId })}
-                            accessibilityRole="button"
-                            accessibilityLabel="Open Field Journal"
-                        >
-                            <BotanicalIcon name="book-open" size={17} color={Colors.cream} />
-                        </TouchableOpacity>
+                                        const fallbackBeds = Object.keys(forecastBeds).length > 0 ? forecastBeds : (routeSuccs || {});
+                                        navigation.navigate('HarvestForecast', { farmProfile, planId, bedSuccessions: fallbackBeds });
+                                    }}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Open Harvest Forecast"
+                                >
+                                    <BotanicalIcon name="calendar" size={17} color={Colors.cream} />
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                    style={styles.headerActionBtn}
+                                    onPress={() => navigation.navigate('FieldJournal', { farmProfile, planId })}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Open Field Journal"
+                                >
+                                    <BotanicalIcon name="book-open" size={17} color={Colors.cream} />
+                                </TouchableOpacity>
+                            </>
+                        )}
                         <TouchableOpacity
                             style={styles.headerActionBtn}
                             onPress={() => navigation.navigate('RevenuePlanner', { farmProfile, planId })}
@@ -299,7 +304,7 @@ export default function YieldSummaryScreen({ navigation, route }) {
                                 if (bedEstimates.length === 0) return null;
                                 const bedTotal = bedEstimates.reduce((s, e) => s + (e.gross_revenue_mid ?? 0), 0);
                                 return (
-                                    <View key={globalId} style={[styles.bedBreakdownCard, isLargeScreen && styles.gridItemHalf]}>
+                                    <View key={globalId} style={[styles.bedBreakdownCard, isLargeScreen && styles.gridItemHalf, isNarrow && styles.bedBreakdownCardFull]}>
                                         <View style={styles.bedBreakdownHeader}>
                                             <Text style={styles.bedBreakdownTitle}>{globalId}</Text>
                                             <Text style={styles.bedBreakdownTotal}>${fmtNum(Math.round(bedTotal))}</Text>
@@ -410,9 +415,9 @@ function fractionLabel(f) {
 function fmtNum(n) { return Math.round(n ?? 0).toLocaleString(); }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: Colors.canvas, ...Platform.select({ web: { maxHeight: '100vh', overflow: 'hidden' } }) },
+    container: { flex: 1, backgroundColor: Colors.canvas, ...Platform.select({ web: { maxHeight: '100dvh', overflow: 'hidden' } }) },
     headerActionBtn: {
-        width: 36, height: 36, borderRadius: 18,
+        width: 40, height: 40, borderRadius: 20,
         backgroundColor: 'rgba(245,245,220,0.14)',
         borderWidth: 1, borderColor: 'rgba(245,245,220,0.22)',
         alignItems: 'center', justifyContent: 'center',
@@ -517,7 +522,7 @@ const styles = StyleSheet.create({
     topCropRevenueRange: { fontFamily: FontFamily.sansMedium, fontSize: 11, color: Colors.textSecondary, fontVariant: ['tabular-nums'] },
 
     bedBreakdownCard: {
-        flex: 1, minWidth: 320, maxWidth: 500,
+        flex: 1, maxWidth: 500,
         backgroundColor: Colors.surface,
         borderRadius: Radius.md,
         overflow: 'hidden',
@@ -525,6 +530,11 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: Colors.borderDecorative,
         ...Elevation.card,
+    },
+    bedBreakdownCardFull: {
+        width: '100%',
+        maxWidth: '100%',
+        minWidth: 0,
     },
     bedBreakdownHeader: {
         flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
@@ -540,7 +550,7 @@ const styles = StyleSheet.create({
     bedEstCrop: { fontFamily: FontFamily.sansSemiBold, fontSize: 13, color: Colors.primaryGreen },
     bedEstVariety: { fontFamily: FontFamily.sansRegular, fontSize: 11, color: Colors.textSecondary },
     fractionBadge: { backgroundColor: Colors.selectedBg, paddingHorizontal: 5, paddingVertical: 2, borderRadius: 4 },
-    fractionBadgeText: { fontFamily: FontFamily.sansBold, fontSize: 9, color: Colors.primaryGreen },
+    fractionBadgeText: { fontFamily: FontFamily.sansBold, fontSize: 11, color: Colors.primaryGreen },
     bedEstDetail: { fontFamily: FontFamily.sansMedium, fontSize: 11, color: Colors.textSecondary, fontVariant: ['tabular-nums'] },
     bedEstRevenue: { fontFamily: FontFamily.sansBold, fontSize: 13, color: Colors.primaryGreen, fontVariant: ['tabular-nums'] },
 

@@ -2,7 +2,7 @@ import React, { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import {
     View, Text, StyleSheet, ScrollView, TouchableOpacity,
-    ActivityIndicator, Platform
+    ActivityIndicator, Platform, useWindowDimensions,
 } from 'react-native';
 import {
     Colors, FontFamily, TypeScale, Spacing, Radius, Elevation,
@@ -189,7 +189,7 @@ const TRAY_OPTIONS = [
 ];
 
 // ─── Components ───────────────────────────────────────────────────────────────
-function EventChip({ ev, selectedTray, onTrayChange }) {
+function EventChip({ ev, selectedTray, onTrayChange, chipWidthStyle }) {
     const t = EVENT_TYPES[ev.type] ?? EVENT_TYPES.direct_seed;
     const [trayPickerOpen, setTrayPickerOpen] = useState(false);
 
@@ -203,7 +203,7 @@ function EventChip({ ev, selectedTray, onTrayChange }) {
     const trayUnitPlural = selectedTray?.type === 'pot' ? 'pots' : 'trays';
 
     return (
-        <View style={[styles.chip, { backgroundColor: t.bg, borderColor: t.border }]}>
+        <View style={[styles.chip, chipWidthStyle, { backgroundColor: t.bg, borderColor: t.border }]}>
             <View style={styles.chipTop}>
                 <BotanicalIcon name={t.iconName} size={13} color={t.color} />
                 <Text style={[styles.chipType, { color: t.color }]} numberOfLines={1}>
@@ -365,7 +365,7 @@ function EventChip({ ev, selectedTray, onTrayChange }) {
     );
 }
 
-function WeekSection({ week, traySelections, onTrayChange }) {
+function WeekSection({ week, traySelections, onTrayChange, chipWidthStyle }) {
     const getWeeklyTraySummary = () => {
         const counts = {};
         week.events.forEach(ev => {
@@ -415,6 +415,7 @@ function WeekSection({ week, traySelections, onTrayChange }) {
                             ev={ev}
                             selectedTray={traySelections[trayKey] ?? ev.tray ?? null}
                             onTrayChange={(tray) => onTrayChange(trayKey, tray)}
+                            chipWidthStyle={chipWidthStyle}
                         />
                     );
                 })}
@@ -423,7 +424,7 @@ function WeekSection({ week, traySelections, onTrayChange }) {
     );
 }
 
-function MonthSection({ month, traySelections, onTrayChange }) {
+function MonthSection({ month, traySelections, onTrayChange, chipWidthStyle }) {
     return (
         <View style={styles.monthSection}>
             <View style={styles.monthLabelRow}>
@@ -445,6 +446,7 @@ function MonthSection({ month, traySelections, onTrayChange }) {
                     week={w}
                     traySelections={traySelections}
                     onTrayChange={onTrayChange}
+                    chipWidthStyle={chipWidthStyle}
                 />
             ))}
         </View>
@@ -452,7 +454,13 @@ function MonthSection({ month, traySelections, onTrayChange }) {
 }
 
 export default function CropCalendarScreen({ navigation, route }) {
+    const { width } = useWindowDimensions();
     const { farmProfile = {}, planId, bedSuccessions, fromWorkspace } = route?.params ?? {};
+    const chipWidthStyle = width < 640
+        ? { width: '100%', minWidth: 0 }
+        : width < 1024
+            ? { width: Platform.OS === 'web' ? 'calc(50% - 4px)' : '48.5%', minWidth: 0 }
+            : { width: Platform.OS === 'web' ? 'calc(16.66% - 7px)' : '48%', minWidth: 140 };
     const [events, setEvents] = useState([]);
     const [loading, setLoading] = useState(true);
     const [activeTab, setActiveTab] = useState('planting'); // 'planting' | 'harvests'
@@ -631,7 +639,11 @@ export default function CropCalendarScreen({ navigation, route }) {
                     <Text style={screenStyles.loadingText}>Start laying out blocks to populate your timeline.</Text>
                 </View>
             ) : (
-                <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
+                <ScrollView
+                    contentContainerStyle={styles.container}
+                    showsVerticalScrollIndicator={false}
+                    dataSet={{ printscroll: 'true' }}
+                >
                     {/* Banners */}
                     {events.some(e => e.wasRebased) && (
                         <View style={styles.rebaseBanner}>
@@ -657,6 +669,7 @@ export default function CropCalendarScreen({ navigation, route }) {
                             month={m}
                             traySelections={traySelections}
                             onTrayChange={handleTrayChange}
+                            chipWidthStyle={chipWidthStyle}
                         />
                     ))}
                     <View style={{ height: 100 }} />
@@ -681,7 +694,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: Spacing.md,
         paddingTop: Spacing.lg,
         paddingBottom: 180,
-        ...Platform.select({ web: { maxHeight: '100vh', overflowY: 'scroll' } }),
+        ...Platform.select({ web: { maxHeight: '100dvh', overflowY: 'scroll' } }),
     },
     monthSection: { marginBottom: Spacing.xl },
     monthLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
@@ -731,8 +744,6 @@ const styles = StyleSheet.create({
         gap: 8,
     },
     chip: {
-        width: Platform.OS === 'web' ? 'calc(16.66% - 7px)' : '48%',
-        minWidth: 140,
         borderRadius: Radius.sm,
         borderWidth: 1,
         padding: 10,

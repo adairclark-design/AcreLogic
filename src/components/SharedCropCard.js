@@ -152,7 +152,8 @@ export default function SharedCropCard({
                 {/* Quick-scan data badges */}
                 <View style={styles.cropBadgeRow}>
                     {dtmSpeed ? (
-                        <View style={[styles.dtmPill, { borderLeftColor: categoryColor, borderLeftWidth: 2 }]}>
+                        <View style={styles.dtmPill}>
+                            <View style={[styles.dtmAccentBar, { backgroundColor: categoryColor }]} />
                             <Text style={styles.dtmDot}>{dtmSpeed.dot}</Text>
                             <Text style={styles.dtmPillText}>{dtmSpeed.label}</Text>
                         </View>
@@ -178,7 +179,11 @@ export default function SharedCropCard({
                 {onShopPress && priceData && priceData.lowestPrice !== null ? (
                     <TouchableOpacity
                         style={styles.pricePillWrapper}
-                        onPress={() => onShopPress(crop, priceData)}
+                        onPress={(e) => {
+                            e?.stopPropagation?.();
+                            onShopPress(crop, priceData);
+                        }}
+                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                         activeOpacity={0.8}
                     >
                         <View style={[styles.pricePill, { borderColor: categoryColor }]}>
@@ -290,10 +295,17 @@ const styles = StyleSheet.create({
         backgroundColor: Colors.inset,
         borderRadius: 4,
         paddingVertical: 2,
-        paddingHorizontal: 5,
+        paddingRight: 5,
+        paddingLeft: 0,
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 2,
+        gap: 3,
+        overflow: 'hidden',
+    },
+    dtmAccentBar: {
+        width: 3,
+        alignSelf: 'stretch',
+        marginRight: 1,
     },
     dtmDot: {
         fontSize: 7,
@@ -333,14 +345,18 @@ const styles = StyleSheet.create({
     pricePillWrapper: {
         width: '100%',
         alignItems: 'center',
+        justifyContent: 'center',
+        minHeight: 34,
         paddingHorizontal: 8,
         paddingBottom: 2,
     },
     pricePill: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingVertical: 3,
-        paddingHorizontal: 9,
+        justifyContent: 'center',
+        minHeight: 28,
+        paddingVertical: 4,
+        paddingHorizontal: 10,
         borderRadius: Radius.full,
         borderWidth: 1,
         backgroundColor: Colors.surface,

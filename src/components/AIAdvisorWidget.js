@@ -71,6 +71,7 @@ const TypingIndicator = () => {
 // ─── Main Widget ──────────────────────────────────────────────────────────────
 export default function AIAdvisorWidget({ farmProfile = {}, selectedCrops = [], bedSuccessions = {} }) {
     const { width: screenW, height: screenH } = useWindowDimensions();
+    const isPhone = screenW < 600;
     const reducedMotion = useReducedMotion();
     const panelW = Math.min(screenW * 0.9, 400);
     const [isOpen, setIsOpen] = useState(false);
@@ -164,21 +165,58 @@ export default function AIAdvisorWidget({ farmProfile = {}, selectedCrops = [], 
         setIsThinking(true);
 
         try {
-            const reader = new FileReader();
-            const base64 = await new Promise((resolve, reject) => {
-                reader.onload = (e) => resolve(e.target.result.split(',')[1]);
+            const readAsDataUrl = (f) => new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (e) => resolve(e.target.result);
                 reader.onerror = reject;
-                reader.readAsDataURL(file);
+                reader.readAsDataURL(f);
             });
+
+            const compressImageWeb = async (f, maxDimension = 1200, quality = 0.82) => {
+                const dataUrl = await readAsDataUrl(f);
+                if (typeof document === 'undefined' || typeof window === 'undefined') {
+                    return { base64: dataUrl.split(',')[1], mimeType: f.type || 'image/jpeg' };
+                }
+                try {
+                    const img = await new Promise((resolve, reject) => {
+                        const el = new window.Image();
+                        el.onload = () => resolve(el);
+                        el.onerror = reject;
+                        el.src = dataUrl;
+                    });
+                    const origW = img.naturalWidth || img.width;
+                    const origH = img.naturalHeight || img.height;
+                    if (!origW || !origH) {
+                        return { base64: dataUrl.split(',')[1], mimeType: f.type || 'image/jpeg' };
+                    }
+                    const scale = Math.min(1, maxDimension / Math.max(origW, origH));
+                    const targetW = Math.max(1, Math.round(origW * scale));
+                    const targetH = Math.max(1, Math.round(origH * scale));
+                    const canvas = document.createElement('canvas');
+                    canvas.width = targetW;
+                    canvas.height = targetH;
+                    const ctx = canvas.getContext('2d');
+                    if (!ctx) {
+                        return { base64: dataUrl.split(',')[1], mimeType: f.type || 'image/jpeg' };
+                    }
+                    ctx.drawImage(img, 0, 0, targetW, targetH);
+                    const compressedUrl = canvas.toDataURL('image/jpeg', quality);
+                    return { base64: compressedUrl.split(',')[1], mimeType: 'image/jpeg' };
+                } catch {
+                    return { base64: dataUrl.split(',')[1], mimeType: f.type || 'image/jpeg' };
+                }
+            };
+
+            const { base64, mimeType } = await compressImageWeb(file, 1200, 0.82);
 
             const cropNames = (Array.isArray(selectedCrops) ? selectedCrops : []).map(c =>
                 typeof c === 'string' ? c : c?.crop_name ?? c?.name ?? ''
             ).filter(Boolean);
 
-            const diagnosis = await askAdvisorWithImage(base64, file.type, {
+            const diagnosis = await askAdvisorWithImage(base64, mimeType, {
                 cropNames,
-                location: farmProfile?.address ?? farmProfile?.usda_zone ?? 'unknown',
-                farmProfile,
+                location: safeProfile?.address ?? safeProfile?.usda_zone ?? 'unknown',
+                farmProfile: safeProfile,
             });
 
             setMessages(prev => [...prev, { role: 'assistant', content: diagnosis }]);
@@ -201,7 +239,17 @@ export default function AIAdvisorWidget({ farmProfile = {}, selectedCrops = [], 
     });
 
     return (
-        <View style={styles.container} pointerEvents="box-none">
+        <View
+            style={[
+                styles.container,
+                isPhone && styles.containerPhone,
+                isPhone && !isOpen && styles.containerPhoneClosed,
+                Platform.OS === 'web' && isPhone && {
+                    paddingBottom: 'max(16px, env(safe-area-inset-bottom, 0px))',
+                },
+            ]}
+            pointerEvents="box-none"
+        >
 
             {/* ── Chat Panel ── */}
             {isOpen && (
@@ -307,12 +355,13 @@ export default function AIAdvisorWidget({ farmProfile = {}, selectedCrops = [], 
             {/* ── FAB ── */}
             <Animated.View style={[styles.fab, { opacity: fabAnim, transform: [{ scale: fabAnim }] }]}>
                 <TouchableOpacity
-                    style={styles.fabButton}
+                    style={[styles.fabButton, isPhone && styles.fabButtonPhone]}
                     onPress={openPanel}
                     activeOpacity={0.88}
+                    accessibilityLabel="Ask Max farming advisor"
                 >
-                    <BotanicalIcon name="message-circle" size={18} color={Colors.cream} />
-                    <Text style={styles.fabLabel}>Ask Max</Text>
+                    <BotanicalIcon name="message-circle" size={isPhone ? 20 : 18} color={Colors.cream} />
+                    {!isPhone && <Text style={styles.fabLabel}>Ask Max</Text>}
                 </TouchableOpacity>
             </Animated.View>
 
@@ -328,6 +377,13 @@ const styles = StyleSheet.create({
         paddingBottom: Platform.OS === 'ios' ? 100 : 80,
         paddingRight: Spacing.md,
         zIndex: 999,
+    },
+    containerPhone: {
+        paddingBottom: Platform.OS === 'ios' ? 24 : 16,
+        paddingRight: 14,
+    },
+    containerPhoneClosed: {
+        zIndex: 9,
     },
 
     // ── Panel ──────────────────────────────────────────────────────────────────
@@ -390,7 +446,7 @@ const styles = StyleSheet.create({
         backgroundColor: Colors.surface,
     },
     input: {
-        flex: 1, fontFamily: FontFamily.sansRegular, fontSize: 13.5, color: Colors.textPrimary,
+        flex: 1, fontFamily: FontFamily.sansRegular, fontSize: 16, color: Colors.textPrimary,
         backgroundColor: '#FFFFFF', borderRadius: Radius.md,
         paddingHorizontal: Spacing.sm + 2, paddingVertical: 8,
         maxHeight: 80, borderWidth: 1, borderColor: Colors.borderControl,
@@ -419,6 +475,15 @@ const styles = StyleSheet.create({
         borderRadius: 30,
         borderWidth: 1, borderColor: 'rgba(210,180,140,0.3)',
         ...Elevation.lifted,
+    },
+    fabButtonPhone: {
+        width: 48,
+        height: 48,
+        paddingVertical: 0,
+        paddingHorizontal: 0,
+        borderRadius: 24,
+        justifyContent: 'center',
+        alignItems: 'center',
     },
     fabLabel: { fontFamily: FontFamily.sansBold, color: Colors.cream, fontSize: 13.5, letterSpacing: 0.3 },
 });

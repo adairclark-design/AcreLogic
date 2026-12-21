@@ -16,7 +16,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
     View, Text, TextInput, TouchableOpacity, StyleSheet,
-    Modal, KeyboardAvoidingView, Platform, Animated, ActivityIndicator,
+    Modal, KeyboardAvoidingView, Platform, Animated, ActivityIndicator, ScrollView,
 } from 'react-native';
 import { Colors, Elevation, FontFamily, Shadows, Spacing, Radius, Typography, animateTiming, useReducedMotion } from '../theme';
 import { saveJournalEntry } from '../services/persistence';
@@ -49,6 +49,8 @@ function formatNow() {
     });
 }
 
+const OBSERVATION_CHIPS = ['Pest', 'Irrigation', 'Harvest', 'Frost', 'Weeding'];
+
 // ─── Component ─────────────────────────────────────────────────────────────────
 export default function BedNoteModal({ visible, bedNum, blockName, onClose }) {
     const [text, setText] = useState('');
@@ -56,11 +58,45 @@ export default function BedNoteModal({ visible, bedNum, blockName, onClose }) {
     const [saved, setSaved] = useState(false);
     const [locationStr, setLocationStr] = useState(null);
     const [fetchingLoc, setFetchingLoc] = useState(false);
+    const [keyboardOffset, setKeyboardOffset] = useState(0);
 
     const reducedMotion = useReducedMotion();
     const slideAnim = useRef(new Animated.Value(reducedMotion ? 0 : 40)).current;
     const opacityAnim = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
     const inputRef = useRef(null);
+
+    // On web, listen to visualViewport resize/scroll so the bottom sheet stays above the soft keyboard
+    useEffect(() => {
+        if (!visible || Platform.OS !== 'web') {
+            setKeyboardOffset(0);
+            return;
+        }
+        const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+        if (!vv) return;
+        const updateOffset = () => {
+            const offset = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+            setKeyboardOffset(offset);
+        };
+        updateOffset();
+        vv.addEventListener('resize', updateOffset);
+        vv.addEventListener('scroll', updateOffset);
+        return () => {
+            vv.removeEventListener('resize', updateOffset);
+            vv.removeEventListener('scroll', updateOffset);
+            setKeyboardOffset(0);
+        };
+    }, [visible]);
+
+    const handleInsertChip = useCallback((chip) => {
+        setText(prev => {
+            const trimmedEnd = prev.trimEnd();
+            const addition = `[${chip}] `;
+            if (!trimmedEnd) return addition;
+            if (trimmedEnd.endsWith(`[${chip}]`)) return prev;
+            return `${trimmedEnd}\n${addition}`;
+        });
+        inputRef.current?.focus();
+    }, []);
 
     // Fetch location and animate in when modal opens
     useEffect(() => {
@@ -156,6 +192,7 @@ export default function BedNoteModal({ visible, bedNum, blockName, onClose }) {
                     style={[
                         styles.card,
                         Platform.OS === 'web' && styles.cardWeb,
+                        Platform.OS === 'web' && keyboardOffset > 0 && { bottom: keyboardOffset },
                         Shadows.drawer,
                         { opacity: opacityAnim, transform: [{ translateY: slideAnim }] },
                     ]}
@@ -163,66 +200,91 @@ export default function BedNoteModal({ visible, bedNum, blockName, onClose }) {
                     {/* Handle */}
                     <View style={styles.handle} />
 
-                    {/* Header */}
-                    <View style={styles.header}>
-                        <View style={styles.headerLeft}>
-                            <Text style={styles.headerIcon}>📓</Text>
-                            <View>
-                                <Text style={styles.headerTitle}>Field Note</Text>
-                                <Text style={styles.headerMeta}>
-                                    {bedLabel}  ·  {formatNow()}
-                                </Text>
+                    <ScrollView
+                        style={styles.bodyScroll}
+                        contentContainerStyle={styles.bodyScrollContent}
+                        keyboardShouldPersistTaps="handled"
+                        showsVerticalScrollIndicator={false}
+                    >
+                        {/* Header */}
+                        <View style={styles.header}>
+                            <View style={styles.headerLeft}>
+                                <Text style={styles.headerIcon}>📓</Text>
+                                <View>
+                                    <Text style={styles.headerTitle}>Field Note</Text>
+                                    <Text style={styles.headerMeta}>
+                                        {bedLabel}  ·  {formatNow()}
+                                    </Text>
+                                </View>
                             </View>
+                            <TouchableOpacity
+                                style={styles.closeBtn}
+                                onPress={handleClose}
+                                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                            >
+                                <Text style={styles.closeBtnText}>✕</Text>
+                            </TouchableOpacity>
                         </View>
-                        <TouchableOpacity style={styles.closeBtn} onPress={handleClose}>
-                            <Text style={styles.closeBtnText}>✕</Text>
-                        </TouchableOpacity>
-                    </View>
 
-                    {/* Location stamp */}
-                    <View style={styles.locationRow}>
-                        <Text style={styles.locationIcon}>📍</Text>
-                        {fetchingLoc ? (
-                            <ActivityIndicator size="small" color={Colors.primaryGreen} style={{ marginLeft: 4 }} />
-                        ) : (
-                            <Text style={styles.locationText}>
-                                {locationStr ?? 'Location unavailable'}
-                            </Text>
-                        )}
-                    </View>
+                        {/* Location stamp */}
+                        <View style={styles.locationRow}>
+                            <Text style={styles.locationIcon}>📍</Text>
+                            {fetchingLoc ? (
+                                <ActivityIndicator size="small" color={Colors.primaryGreen} style={{ marginLeft: 4 }} />
+                            ) : (
+                                <Text style={styles.locationText}>
+                                    {locationStr ?? 'Location unavailable'}
+                                </Text>
+                            )}
+                        </View>
 
-                    {/* Text input */}
-                    <TextInput
-                        ref={inputRef}
-                        style={styles.input}
-                        value={text}
-                        onChangeText={setText}
-                        placeholder="What did you observe? Pests, growth, soil notes, weather…"
-                        placeholderTextColor={Colors.mutedText}
-                        multiline
-                        maxLength={600}
-                        textAlignVertical="top"
-                    />
+                        {/* Quick-tap observation chips */}
+                        <View style={styles.chipRow}>
+                            {OBSERVATION_CHIPS.map(chip => (
+                                <TouchableOpacity
+                                    key={chip}
+                                    style={styles.chip}
+                                    onPress={() => handleInsertChip(chip)}
+                                    activeOpacity={0.75}
+                                >
+                                    <Text style={styles.chipText}>{chip}</Text>
+                                </TouchableOpacity>
+                            ))}
+                        </View>
 
-                    {/* Actions */}
-                    <View style={styles.actions}>
-                        <TouchableOpacity style={styles.cancelBtn} onPress={handleClose}>
-                            <Text style={styles.cancelText}>Cancel</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                            style={[
-                                styles.saveBtn,
-                                (!text.trim() || saving) && styles.saveBtnDisabled,
-                                saved && styles.saveBtnSaved,
-                            ]}
-                            onPress={handleSave}
-                            disabled={!text.trim() || saving}
-                        >
-                            <Text style={styles.saveText}>
-                                {saved ? '✓ Saved to Journal' : saving ? 'Saving…' : '📓 Save to Journal'}
-                            </Text>
-                        </TouchableOpacity>
-                    </View>
+                        {/* Text input */}
+                        <TextInput
+                            ref={inputRef}
+                            style={styles.input}
+                            value={text}
+                            onChangeText={setText}
+                            placeholder="What did you observe? Pests, growth, soil notes, weather…"
+                            placeholderTextColor={Colors.mutedText}
+                            multiline
+                            maxLength={600}
+                            textAlignVertical="top"
+                        />
+
+                        {/* Actions */}
+                        <View style={styles.actions}>
+                            <TouchableOpacity style={styles.cancelBtn} onPress={handleClose}>
+                                <Text style={styles.cancelText}>Cancel</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                style={[
+                                    styles.saveBtn,
+                                    (!text.trim() || saving) && styles.saveBtnDisabled,
+                                    saved && styles.saveBtnSaved,
+                                ]}
+                                onPress={handleSave}
+                                disabled={!text.trim() || saving}
+                            >
+                                <Text style={styles.saveText}>
+                                    {saved ? '✓ Saved to Journal' : saving ? 'Saving…' : '📓 Save to Journal'}
+                                </Text>
+                            </TouchableOpacity>
+                        </View>
+                    </ScrollView>
                 </Animated.View>
             </KeyboardAvoidingView>
         </Modal>
@@ -245,23 +307,30 @@ const styles = StyleSheet.create({
         borderTopRightRadius: 24,
         paddingHorizontal: Spacing.lg,
         paddingBottom: Platform.OS === 'ios' ? 36 : 24,
+        maxHeight: '85%',
         borderTopWidth: 1,
         borderColor: Colors.borderDecorative,
         ...Elevation.modal,
     },
     // On web: hard-pinned to bottom of viewport using fixed positioning.
-    // translateZ(0) forces a new GPU compositing layer so the keyboard overlay
-    // cannot displace the card. env(safe-area-inset-bottom) handles notch devices.
+    // env(safe-area-inset-bottom) handles notch devices. Avoid static transform
+    // here so it does not conflict with the Animated translateY transform.
     cardWeb: {
         position: 'fixed',
         bottom: 0,
         left: 0,
         right: 0,
         maxWidth: 640,
+        maxHeight: '85dvh',
         marginHorizontal: 'auto',
-        transform: [{ translateZ: 0 }],
         paddingBottom: 'max(16px, env(safe-area-inset-bottom, 0px))',
         zIndex: 9999,
+    },
+    bodyScroll: {
+        flexGrow: 0,
+    },
+    bodyScrollContent: {
+        paddingBottom: 6,
     },
     handle: {
         width: 36, height: 4,
@@ -282,11 +351,11 @@ const styles = StyleSheet.create({
     },
     headerMeta: { fontFamily: FontFamily.sansMedium, fontSize: 12, color: Colors.textSecondary, marginTop: 1 },
     closeBtn: {
-        width: 28, height: 28, borderRadius: 14,
+        width: 36, height: 36, borderRadius: 18,
         backgroundColor: 'rgba(45,79,30,0.08)',
         alignItems: 'center', justifyContent: 'center',
     },
-    closeBtnText: { fontSize: 12, color: Colors.mutedText, fontWeight: Typography.bold },
+    closeBtnText: { fontSize: 13, color: Colors.mutedText, fontWeight: Typography.bold },
 
     locationRow: {
         flexDirection: 'row', alignItems: 'center',
@@ -297,15 +366,37 @@ const styles = StyleSheet.create({
     locationIcon: { fontSize: 11 },
     locationText: { fontSize: 10, color: Colors.mutedText, flex: 1 },
 
+    chipRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 6,
+        marginBottom: Spacing.sm,
+    },
+    chip: {
+        paddingVertical: 6,
+        paddingHorizontal: 11,
+        borderRadius: Radius.full,
+        backgroundColor: Colors.inset,
+        borderWidth: 1,
+        borderColor: Colors.borderDecorative,
+        minHeight: 32,
+        justifyContent: 'center',
+    },
+    chipText: {
+        fontFamily: FontFamily.sansSemiBold,
+        fontSize: 12,
+        color: Colors.primaryGreen,
+    },
+
     input: {
         borderWidth: 1.5, borderColor: Colors.borderControl,
         borderRadius: Radius.sm, padding: Spacing.sm + 2,
         fontFamily: FontFamily.sansRegular,
-        fontSize: 14, color: Colors.textPrimary,
+        fontSize: 16, color: Colors.textPrimary,
         // Fixed height on web prevents the card from reflowing when keyboard opens,
         // which was causing the card to jump off the bottom of the screen.
         ...Platform.select({
-            web: { height: 120 },
+            web: { height: 116 },
             default: { minHeight: 110, maxHeight: 180 },
         }),
         backgroundColor: '#FFFFFF', marginBottom: Spacing.sm,
@@ -313,14 +404,14 @@ const styles = StyleSheet.create({
 
     actions: { flexDirection: 'row', gap: Spacing.sm },
     cancelBtn: {
-        flex: 1, paddingVertical: 13, borderRadius: Radius.md,
+        flex: 1, minHeight: 44, paddingVertical: 12, borderRadius: Radius.md,
         borderWidth: 1.5, borderColor: Colors.borderControl,
-        alignItems: 'center',
+        alignItems: 'center', justifyContent: 'center',
     },
     cancelText: { fontFamily: FontFamily.sansSemiBold, color: Colors.textSecondary, fontSize: 14 },
     saveBtn: {
-        flex: 2, paddingVertical: 13, borderRadius: Radius.md,
-        backgroundColor: Colors.primaryGreen, alignItems: 'center',
+        flex: 2, minHeight: 44, paddingVertical: 12, borderRadius: Radius.md,
+        backgroundColor: Colors.primaryGreen, alignItems: 'center', justifyContent: 'center',
     },
     saveBtnDisabled: { opacity: 0.4 },
     saveBtnSaved: { backgroundColor: Colors.successText },

@@ -483,8 +483,10 @@ function resolveMapCenter(farmProfile) {
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 export default function FarmSatelliteScreen({ navigation, route }) {
-    const { width: viewportWidth } = useWindowDimensions();
+    const { width: viewportWidth, height: viewportHeight } = useWindowDimensions();
     const isMobileViewport = viewportWidth < 768;
+    const mobilePanelMaxH = Math.max(220, Math.round(viewportHeight * 0.45));
+    const mobilePanelWidth = Math.min(320, Math.max(220, viewportWidth - 24));
     const [drawerExpanded, setDrawerExpanded] = useState(!isMobileViewport);
     const savedPlanFallback = React.useMemo(() => {
         try { return loadSavedPlan()?.farmProfile ?? null; } catch { return null; }
@@ -522,6 +524,8 @@ export default function FarmSatelliteScreen({ navigation, route }) {
     // ── P3 Approximate GPS Field Walk / Pin-Drop ─────────────────────────────
     const gpsTrackerRef = useRef(null);
     const gpsWatchIdRef = useRef(null);
+    const gpsWakeLockRef = useRef(null);
+    const gpsActiveRef = useRef(false);
     const [gpsActive, setGpsActive] = useState(false);
     const [gpsPaused, setGpsPaused] = useState(false);
     const [gpsAccuracyM, setGpsAccuracyM] = useState(null);
@@ -1188,6 +1192,20 @@ export default function FarmSatelliteScreen({ navigation, route }) {
         try {
             loadCSS(MAPBOX_CSS_CDN);
             loadCSS(DRAW_CSS_CDN);
+            if (typeof document !== 'undefined' && !document.getElementById('acrelogic-mapbox-touch-css')) {
+                const styleEl = document.createElement('style');
+                styleEl.id = 'acrelogic-mapbox-touch-css';
+                styleEl.textContent = `
+                    .mapboxgl-ctrl-group button {
+                        min-width: 38px !important;
+                        min-height: 38px !important;
+                    }
+                    .mapboxgl-ctrl-group button .mapboxgl-ctrl-icon {
+                        background-size: 20px 20px;
+                    }
+                `;
+                document.head.appendChild(styleEl);
+            }
             await loadScript(MAPBOX_CDN);
             await loadScript(DRAW_CDN);
 
@@ -1303,7 +1321,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     {
                         id: 'gl-draw-polygon-stroke-solid',
                         type: 'line',
-                        filter: ['all', ['==', '$type', 'Polygon'], ['!=', 'mode', 'static'], ['!=', ['get', 'user_isBlock'], 'true']],
+                        filter: ['all', ['==', '$type', 'Polygon'], ['!=', 'mode', 'static'], ['!=', 'user_isBlock', 'true']],
                         paint: {
                             'line-color': [
                                 'case',
@@ -1318,14 +1336,14 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         id: 'gl-draw-vertex',
                         type: 'circle',
                         filter: ['all', ['==', '$type', 'Point']],
-                        paint: { 'circle-radius': 6, 'circle-color': '#F5F0E1', 'circle-stroke-color': '#2D4F1E', 'circle-stroke-width': 2 },
+                        paint: { 'circle-radius': 9, 'circle-color': '#F5F0E1', 'circle-stroke-color': '#2D4F1E', 'circle-stroke-width': 2 },
                     },
                     // Midpoints (draggable midpoint handles)
                     {
                         id: 'gl-draw-polygon-midpoint',
                         type: 'circle',
                         filter: ['all', ['==', '$type', 'Point'], ['==', 'meta', 'midpoint']],
-                        paint: { 'circle-radius': 4, 'circle-color': '#F5F0E1', 'circle-stroke-color': '#2D4F1E', 'circle-stroke-width': 1.5 },
+                        paint: { 'circle-radius': 6, 'circle-color': '#F5F0E1', 'circle-stroke-color': '#2D4F1E', 'circle-stroke-width': 1.5 },
                     },
                 ],
             });
@@ -2581,8 +2599,10 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 });
                 if (isEditingDraw) return;
                 
-                // Use the magnetically snapped coordinates, falling back to raw mouse coordinates
-                const { lng, lt } = stampSnappedCoordsRef.current || { lng: e.lngLat.lng, lt: e.lngLat.lat };
+                // Use magnetically snapped coordinates on mouse hover, or direct tap coords on touch
+                const { lng, lt } = (!e.isTouch && stampSnappedCoordsRef.current)
+                    ? stampSnappedCoordsRef.current
+                    : { lng: e.lngLat.lng, lt: e.lngLat.lat };
                 const { widthFt, lengthFt, orientation } = stampParamsRef.current;
                 const poly = buildStampPolygon(lng, lt, widthFt, lengthFt, orientation);
                 if (!poly) return;
@@ -2628,11 +2648,44 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             stampClickHandlerRef.current = clickHandler;
             map.on('mousemove', moveHandler);
 
-            // Attach native canvas click + touchend listeners for desktop + mobile parity
+            // Attach native canvas click + guarded touch listeners for desktop + mobile parity
             const canvas = map.getCanvas();
+            let touchStartInfo = null;
+            const touchStartHandler = (domEvent) => {
+                if (domEvent.touches && domEvent.touches.length === 1) {
+                    const t = domEvent.touches[0];
+                    touchStartInfo = { x: t.clientX, y: t.clientY, cancelled: false };
+                } else {
+                    touchStartInfo = null;
+                }
+            };
+            const touchMoveHandler = (domEvent) => {
+                if (!touchStartInfo) return;
+                if (!domEvent.touches || domEvent.touches.length !== 1) {
+                    touchStartInfo.cancelled = true;
+                    return;
+                }
+                const t = domEvent.touches[0];
+                const dx = t.clientX - touchStartInfo.x;
+                const dy = t.clientY - touchStartInfo.y;
+                if (Math.hypot(dx, dy) > 10) {
+                    touchStartInfo.cancelled = true;
+                }
+            };
+            const touchCancelHandler = () => {
+                touchStartInfo = null;
+            };
             const nativeClickHandler = (domEvent) => {
-                if (domEvent.type === 'touchend') {
+                const isTouch = domEvent.type === 'touchend';
+                if (isTouch) {
                     lastStampTouchTsRef.current = Date.now();
+                    const start = touchStartInfo;
+                    touchStartInfo = null;
+                    if (!start || start.cancelled) return;
+                    if (domEvent.touches && domEvent.touches.length > 0) return;
+                    if (!domEvent.changedTouches || domEvent.changedTouches.length !== 1) return;
+                    const endT = domEvent.changedTouches[0];
+                    if (Math.hypot(endT.clientX - start.x, endT.clientY - start.y) > 10) return;
                 } else if (domEvent.type === 'click' && Date.now() - lastStampTouchTsRef.current < 450) {
                     return; // Dedupe synthetic click fired right after touchend
                 }
@@ -2643,14 +2696,23 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 const y = pt.clientY - rect.top;
                 const lngLat = map.unproject([x, y]);
                 try {
-                    clickHandler({ point: [x, y], lngLat });
+                    clickHandler({ point: [x, y], lngLat, isTouch });
                 } catch (err) {
                     console.error('Stamp click error:', err);
                 }
             };
             canvas.addEventListener('click', nativeClickHandler);
+            canvas.addEventListener('touchstart', touchStartHandler, { passive: true });
+            canvas.addEventListener('touchmove', touchMoveHandler, { passive: true });
+            canvas.addEventListener('touchcancel', touchCancelHandler, { passive: true });
             canvas.addEventListener('touchend', nativeClickHandler);
-            stampNativeClickRef.current = { canvas, handler: nativeClickHandler };
+            stampNativeClickRef.current = {
+                canvas,
+                handler: nativeClickHandler,
+                touchStartHandler,
+                touchMoveHandler,
+                touchCancelHandler,
+            };
         } else {
             // Draw mode: clear stamp preview, restore cursor and interactivity
             if (drawRef.current) {
@@ -2669,8 +2731,12 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             if (stampMoveHandlerRef.current) map.off('mousemove', stampMoveHandlerRef.current);
             if (stampClickHandlerRef.current) map.off('click', stampClickHandlerRef.current);
             if (stampNativeClickRef.current) {
-                stampNativeClickRef.current.canvas.removeEventListener('click', stampNativeClickRef.current.handler);
-                stampNativeClickRef.current.canvas.removeEventListener('touchend', stampNativeClickRef.current.handler);
+                const { canvas: c, handler, touchStartHandler, touchMoveHandler, touchCancelHandler } = stampNativeClickRef.current;
+                c.removeEventListener('click', handler);
+                c.removeEventListener('touchend', handler);
+                if (touchStartHandler) c.removeEventListener('touchstart', touchStartHandler);
+                if (touchMoveHandler) c.removeEventListener('touchmove', touchMoveHandler);
+                if (touchCancelHandler) c.removeEventListener('touchcancel', touchCancelHandler);
                 stampNativeClickRef.current = null;
             }
         };
@@ -2691,6 +2757,11 @@ export default function FarmSatelliteScreen({ navigation, route }) {
             if (gpsWatchIdRef.current !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
                 navigator.geolocation.clearWatch(gpsWatchIdRef.current);
                 gpsWatchIdRef.current = null;
+            }
+            gpsActiveRef.current = false;
+            if (gpsWakeLockRef.current) {
+                try { gpsWakeLockRef.current.release?.(); } catch (_) {}
+                gpsWakeLockRef.current = null;
             }
             if (toastTimerRef.current) {
                 clearTimeout(toastTimerRef.current);
@@ -3386,6 +3457,51 @@ export default function FarmSatelliteScreen({ navigation, route }) {
         setGpsPointCount(pts.length);
     }, []);
 
+    const releaseGpsWakeLock = useCallback(() => {
+        const lock = gpsWakeLockRef.current;
+        gpsWakeLockRef.current = null;
+        if (lock && typeof lock.release === 'function') {
+            lock.release().catch(() => {});
+        }
+    }, []);
+
+    const requestGpsWakeLock = useCallback(async () => {
+        if (typeof navigator === 'undefined' || !navigator.wakeLock?.request) return;
+        try {
+            if (gpsWakeLockRef.current) return;
+            const sentinel = await navigator.wakeLock.request('screen');
+            gpsWakeLockRef.current = sentinel;
+            sentinel.addEventListener?.('release', () => {
+                if (gpsWakeLockRef.current === sentinel) {
+                    gpsWakeLockRef.current = null;
+                }
+            });
+        } catch (_) {
+            // Wake Lock is best-effort (unsupported or blocked by low-power mode)
+        }
+    }, []);
+
+    useEffect(() => {
+        if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+        const onVisibilityChange = () => {
+            if (document.visibilityState === 'visible' && gpsActiveRef.current) {
+                requestGpsWakeLock();
+            }
+        };
+        document.addEventListener('visibilitychange', onVisibilityChange);
+        return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+    }, [requestGpsWakeLock]);
+
+    const stopGpsWatch = useCallback(() => {
+        if (gpsWatchIdRef.current !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
+            navigator.geolocation.clearWatch(gpsWatchIdRef.current);
+            gpsWatchIdRef.current = null;
+        }
+        gpsActiveRef.current = false;
+        releaseGpsWakeLock();
+        setGpsActive(false);
+    }, [releaseGpsWakeLock]);
+
     const startGpsWalk = () => {
         if (typeof navigator === 'undefined' || !navigator.geolocation) {
             showToast('GPS geolocation is not available in this browser.', 'error');
@@ -3399,7 +3515,9 @@ export default function FarmSatelliteScreen({ navigation, route }) {
         setGpsPendingResult(null);
         setGpsWarning(null);
         setGpsPaused(false);
+        gpsActiveRef.current = true;
         setGpsActive(true);
+        requestGpsWakeLock();
         gpsWatchIdRef.current = navigator.geolocation.watchPosition(
             (pos) => {
                 const { latitude, longitude, accuracy } = pos.coords;
@@ -3420,19 +3538,16 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 syncGpsTrackLayer();
             },
             (err) => {
-                setGpsWarning(`GPS error: ${err.message}`);
-                showToast(`GPS error: ${err.message}`, 'error');
+                const denied = err?.code === 1;
+                const msg = denied
+                    ? 'Location permission denied. Enable location access to use GPS Walk.'
+                    : `GPS error: ${err?.message || 'Unable to acquire location.'}`;
+                setGpsWarning(msg);
+                showToast(msg, 'error');
+                stopGpsWatch();
             },
             { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 }
         );
-    };
-
-    const stopGpsWatch = () => {
-        if (gpsWatchIdRef.current !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
-            navigator.geolocation.clearWatch(gpsWatchIdRef.current);
-            gpsWatchIdRef.current = null;
-        }
-        setGpsActive(false);
     };
 
     const toggleGpsPause = () => {
@@ -3608,15 +3723,21 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                 }
             />
 
-            {/* Mode Toggle Bar (horizontal scroll friendly on mobile) */}
+            {/* Mode Toggle Bar — single-row horizontal scroll so pills never squeeze or overlap */}
             {token && (
-                <View style={[styles.modeToggleBar, isMobileViewport && { flexWrap: 'wrap', gap: 6, paddingHorizontal: 8 }]}>
+                <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    style={styles.modeToggleBar}
+                    contentContainerStyle={styles.modeToggleBarContent}
+                    keyboardShouldPersistTaps="handled"
+                >
                     <TouchableOpacity
                         id="mode-draw-boundary"
                         style={[styles.modeToggleBtn, mapMode === 'draw' && styles.modeToggleBtnActive]}
                         onPress={() => setMapMode('draw')}
                     >
-                        <Text style={[styles.modeToggleBtnText, mapMode === 'draw' && styles.modeToggleBtnTextActive]}>
+                        <Text style={[styles.modeToggleBtnText, mapMode === 'draw' && styles.modeToggleBtnTextActive]} numberOfLines={1}>
                             ✏️ Draw
                         </Text>
                     </TouchableOpacity>
@@ -3625,7 +3746,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         style={[styles.modeToggleBtn, mapMode === 'stamp' && styles.modeToggleBtnActive]}
                         onPress={() => setMapMode('stamp')}
                     >
-                        <Text style={[styles.modeToggleBtnText, mapMode === 'stamp' && styles.modeToggleBtnTextActive]}>
+                        <Text style={[styles.modeToggleBtnText, mapMode === 'stamp' && styles.modeToggleBtnTextActive]} numberOfLines={1}>
                             📐 Stamp
                         </Text>
                     </TouchableOpacity>
@@ -3634,7 +3755,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         style={[styles.modeToggleBtn, mapMode === 'obstacle' && { backgroundColor: '#B71C1C', borderColor: '#B71C1C' }]}
                         onPress={() => setMapMode(mapMode === 'obstacle' ? 'draw' : 'obstacle')}
                     >
-                        <Text style={[styles.modeToggleBtnText, mapMode === 'obstacle' && styles.modeToggleBtnTextActive]}>
+                        <Text style={[styles.modeToggleBtnText, mapMode === 'obstacle' && styles.modeToggleBtnTextActive]} numberOfLines={1}>
                             🚧 Exclusions{obstacles.length > 0 ? ` (${obstacles.length})` : ''}
                         </Text>
                     </TouchableOpacity>
@@ -3643,7 +3764,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         style={[styles.modeToggleBtn, mapMode === 'measure' && { backgroundColor: '#0288D1', borderColor: '#0288D1' }]}
                         onPress={() => setMapMode(mapMode === 'measure' ? 'draw' : 'measure')}
                     >
-                        <Text style={[styles.modeToggleBtnText, mapMode === 'measure' && styles.modeToggleBtnTextActive]}>
+                        <Text style={[styles.modeToggleBtnText, mapMode === 'measure' && styles.modeToggleBtnTextActive]} numberOfLines={1}>
                             📏 Measure
                         </Text>
                     </TouchableOpacity>
@@ -3652,7 +3773,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         style={[styles.modeToggleBtn, mapMode === 'gps_walk' && { backgroundColor: '#7B1FA2', borderColor: '#7B1FA2' }]}
                         onPress={() => setMapMode(mapMode === 'gps_walk' ? 'draw' : 'gps_walk')}
                     >
-                        <Text style={[styles.modeToggleBtnText, mapMode === 'gps_walk' && styles.modeToggleBtnTextActive]}>
+                        <Text style={[styles.modeToggleBtnText, mapMode === 'gps_walk' && styles.modeToggleBtnTextActive]} numberOfLines={1}>
                             🛰 GPS Walk
                         </Text>
                     </TouchableOpacity>
@@ -3669,10 +3790,37 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                         <Text style={[
                             styles.modeToggleBtnText,
                             mapMode === 'auto_fill' && styles.modeToggleBtnTextActive,
-                        ]}>
+                        ]} numberOfLines={1}>
                             🌱 Auto-Fill
                         </Text>
                     </TouchableOpacity>
+                    {isMobileViewport && (
+                        <>
+                            <TouchableOpacity
+                                style={[styles.modeToggleBtn, !canUndo && { opacity: 0.4 }]}
+                                onPress={handleUndo}
+                                disabled={!canUndo}
+                                accessibilityLabel="Undo"
+                            >
+                                <Text style={styles.modeToggleBtnText} numberOfLines={1}>↩ Undo</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                style={[styles.modeToggleBtn, !canRedo && { opacity: 0.4 }]}
+                                onPress={handleRedo}
+                                disabled={!canRedo}
+                                accessibilityLabel="Redo"
+                            >
+                                <Text style={styles.modeToggleBtnText} numberOfLines={1}>↪ Redo</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                style={styles.modeToggleBtn}
+                                onPress={zoomToFarm}
+                                accessibilityLabel="Locate farm"
+                            >
+                                <Text style={styles.modeToggleBtnText} numberOfLines={1}>⌖ Farm</Text>
+                            </TouchableOpacity>
+                        </>
+                    )}
                     <TouchableOpacity
                         id="manage-token-btn"
                         style={styles.manageTokenBtn}
@@ -3682,9 +3830,9 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                             setMapReady(false);
                         }}
                     >
-                        <Text style={styles.manageTokenBtnText}>🔑 Token</Text>
+                        <Text style={styles.manageTokenBtnText} numberOfLines={1}>🔑 Token</Text>
                     </TouchableOpacity>
-                </View>
+                </ScrollView>
             )}
 
             {/* Token setup — shown when no token stored */}
@@ -3693,12 +3841,12 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                     <TokenSetup onSave={handleTokenSave} />
                 </ScrollView>
             ) : (
-                <View style={{ flex: 1, zIndex: 20 }}>
+                <View style={{ flex: 1, minHeight: 280, zIndex: 20 }}>
                     {/* Mapbox map container */}
                     <div
                         ref={mapContainerRef}
                         id="mapbox-satellite-container"
-                        style={{ flex: 1, width: '100%', height: '100%', minHeight: 500 }}
+                        style={{ flex: 1, width: '100%', height: '100%', minHeight: 280 }}
                     />
 
                     {/* Stamp Mode Cursor Overlay - pointer-events:none so controls panel remains interactive */}
@@ -3863,7 +4011,18 @@ export default function FarmSatelliteScreen({ navigation, route }) {
 
                     {/* Auto-Fill Settings Card — persistent floating panel in auto_fill mode */}
                     {mapMode === 'auto_fill' && (
-                        <View style={styles.autofillSettingsCard}>
+                        <View style={[
+                            styles.autofillSettingsCard,
+                            isMobileViewport && {
+                                top: undefined,
+                                bottom: 12,
+                                right: 12,
+                                width: mobilePanelWidth,
+                                maxWidth: '92%',
+                                maxHeight: mobilePanelMaxH,
+                            },
+                        ]}>
+                            <ScrollView showsVerticalScrollIndicator nestedScrollEnabled keyboardShouldPersistTaps="handled">
                             <Text style={styles.autofillSettingsTitle}>🌱 Auto-Fill Settings</Text>
                             <Text style={styles.autofillSettingsSub}>Configure before or during drawing</Text>
 
@@ -3998,19 +4157,20 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                     </Text>
                                 </TouchableOpacity>
                             )}
+                            </ScrollView>
                         </View>
                     )}
 
                     {/* Drawing results panel (responsive collapsible sheet on <768px) */}
                     {showPanel && mapMode === 'draw' && (
-                        <View style={[styles.panelContainer, isMobileViewport && { left: 8, right: 8, bottom: 8, maxWidth: '100%' }]}>
+                        <View style={[styles.panelContainer, isMobileViewport && { left: 12, right: 12, bottom: 12, maxWidth: '92%', alignSelf: 'center' }]}>
                             {isMobileViewport && (
                                 <TouchableOpacity
-                                    style={{ alignItems: 'center', paddingVertical: 6, backgroundColor: '#FAF8F4', borderTopLeftRadius: 12, borderTopRightRadius: 12 }}
+                                    style={{ alignItems: 'center', paddingVertical: 8, backgroundColor: '#FAF8F4', borderTopLeftRadius: 12, borderTopRightRadius: 12, minHeight: 40, justifyContent: 'center' }}
                                     onPress={() => setDrawerExpanded(e => !e)}
                                 >
                                     <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: '#C5BEAF', marginBottom: 2 }} />
-                                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#2D4F1E' }}>
+                                    <Text style={{ fontSize: 12, fontWeight: '700', color: '#2D4F1E' }}>
                                         {drawerExpanded ? 'Hide Details' : `Show Details (${drawnSqFt.toLocaleString()} sq ft)`}
                                     </Text>
                                 </TouchableOpacity>
@@ -4023,41 +4183,60 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                 </View>
                             )}
                             {(!isMobileViewport || drawerExpanded) && (
-                                <DrawingPanel
-                                    sqFt={drawnSqFt}
-                                    bedLengthFt={bedLengthFt}
-                                    setBedLengthFt={setBedLengthFt}
-                                    bedWidthFt={drawBedWidthFt}
-                                    setBedWidthFt={setDrawBedWidthFt}
-                                    pathWidthFt={drawPathWidthFt}
-                                    setPathWidthFt={setDrawPathWidthFt}
-                                    suggestedBeds={suggestedBeds}
-                                    nsCount={livePackedBeds.ns}
-                                    ewCount={livePackedBeds.ew}
-                                    onCreateBlock={handleCreateBlock}
-                                    onCreateMultipleBlocks={handleCreateMultipleBlocks}
-                                    onClear={handleClearDraw}
-                                    isPosLocked={isPosLocked}
-                                    setIsPosLocked={handleSetIsPosLocked}
-                                    isManipLocked={isManipLocked}
-                                    setIsManipLocked={handleSetIsManipLocked}
-                                    onMoveBackward={handleMoveBoundaryBackward}
-                                    onMoveForward={handleMoveBoundaryForward}
-                                    allowOverlap={allowDrawOverlap}
-                                    setAllowOverlap={handleSetAllowDrawOverlap}
-                                    isSavedBlock={activeFeatureId != null && !!stampDrawIdsRef.current[activeFeatureId]}
-                                    onDeleteBlock={() => handleDeleteActiveFeature(activeFeatureId)}
-                                    isDraftBlock={isDraftBlock}
-                                    setIsDraftBlock={setIsDraftBlock}
-                                    onAutoFillShunt={() => setMapMode('auto_fill')}
-                                />
+                                <ScrollView
+                                    style={isMobileViewport ? { maxHeight: mobilePanelMaxH } : undefined}
+                                    showsVerticalScrollIndicator
+                                    nestedScrollEnabled
+                                    keyboardShouldPersistTaps="handled"
+                                >
+                                    <DrawingPanel
+                                        sqFt={drawnSqFt}
+                                        bedLengthFt={bedLengthFt}
+                                        setBedLengthFt={setBedLengthFt}
+                                        bedWidthFt={drawBedWidthFt}
+                                        setBedWidthFt={setDrawBedWidthFt}
+                                        pathWidthFt={drawPathWidthFt}
+                                        setPathWidthFt={setDrawPathWidthFt}
+                                        suggestedBeds={suggestedBeds}
+                                        nsCount={livePackedBeds.ns}
+                                        ewCount={livePackedBeds.ew}
+                                        onCreateBlock={handleCreateBlock}
+                                        onCreateMultipleBlocks={handleCreateMultipleBlocks}
+                                        onClear={handleClearDraw}
+                                        isPosLocked={isPosLocked}
+                                        setIsPosLocked={handleSetIsPosLocked}
+                                        isManipLocked={isManipLocked}
+                                        setIsManipLocked={handleSetIsManipLocked}
+                                        onMoveBackward={handleMoveBoundaryBackward}
+                                        onMoveForward={handleMoveBoundaryForward}
+                                        allowOverlap={allowDrawOverlap}
+                                        setAllowOverlap={handleSetAllowDrawOverlap}
+                                        isSavedBlock={activeFeatureId != null && !!stampDrawIdsRef.current[activeFeatureId]}
+                                        onDeleteBlock={() => handleDeleteActiveFeature(activeFeatureId)}
+                                        isDraftBlock={isDraftBlock}
+                                        setIsDraftBlock={setIsDraftBlock}
+                                        onAutoFillShunt={() => setMapMode('auto_fill')}
+                                    />
+                                </ScrollView>
                             )}
                         </View>
                     )}
 
                     {/* Stamp controls panel */}
                     {mapMode === 'stamp' && (
-                        <View style={styles.stampPanelContainer} pointerEvents="box-none">
+                        <View
+                            style={[
+                                styles.stampPanelContainer,
+                                isMobileViewport && { bottom: 12, right: 12, maxWidth: '92%', maxHeight: mobilePanelMaxH },
+                            ]}
+                            pointerEvents="box-none"
+                        >
+                            <ScrollView
+                                style={isMobileViewport ? { maxHeight: mobilePanelMaxH } : undefined}
+                                showsVerticalScrollIndicator
+                                nestedScrollEnabled
+                                keyboardShouldPersistTaps="handled"
+                            >
                             {Platform.OS === 'web' ? (
                                 <div onMouseDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()}>
                                     <StampPanel
@@ -4087,12 +4266,14 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                     setAllowOverlap={handleSetAllowDrawOverlap}
                                 />
                             )}
+                            </ScrollView>
                         </View>
                     )}
 
                     {/* P2 Obstacle / Exclusion Zones Panel */}
                     {mapMode === 'obstacle' && (
-                        <View style={{ position: 'absolute', bottom: 16, right: 16, left: isMobileViewport ? 16 : undefined, width: isMobileViewport ? undefined : 300, backgroundColor: '#FAF8F4', borderRadius: 12, padding: 14, zIndex: 45, borderWidth: 1, borderColor: '#E5DFD3' }}>
+                        <View style={{ position: 'absolute', bottom: 12, right: 12, width: isMobileViewport ? mobilePanelWidth : 300, maxWidth: '92%', maxHeight: isMobileViewport ? mobilePanelMaxH : '70%', backgroundColor: '#FAF8F4', borderRadius: 12, padding: 14, zIndex: 45, borderWidth: 1, borderColor: '#E5DFD3' }}>
+                            <ScrollView showsVerticalScrollIndicator nestedScrollEnabled keyboardShouldPersistTaps="handled">
                             <Text style={{ fontWeight: '800', fontSize: 14, color: '#B71C1C', marginBottom: 4 }}>🚧 Exclusion Zones</Text>
                             <Text style={{ fontSize: 12, color: '#5D5A52', marginBottom: 8 }}>Tap 3+ corners on the map to exclude ponds, trees, buildings, or driveways from Auto-Fill.</Text>
                             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
@@ -4132,12 +4313,14 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                     </TouchableOpacity>
                                 </View>
                             ))}
+                            </ScrollView>
                         </View>
                     )}
 
                     {/* P4a Measurement Ruler Panel */}
                     {mapMode === 'measure' && (
-                        <View style={{ position: 'absolute', bottom: 16, right: 16, left: isMobileViewport ? 16 : undefined, width: isMobileViewport ? undefined : 270, backgroundColor: '#FAF8F4', borderRadius: 12, padding: 14, zIndex: 45, borderWidth: 1, borderColor: '#B3E5FC' }}>
+                        <View style={{ position: 'absolute', bottom: 12, right: 12, width: isMobileViewport ? mobilePanelWidth : 270, maxWidth: '92%', maxHeight: isMobileViewport ? mobilePanelMaxH : '60%', backgroundColor: '#FAF8F4', borderRadius: 12, padding: 14, zIndex: 45, borderWidth: 1, borderColor: '#B3E5FC' }}>
+                            <ScrollView showsVerticalScrollIndicator nestedScrollEnabled keyboardShouldPersistTaps="handled">
                             <Text style={{ fontWeight: '800', fontSize: 14, color: '#0277BD', marginBottom: 4 }}>📏 Measure Distance & Area</Text>
                             <Text style={{ fontSize: 12, color: '#5D5A52', marginBottom: 8 }}>Tap points on the map to measure run length and enclosed area.</Text>
                             <Text style={{ fontSize: 15, fontWeight: '800', color: '#01579B' }}>Total: {measureTotalFt.toLocaleString()} ft</Text>
@@ -4152,12 +4335,14 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                     <Text style={{ color: '#FFF', fontWeight: '700', fontSize: 12 }}>Clear</Text>
                                 </TouchableOpacity>
                             </View>
+                            </ScrollView>
                         </View>
                     )}
 
                     {/* P3 Approximate GPS Field Walk / Pin-Drop Panel */}
                     {mapMode === 'gps_walk' && (
-                        <View style={{ position: 'absolute', bottom: 16, right: 16, left: isMobileViewport ? 16 : undefined, width: isMobileViewport ? undefined : 320, backgroundColor: '#FAF8F4', borderRadius: 12, padding: 14, zIndex: 45, borderWidth: 1, borderColor: '#CE93D8' }}>
+                        <View style={{ position: 'absolute', bottom: 12, right: 12, width: isMobileViewport ? mobilePanelWidth : 320, maxWidth: '92%', maxHeight: isMobileViewport ? mobilePanelMaxH : '65%', backgroundColor: '#FAF8F4', borderRadius: 12, padding: 14, zIndex: 45, borderWidth: 1, borderColor: '#CE93D8' }}>
+                            <ScrollView showsVerticalScrollIndicator nestedScrollEnabled keyboardShouldPersistTaps="handled">
                             <Text style={{ fontWeight: '800', fontSize: 14, color: '#6A1B9A', marginBottom: 2 }}>🛰 Approximate GPS Walk</Text>
                             <Text style={{ fontSize: 11, color: '#7B1FA2', marginBottom: 8 }}>For approximate field boundaries only — refine corners manually before placing beds.</Text>
                             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8, alignItems: 'center' }}>
@@ -4186,6 +4371,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                     <Text style={{ color: '#FFF', fontWeight: '700', fontSize: 13 }}>Finish Boundary</Text>
                                 </TouchableOpacity>
                             </View>
+                            </ScrollView>
                         </View>
                     )}
 
@@ -4276,9 +4462,10 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                             style={{
                                 position: 'absolute',
                                 top: 16,
-                                left: '50%',
-                                transform: [{ translateX: -160 }],
-                                width: 320,
+                                left: 12,
+                                right: 12,
+                                maxWidth: 360,
+                                alignSelf: 'center',
                                 zIndex: 200,
                                 paddingHorizontal: 14,
                                 paddingVertical: 10,
@@ -4449,13 +4636,14 @@ const styles = StyleSheet.create({
     errorBtn: { backgroundColor: '#BF360C', borderRadius: Radius.sm, paddingVertical: 8, alignItems: 'center' },
     errorBtnText: { color: '#FFF', fontWeight: '700' },
 
-    // Mode toggle
-    modeToggleBar: { flexDirection: 'row', backgroundColor: Colors.surface, paddingVertical: 8, paddingHorizontal: 10, gap: 6, borderBottomWidth: 1, borderBottomColor: Colors.borderDecorative, zIndex: 9 },
-    modeToggleBtn: { flex: 1, paddingVertical: 8, borderRadius: Radius.full, alignItems: 'center', backgroundColor: Colors.inset, borderWidth: 1, borderColor: Colors.borderDecorative },
+    // Mode toggle — single-row horizontal ScrollView bar
+    modeToggleBar: { flexGrow: 0, flexShrink: 0, backgroundColor: Colors.surface, borderBottomWidth: 1, borderBottomColor: Colors.borderDecorative, zIndex: 9 },
+    modeToggleBarContent: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, paddingHorizontal: 12, gap: 8 },
+    modeToggleBtn: { flexShrink: 0, minHeight: 40, paddingVertical: 8, paddingHorizontal: 14, borderRadius: Radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.inset, borderWidth: 1, borderColor: Colors.borderDecorative },
     modeToggleBtnActive: { backgroundColor: Colors.primaryGreen, borderColor: Colors.primaryGreen },
     modeToggleBtnText: { fontFamily: FontFamily.sansSemiBold, fontSize: Typography.xs, color: Colors.primaryGreen },
     modeToggleBtnTextActive: { color: Colors.cream },
-    manageTokenBtn: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: Radius.full, alignItems: 'center', backgroundColor: Colors.dangerBg, borderWidth: 1, borderColor: Colors.dangerText },
+    manageTokenBtn: { flexShrink: 0, minHeight: 40, paddingVertical: 8, paddingHorizontal: 14, borderRadius: Radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.dangerBg, borderWidth: 1, borderColor: Colors.dangerText },
     manageTokenBtnText: { fontFamily: FontFamily.sansSemiBold, fontSize: Typography.xs, color: Colors.dangerText },
 
     instructionBannerWrapper: { position: 'absolute', top: 12, left: 0, right: 0, alignItems: 'center', pointerEvents: 'none', zIndex: 10 },
@@ -4467,8 +4655,8 @@ const styles = StyleSheet.create({
     dimLabelSub: { fontFamily: FontFamily.sansMedium, color: Colors.warmTan, fontSize: 10 },
 
     // Stamp panel (opaque surface, WCAG-safe accent #994000)
-    stampPanelContainer: { position: 'absolute', bottom: 80, right: 12 },
-    stampPanel: { backgroundColor: Colors.surface, borderRadius: Radius.lg, borderWidth: 1, borderColor: Colors.borderDecorative, padding: Spacing.md, gap: 8, width: 204, ...Elevation.lifted },
+    stampPanelContainer: { position: 'absolute', bottom: 80, right: 12, maxWidth: '92%' },
+    stampPanel: { backgroundColor: Colors.surface, borderRadius: Radius.lg, borderWidth: 1, borderColor: Colors.borderDecorative, padding: Spacing.md, gap: 8, width: 220, maxWidth: '100%', ...Elevation.lifted },
     stampPanelTitle: { fontFamily: FontFamily.sansBold, fontSize: Typography.xs, color: Colors.accentText, textTransform: 'uppercase', letterSpacing: 1 },
     stampPanelSub: { fontFamily: FontFamily.sansRegular, fontSize: 10.5, color: Colors.textSecondary, marginTop: -4 },
     stampRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -4483,8 +4671,8 @@ const styles = StyleSheet.create({
     stampLastBadge: { backgroundColor: Colors.successBg, borderRadius: Radius.sm, paddingVertical: 5, paddingHorizontal: 8, alignItems: 'center' },
     stampLastBadgeText: { fontFamily: FontFamily.sansBold, fontSize: 10, color: Colors.successText },
 
-    panelContainer: { position: 'absolute', bottom: 80, right: 12 },
-    drawPanel: { backgroundColor: Colors.surface, borderRadius: Radius.lg, borderWidth: 1, borderColor: Colors.borderDecorative, padding: Spacing.md, gap: 8, width: 224, ...Elevation.lifted },
+    panelContainer: { position: 'absolute', bottom: 80, right: 12, maxWidth: '92%' },
+    drawPanel: { backgroundColor: Colors.surface, borderRadius: Radius.lg, borderWidth: 1, borderColor: Colors.borderDecorative, padding: Spacing.md, gap: 8, width: 240, maxWidth: '100%', ...Elevation.lifted },
     drawPanelTitle: { fontFamily: FontFamily.sansBold, fontSize: Typography.xs, color: Colors.primaryGreen, textTransform: 'uppercase', letterSpacing: 1 },
     drawAreaNum: { fontFamily: FontFamily.sansBold, fontSize: 22, color: Colors.primaryGreen, fontVariant: ['tabular-nums'] },
     drawAreaAcres: { fontFamily: FontFamily.sansMedium, fontSize: Typography.xs, color: Colors.textSecondary, marginTop: -4, fontVariant: ['tabular-nums'] },

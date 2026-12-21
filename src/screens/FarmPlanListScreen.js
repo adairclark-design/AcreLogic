@@ -107,6 +107,19 @@ function PlanCard({ plan, onPress, onDelete }) {
                 <View style={styles.planCardTop}>
                     <View style={styles.planCardTitleRow}>
                         <Text style={styles.planCardName} numberOfLines={1}>{plan.name}</Text>
+                        <TouchableOpacity
+                            style={styles.planDeleteBtn}
+                            onPress={(e) => {
+                                e?.stopPropagation?.();
+                                onDelete(plan);
+                            }}
+                            activeOpacity={0.75}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Delete ${plan.name}`}
+                            hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+                        >
+                            <BotanicalIcon name="trash-2" size={16} color={Colors.dangerText} />
+                        </TouchableOpacity>
                         <BotanicalIcon name="chevron-right" size={15} color={Colors.textSecondary} />
                     </View>
                     {plan.isDefault && (
@@ -295,7 +308,7 @@ export default function FarmPlanListScreen({ navigation }) {
                                         />
                                     )}
                                 />
-                                <Text style={styles.listHint}>Long-press a plan to delete it.</Text>
+                                <Text style={styles.listHint}>Tap the trash icon or long-press a plan to delete it.</Text>
                             </>
                         )}
                     </View>
@@ -471,6 +484,17 @@ const styles = StyleSheet.create({
         fontFamily: FontFamily.sansBold,
         fontSize: 15,
         color: Colors.textPrimary,
+    },
+    planDeleteBtn: {
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: Colors.inset,
+        borderWidth: 1,
+        borderColor: Colors.borderDecorative,
+        marginVertical: -6,
     },
     planLocRow: {
         flexDirection: 'row',

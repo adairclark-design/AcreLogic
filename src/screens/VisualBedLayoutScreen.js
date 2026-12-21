@@ -292,7 +292,7 @@ function CellGridOverlay({ visible, bed, onAssignCell, onClose }) {
     const cols  = Math.max(1, Math.round(bed.wFt ?? BED_DEFAULT_W_FT));
     const rows  = Math.max(1, Math.round(bed.hFt ?? BED_DEFAULT_H_FT));
     const cells = bed.cells ?? {};
-    const CELL_PX = Math.min(58, Math.floor(280 / Math.max(cols, rows)));
+    const CELL_PX = Math.max(36, Math.min(58, Math.floor(280 / Math.max(cols, rows))));
 
     return (
         <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -418,7 +418,7 @@ const cgo = StyleSheet.create({
     closeBtn: { fontSize: 26, color: Colors.textSecondary, lineHeight: 28 },
     hint: { fontFamily: FontFamily.sansRegular, fontSize: 11, color: Colors.textSecondary, marginBottom: 10, fontStyle: 'italic' },
     axisLabel: { width: 24, fontFamily: FontFamily.sansMedium, fontSize: 9, color: Colors.textSecondary, textAlign: 'center', fontVariant: ['tabular-nums'] },
-    cell: { borderWidth: 1, borderColor: Colors.borderDecorative, borderRadius: 4, margin: 1, alignItems: 'center', justifyContent: 'center' },
+    cell: { minWidth: 36, minHeight: 36, borderWidth: 1, borderColor: Colors.borderDecorative, borderRadius: 4, margin: 1, alignItems: 'center', justifyContent: 'center' },
     legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
     legendItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     legendSwatch: { width: 10, height: 10, borderRadius: 3 },
@@ -427,7 +427,7 @@ const cgo = StyleSheet.create({
     clearBtnText: { fontFamily: FontFamily.sansBold, fontSize: 13, color: Colors.dangerText },
     doneBtn: { flex: 2, padding: 10, borderRadius: Radius.sm, backgroundColor: Colors.primaryGreen, alignItems: 'center' },
     doneBtnText: { fontFamily: FontFamily.sansBold, fontSize: 13, color: Colors.cream },
-    search: { borderWidth: 1.5, borderColor: Colors.borderControl, borderRadius: Radius.sm, padding: 10, fontFamily: FontFamily.sansRegular, fontSize: 14, color: Colors.textPrimary, marginBottom: 10, backgroundColor: Colors.canvas },
+    search: { borderWidth: 1.5, borderColor: Colors.borderControl, borderRadius: Radius.sm, padding: 10, fontFamily: FontFamily.sansRegular, fontSize: 16, color: Colors.textPrimary, marginBottom: 10, backgroundColor: Colors.canvas },
     cropGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 20 },
     cropCard: { width: 74, alignItems: 'center', padding: 6, borderRadius: Radius.sm, backgroundColor: Colors.inset, borderWidth: 1.5, borderColor: 'transparent' },
     cropCardSel: { borderColor: Colors.primaryGreen, backgroundColor: Colors.selectedBg },
@@ -439,7 +439,7 @@ const cgo = StyleSheet.create({
 
 // ─── Add-Bed Sidebar ──────────────────────────────────────────────────────────
 // Fixed left panel on web/tablet with Create Bed form + selected bed actions.
-function AddBedSidebar({ onAdd, selectedBed, selectedCount = 1, onRotate, onDelete, onDeleteSelected, onAssignCrops, undoStack, onUndo, onClearAll, minGapFt, onMinGapChange, onReloadFromPlan }) {
+function AddBedSidebar({ onAdd, selectedBed, selectedCount = 1, onRotate, onDelete, onDeleteSelected, onAssignCrops, undoStack, onUndo, onClearAll, minGapFt, onMinGapChange, onReloadFromPlan, fullWidth = false }) {
     const [wFt, setWFt] = useState('4');
     const [hFt, setHFt] = useState('8');
     const [bedOri, setBedOri] = useState('NS');
@@ -452,7 +452,7 @@ function AddBedSidebar({ onAdd, selectedBed, selectedCount = 1, onRotate, onDele
     }
 
     return (
-        <View style={sb.sidebar}>
+        <View style={[sb.sidebar, fullWidth && sb.sidebarFullWidth]}>
             <TouchableOpacity style={sb.sectionHeader} onPress={() => setOpen(o => !o)}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                     <BotanicalIcon name="plus" size={14} color={Colors.primaryGreen} />
@@ -589,6 +589,7 @@ function AddBedSidebar({ onAdd, selectedBed, selectedCount = 1, onRotate, onDele
 
 const sb = StyleSheet.create({
     sidebar: { width: 176, backgroundColor: Colors.surface, borderRightWidth: 1, borderRightColor: Colors.borderDecorative, paddingVertical: 12, paddingHorizontal: 10, gap: 6 },
+    sidebarFullWidth: { width: '100%', borderRightWidth: 0, paddingHorizontal: 16, paddingBottom: 20 },
     sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
     sectionTitle: { fontFamily: FontFamily.sansBold, fontSize: 13, color: Colors.primaryGreen },
     chevron: { fontSize: 10, color: Colors.textSecondary },
@@ -891,7 +892,16 @@ function BedLayoutCanvas({ beds, selectedIds, onBedDrop, onBedClick, width, heig
     const redraw = useCallback(() => {
         const canvas = canvasRef.current;
         if (!canvas) return;
+        const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1;
+        const targetW = Math.max(1, Math.round(width * dpr));
+        const targetH = Math.max(1, Math.round(height * dpr));
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+            canvas.width = targetW;
+            canvas.height = targetH;
+        }
         const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         const { zoom, pan, beds: bs, selectedIds: selIdsArr, spaceInfo: si, cropImages: ciMap } = stateRef.current;
         const selIdSet = new Set(selIdsArr);
 
@@ -1159,9 +1169,10 @@ function BedLayoutCanvas({ beds, selectedIds, onBedDrop, onBedClick, width, heig
 
     function drawCompass(ctx, x, y, zoom) {
         // Draw in screen space (fixed position)
+        const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1;
         const r = 20;
         ctx.save();
-        ctx.setTransform(1, 0, 0, 1, 0, 0); // reset to screen coords
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0); // reset to CSS screen coords with DPR scaling
         ctx.fillStyle = 'rgba(255,255,255,0.85)';
         ctx.strokeStyle = BED_STROKE;
         ctx.lineWidth = 1.5;
@@ -1194,6 +1205,7 @@ function BedLayoutCanvas({ beds, selectedIds, onBedDrop, onBedClick, width, heig
 
     function drawRuler(ctx, canvasW, canvasH, zoom) {
         // Pick a round ruler length that represents a sensible real-world distance
+        const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1;
         const targetPx = 80; // target pixel width of the bar
         const ftOptions = [1, 2, 5, 10, 20, 25, 50];
         let rulerFt = ftOptions[0];
@@ -1203,11 +1215,15 @@ function BedLayoutCanvas({ beds, selectedIds, onBedDrop, onBedClick, width, heig
         const barPx = rulerFt * PX_PER_FT * zoom;
         const bx = 16, by = canvasH - 30;
         ctx.save();
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        // Background pill
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        // Background pill (fallback helper for older iOS Safari without ctx.roundRect)
         ctx.fillStyle = 'rgba(255,255,255,0.85)';
-        ctx.beginPath();
-        ctx.roundRect(bx - 6, by - 8, barPx + 36, 24, 6);
+        if (typeof ctx.roundRect === 'function') {
+            ctx.beginPath();
+            ctx.roundRect(bx - 6, by - 8, barPx + 36, 24, 6);
+        } else {
+            roundRect(ctx, bx - 6, by - 8, barPx + 36, 24, 6);
+        }
         ctx.fill();
         // Ruler bar
         ctx.strokeStyle = BED_STROKE;
@@ -1456,50 +1472,133 @@ function BedLayoutCanvas({ beds, selectedIds, onBedDrop, onBedClick, width, heig
         }
         canvas.addEventListener('wheel', onWheel, { passive: false });
 
-        // ── Touch pinch zoom ───────────────────────────────────────────
+        // ── Touch handlers: 1-finger drag/pan + 2-finger pinch-zoom ───────────
         let lastPinchDist = null;
+        let lastPinchMid = null;
+        let touchGestureActive = false;
+
         function getTouchDist(e) {
             if (e.touches.length < 2) return null;
             const dx = e.touches[0].clientX - e.touches[1].clientX;
             const dy = e.touches[0].clientY - e.touches[1].clientY;
             return Math.sqrt(dx * dx + dy * dy);
         }
-        function onTouchPinch(e) {
-            if (e.touches.length !== 2) { lastPinchDist = null; return; }
+        function getTouchMid(e) {
+            if (e.touches.length < 2) return null;
+            const rect = canvas.getBoundingClientRect();
+            return {
+                x: (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left,
+                y: (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top,
+            };
+        }
+        function onTouchStart(e) {
             e.preventDefault();
-            const dist = getTouchDist(e);
-            if (dist !== null && lastPinchDist !== null) {
-                const st     = stateRef.current;
-                const factor = dist / lastPinchDist;
-                const newZoom = Math.min(MAX_ZOOM, Math.max(st.minZoom, st.zoom * factor));
-                const rect = canvas.getBoundingClientRect();
-                const mx = (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left;
-                const my = (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top;
-                st.pan  = {
-                    x: mx - (mx - st.pan.x) * (newZoom / st.zoom),
-                    y: my - (my - st.pan.y) * (newZoom / st.zoom),
-                };
-                st.zoom = newZoom;
-                redraw();
+            touchGestureActive = true;
+            const st = stateRef.current;
+            if (e.touches.length === 2) {
+                // Switch cleanly to 2-finger pinch-zoom/pan
+                st.drag = null;
+                st.marquee = null;
+                st.panning = false;
+                st.panStart = null;
+                lastPinchDist = getTouchDist(e);
+                lastPinchMid = getTouchMid(e);
+                return;
             }
-            lastPinchDist = dist;
+            if (e.touches.length === 1) {
+                lastPinchDist = null;
+                lastPinchMid = null;
+                const pos = toCanvas(e);
+                clickStart = { x: pos.x, y: pos.y, t: Date.now() };
+                const hit = hitTest(pos.x, pos.y);
+                if (hit) {
+                    st.drag = {
+                        bedId: hit.id,
+                        startX: pos.x,
+                        startY: pos.y,
+                        origX: hit.x ?? 60,
+                        origY: hit.y ?? 60,
+                    };
+                    st.panning = false;
+                    st.panStart = null;
+                } else {
+                    // On touch, 1-finger drag on empty canvas pans the map smoothly
+                    st.drag = null;
+                    st.marquee = null;
+                    st.panning = true;
+                    st.panStart = { x: pos.x, y: pos.y, ox: st.pan.x, oy: st.pan.y };
+                }
+            }
+        }
+        function onTouchMove(e) {
+            e.preventDefault();
+            const st = stateRef.current;
+            if (e.touches.length === 2) {
+                const dist = getTouchDist(e);
+                const mid = getTouchMid(e);
+                if (dist !== null && lastPinchDist !== null && lastPinchDist > 0 && mid) {
+                    const factor = dist / lastPinchDist;
+                    const newZoom = Math.min(MAX_ZOOM, Math.max(st.minZoom, st.zoom * factor));
+                    const prevMid = lastPinchMid ?? mid;
+                    const panDx = mid.x - prevMid.x;
+                    const panDy = mid.y - prevMid.y;
+                    st.pan = {
+                        x: mid.x - (prevMid.x - st.pan.x) * (newZoom / st.zoom) + panDx,
+                        y: mid.y - (prevMid.y - st.pan.y) * (newZoom / st.zoom) + panDy,
+                    };
+                    st.zoom = newZoom;
+                    redraw();
+                }
+                lastPinchDist = dist;
+                lastPinchMid = mid;
+                return;
+            }
+            if (e.touches.length === 1 && (st.drag || st.panning)) {
+                onMove(e);
+            }
+        }
+        function onTouchEnd(e) {
+            e.preventDefault();
+            const st = stateRef.current;
+            if (e.touches.length >= 2) return;
+            if (lastPinchDist !== null) {
+                // Ending a pinch — reset and wait for next fresh touch
+                lastPinchDist = null;
+                lastPinchMid = null;
+                if (e.touches.length === 0) {
+                    st.panning = false;
+                    st.panStart = null;
+                    touchGestureActive = false;
+                }
+                return;
+            }
+            if (e.touches.length === 0) {
+                onUp(e);
+                touchGestureActive = false;
+            }
         }
 
-        canvas.addEventListener('mousedown', onDown);
-        canvas.addEventListener('mousemove', onMove);
-        canvas.addEventListener('mouseup',   onUp);
-        canvas.addEventListener('touchstart', onDown,       { passive: true });
-        canvas.addEventListener('touchmove',  onTouchPinch, { passive: false });
-        canvas.addEventListener('touchend',   onUp);
+        function onMouseDown(e) { if (!touchGestureActive) onDown(e); }
+        function onMouseMove(e) { if (!touchGestureActive) onMove(e); }
+        function onMouseUp(e)   { if (!touchGestureActive) onUp(e); }
+
+        canvas.addEventListener('mousedown',   onMouseDown);
+        canvas.addEventListener('mousemove',   onMouseMove);
+        canvas.addEventListener('mouseup',     onMouseUp);
+        canvas.addEventListener('touchstart',  onTouchStart, { passive: false });
+        canvas.addEventListener('touchmove',   onTouchMove,  { passive: false });
+        canvas.addEventListener('touchend',    onTouchEnd,   { passive: false });
+        canvas.addEventListener('touchcancel', onTouchEnd,   { passive: false });
 
         return () => {
-            canvas.removeEventListener('mousedown', onDown);
-            canvas.removeEventListener('mousemove', onMove);
-            canvas.removeEventListener('mouseup',   onUp);
-            canvas.removeEventListener('touchstart', onDown);
-            canvas.removeEventListener('touchmove',  onTouchPinch);
-            canvas.removeEventListener('touchend',   onUp);
-            canvas.removeEventListener('wheel',      onWheel);
+            canvas.removeEventListener('mousedown',   onMouseDown);
+            canvas.removeEventListener('mousemove',   onMouseMove);
+            canvas.removeEventListener('mouseup',     onMouseUp);
+            canvas.removeEventListener('touchstart',  onTouchStart);
+            canvas.removeEventListener('touchmove',   onTouchMove);
+            canvas.removeEventListener('touchend',    onTouchEnd);
+            canvas.removeEventListener('touchcancel', onTouchEnd);
+            canvas.removeEventListener('wheel',       onWheel);
         };
     }, [onBedDrop, onBedClick, redraw]);
 
@@ -1548,7 +1647,7 @@ function BedLayoutCanvas({ beds, selectedIds, onBedDrop, onBedClick, width, heig
                 width={width}
                 height={height}
                 tabIndex={0}
-                style={{ display: 'block', cursor: 'default', outline: 'none' }}
+                style={{ display: 'block', width, height, cursor: 'default', outline: 'none', touchAction: 'none' }}
             />
             {/* Crop images are now preloaded imperatively via new window.Image()
                 in a useEffect above — no hidden RN <Image> components needed. */}
@@ -1598,10 +1697,12 @@ const zoomOverlay = StyleSheet.create({
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 export default function VisualBedLayoutScreen({ navigation, route }) {
     const { width, height } = useWindowDimensions();
+    const isNarrow = width < 768;
+    const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
     const HEADER_H = 56;
     const TOOLBAR_H = 60;
-    // Web has no bottom toolbar — use full remaining height
-    const canvasH = Platform.OS === 'web' ? height - HEADER_H : height - HEADER_H - TOOLBAR_H;
+    const canvasH = (Platform.OS === 'web' && !isNarrow) ? height - HEADER_H : height - HEADER_H - TOOLBAR_H;
+    const canvasW = (Platform.OS === 'web' && !isNarrow) ? width - 176 : width;
 
     // State
     const [beds, setBeds] = useState([]);
@@ -2149,10 +2250,10 @@ export default function VisualBedLayoutScreen({ navigation, route }) {
                 <Text style={styles.bedCount}>{beds.length} bed{beds.length !== 1 ? 's' : ''}</Text>
             </View>
 
-            {/* Canvas row: sidebar (web) + canvas */}
+            {/* Canvas row: sidebar (web desktop/tablet) + canvas */}
             <View style={{ flex: 1, flexDirection: 'row' }}>
-                {/* Left sidebar — web/tablet only */}
-                {Platform.OS === 'web' && (
+                {/* Left sidebar — web wide viewports only */}
+                {Platform.OS === 'web' && !isNarrow && (
                     <AddBedSidebar
                         onAdd={addBed}
                         selectedBed={selectedBed}
@@ -2193,7 +2294,7 @@ export default function VisualBedLayoutScreen({ navigation, route }) {
                         selectedIds={allSelectedIds}
                         onBedDrop={handleBedDrop}
                         onBedClick={handleBedClick}
-                        width={Platform.OS === 'web' ? width - 176 : width}
+                        width={canvasW}
                         height={canvasH}
                         spaceInfo={spaceInfo}
                         snapFt={DEFAULT_SNAP_FT}
@@ -2202,10 +2303,10 @@ export default function VisualBedLayoutScreen({ navigation, route }) {
                 </View>
             </View>
 
-            {/* Toolbar — mobile only (sidebar handles web) */}
-            {Platform.OS !== 'web' && (
-                <View style={styles.toolbar}>
-                    <TouchableOpacity style={styles.toolBtn} onPress={() => setShowAddBed(true)}>
+            {/* Compact bottom action bar — native OR narrow web (< 768px) */}
+            {(Platform.OS !== 'web' || isNarrow) && (
+                <View style={[styles.toolbar, Platform.OS === 'web' && { paddingBottom: 'max(4px, env(safe-area-inset-bottom, 0px))', height: 'auto', minHeight: 60 }]}>
+                    <TouchableOpacity style={styles.toolBtn} onPress={() => Platform.OS === 'web' ? setMobileSheetOpen(true) : setShowAddBed(true)}>
                         <BotanicalIcon name="plus" size={18} color={Colors.primaryGreen} />
                         <Text style={styles.toolBtnLabel}>Add Bed</Text>
                     </TouchableOpacity>
@@ -2225,7 +2326,7 @@ export default function VisualBedLayoutScreen({ navigation, route }) {
                     </TouchableOpacity>
                     <TouchableOpacity
                         style={[styles.toolBtn, !selectedId && styles.toolBtnDisabled]}
-                        onPress={deleteBed} disabled={!selectedId}
+                        onPress={selectedCount > 1 ? deleteSelected : deleteBed} disabled={!selectedId}
                     >
                         <BotanicalIcon name="trash-2" size={18} color={Colors.dangerText} />
                         <Text style={[styles.toolBtnLabel, { color: Colors.dangerText }]}>Delete</Text>
@@ -2237,7 +2338,77 @@ export default function VisualBedLayoutScreen({ navigation, route }) {
                         <BotanicalIcon name="corner-up-left" size={18} color={Colors.primaryGreen} />
                         <Text style={styles.toolBtnLabel}>Undo</Text>
                     </TouchableOpacity>
+                    {Platform.OS === 'web' && isNarrow && (
+                        <TouchableOpacity style={styles.toolBtn} onPress={() => setMobileSheetOpen(true)}>
+                            <BotanicalIcon name="sliders" size={18} color={Colors.primaryGreen} />
+                            <Text style={styles.toolBtnLabel}>Tools</Text>
+                        </TouchableOpacity>
+                    )}
                 </View>
+            )}
+
+            {/* Expandable bottom sheet for AddBedSidebar tools on narrow web (< 768px) */}
+            {Platform.OS === 'web' && isNarrow && (
+                <Modal
+                    visible={mobileSheetOpen}
+                    transparent
+                    animationType="slide"
+                    onRequestClose={() => setMobileSheetOpen(false)}
+                >
+                    <View style={styles.mobileSheetOverlay}>
+                        <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setMobileSheetOpen(false)} />
+                        <View style={styles.mobileSheetContainer}>
+                            <View style={styles.mobileSheetHandle} />
+                            <View style={styles.mobileSheetHeader}>
+                                <Text style={styles.mobileSheetTitle}>Bed Tools</Text>
+                                <TouchableOpacity
+                                    onPress={() => setMobileSheetOpen(false)}
+                                    style={styles.mobileSheetCloseBtn}
+                                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                >
+                                    <BotanicalIcon name="x" size={18} color={Colors.textSecondary} />
+                                </TouchableOpacity>
+                            </View>
+                            <ScrollView style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+                                <AddBedSidebar
+                                    fullWidth
+                                    onAdd={(cfg) => { addBed(cfg); setMobileSheetOpen(false); }}
+                                    selectedBed={selectedBed}
+                                    selectedCount={selectedCount}
+                                    onRotate={rotateBed}
+                                    onDelete={() => { deleteBed(); setMobileSheetOpen(false); }}
+                                    onDeleteSelected={() => { deleteSelected(); setMobileSheetOpen(false); }}
+                                    onAssignCrops={() => { setMobileSheetOpen(false); setShowCellGrid(true); }}
+                                    onClearAll={() => { clearAll(); setMobileSheetOpen(false); }}
+                                    undoStack={undoStack}
+                                    onUndo={undo}
+                                    snapFt={DEFAULT_SNAP_FT}
+                                    minGapFt={minGapFt}
+                                    onMinGapChange={setMinGapFt}
+                                    onReloadFromPlan={route?.params?.bedPlanJson ? (() => {
+                                        try {
+                                            const sp = route?.params?.spaceJson ? JSON.parse(route.params.spaceJson) : null;
+                                            const bedSuccessions = JSON.parse(route.params.bedPlanJson);
+                                            const reloadedBeds = buildBedsFromSuccessions(bedSuccessions, {
+                                                cols:      sp?.bedsAcrossWidth  ?? 4,
+                                                rowsCount: sp?.bedsAlongLength  ?? 2,
+                                                bedW:      sp?.bedWidthFt        ?? 4,
+                                                bedH:      sp?.bedLengthFt       ?? 8,
+                                                pathW:     sp?.pathwayWidthFt    ?? 2,
+                                            });
+                                            if (reloadedBeds.length > 0) {
+                                                pushUndo(beds);
+                                                setBeds(reloadedBeds);
+                                                bedCounter.current = reloadedBeds.length + 1;
+                                            }
+                                            setMobileSheetOpen(false);
+                                        } catch (e) { console.warn('[VisualBedLayout] reload error:', e); }
+                                    }) : null}
+                                />
+                            </ScrollView>
+                        </View>
+                    </View>
+                </Modal>
             )}
 
 
@@ -2263,9 +2434,11 @@ const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: Colors.canvas },
 
     header: {
-        height: 58, flexDirection: 'row', alignItems: 'center',
+        minHeight: 58, flexDirection: 'row', alignItems: 'center',
         backgroundColor: Colors.deepForest,
         paddingHorizontal: Spacing.md, gap: Spacing.sm,
+        paddingTop: Platform.OS === 'web' ? 'max(6px, env(safe-area-inset-top, 0px))' : 0,
+        paddingBottom: 6,
     },
     backBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
     backArrow: { fontSize: 28, color: Colors.cream, lineHeight: 32 },
@@ -2280,11 +2453,44 @@ const styles = StyleSheet.create({
     },
     toolBtn: {
         flex: 1, alignItems: 'center', justifyContent: 'center',
-        paddingVertical: 8, borderRadius: Radius.sm, gap: 2,
+        paddingVertical: 8, minHeight: 44, borderRadius: Radius.sm, gap: 2,
     },
     toolBtnDisabled: { opacity: 0.3 },
     toolBtnIcon: { fontSize: 20, color: Colors.primaryGreen },
     toolBtnLabel: { fontFamily: FontFamily.sansSemiBold, fontSize: 10, color: Colors.primaryGreen, textAlign: 'center' },
+
+    mobileSheetOverlay: {
+        flex: 1,
+        justifyContent: 'flex-end',
+        backgroundColor: Colors.overlayDark,
+    },
+    mobileSheetContainer: {
+        backgroundColor: Colors.surface,
+        borderTopLeftRadius: Radius.lg,
+        borderTopRightRadius: Radius.lg,
+        maxHeight: '50dvh',
+        borderTopWidth: 1,
+        borderColor: Colors.borderDecorative,
+        paddingBottom: Platform.OS === 'web' ? 'max(12px, env(safe-area-inset-bottom, 0px))' : 16,
+        ...Elevation.modal,
+    },
+    mobileSheetHandle: {
+        width: 36, height: 4, borderRadius: 2,
+        backgroundColor: Colors.borderDecorative,
+        alignSelf: 'center', marginTop: 8, marginBottom: 4,
+    },
+    mobileSheetHeader: {
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+        paddingHorizontal: 16, paddingBottom: 6,
+        borderBottomWidth: 1, borderBottomColor: Colors.borderDecorative,
+    },
+    mobileSheetTitle: {
+        fontFamily: FontFamily.display, fontSize: 18, color: Colors.primaryGreen,
+    },
+    mobileSheetCloseBtn: {
+        width: 36, height: 36, borderRadius: 18,
+        backgroundColor: Colors.inset, alignItems: 'center', justifyContent: 'center',
+    },
 
     emptyOverlay: {
         position: 'absolute', top: 58, left: 0, right: 0,
@@ -2306,7 +2512,7 @@ const picker = StyleSheet.create({
     title: { fontFamily: FontFamily.display, fontSize: 20, color: Colors.primaryGreen, marginBottom: Spacing.sm },
     search: {
         borderWidth: 1.5, borderColor: Colors.borderControl, borderRadius: Radius.sm,
-        padding: 10, fontFamily: FontFamily.sansRegular, fontSize: 14, color: Colors.textPrimary, marginBottom: Spacing.sm,
+        padding: 10, fontFamily: FontFamily.sansRegular, fontSize: 16, color: Colors.textPrimary, marginBottom: Spacing.sm,
         backgroundColor: Colors.canvas,
     },
     scroll: { flex: 1 },
@@ -2386,7 +2592,7 @@ const rowSheet = StyleSheet.create({
     // Crop picker (inline in row picker sub-view)
     search: {
         borderWidth: 1.5, borderColor: Colors.borderControl, borderRadius: Radius.sm,
-        padding: 10, fontFamily: FontFamily.sansRegular, fontSize: 14, color: Colors.textPrimary, marginBottom: Spacing.sm,
+        padding: 10, fontFamily: FontFamily.sansRegular, fontSize: 16, color: Colors.textPrimary, marginBottom: Spacing.sm,
         backgroundColor: Colors.canvas,
     },
     scroll: { flex: 1 },

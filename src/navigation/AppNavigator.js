@@ -56,6 +56,43 @@ function isStripeReturn() {
 
 const INITIAL_ROUTE = getInitialRoute();
 
+const LINKING_CONFIG = {
+    prefixes: ['https://acrelogic.pages.dev', 'acrelogic://'],
+    config: {
+        screens: {
+            Hero: '',
+            RoleSelector: 'role',
+            MarketModeSelector: 'market-mode',
+            ModeSelector: 'mode',
+            Location: 'location',
+            FarmPlanList: 'plans',
+            Dashboard: 'overview',
+            FarmDesigner: 'farm',
+            FarmSatellite: 'satellite',
+            FarmCanvas: 'canvas',
+            BlockSetupWizard: 'block-setup',
+            BlockDetail: 'block',
+            BedWorkspace: 'bed',
+            BedMap: 'bed-map',
+            VisualBedLayout: 'bed-layout',
+            BedDesignerSetup: 'bed-designer',
+            VegetableGrid: 'crops',
+            GardenHealth: 'garden-health',
+            SeedOrder: 'seeds',
+            CropCalendar: 'calendar',
+            FieldJournal: 'journal',
+            YieldSummary: 'yield',
+            HarvestForecast: 'forecast',
+            RevenuePlanner: 'revenue',
+            FamilyPlanner: 'family',
+            GardenSpacePlanner: 'garden-space',
+            Pricing: 'pricing',
+            Success: 'success',
+            EditFarmProfile: 'profile',
+        },
+    },
+};
+
 export default function AppNavigator() {
     const [isReady, setIsReady] = useState(false);
     const [initialState, setInitialState] = useState(undefined);
@@ -88,6 +125,7 @@ export default function AppNavigator() {
 
     return (
         <NavigationContainer
+            linking={LINKING_CONFIG}
             initialState={initialState}
             onStateChange={saveNavigationState}
         >

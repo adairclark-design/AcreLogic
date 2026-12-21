@@ -73,6 +73,106 @@ function incrementPdfUsage(monthKey, currentCount) {
 const CROPS = CROPS_DATA.crops ?? [];
 const PLANTABLE_CROPS = CROPS;
 
+// ─── Calendar off-season / raw-date helper ────────────────────────────────────
+const MONTH_INDEX = {
+    january: 1, february: 2, march: 3, april: 4, may: 5, june: 6,
+    july: 7, august: 8, september: 9, october: 10, november: 11, december: 12,
+    jan: 1, feb: 2, mar: 3, apr: 4, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12,
+};
+
+function parseDisplayDateToIso(displayStr, fallbackYear) {
+    if (!displayStr || typeof displayStr !== 'string') return null;
+    const match = displayStr.trim().match(/^([A-Za-z]+)\s+(\d{1,2})/);
+    if (!match) return null;
+    const m = MONTH_INDEX[match[1].toLowerCase()];
+    const d = parseInt(match[2], 10);
+    if (!m || !d || d < 1 || d > 31) return null;
+    return `${fallbackYear}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
+function shiftIsoByYears(isoStr, yearDelta) {
+    if (!isoStr || typeof isoStr !== 'string' || !yearDelta) return isoStr ?? null;
+    const match = isoStr.slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!match) return isoStr;
+    const nextYear = parseInt(match[1], 10) + yearDelta;
+    const mm = match[2];
+    let dd = match[3];
+    if (mm === '02' && dd === '29') {
+        const isLeap = (nextYear % 4 === 0 && nextYear % 100 !== 0) || nextYear % 400 === 0;
+        if (!isLeap) dd = '28';
+    }
+    return `${nextYear}-${mm}-${dd}`;
+}
+
+function prepareCalendarProps(crops, gardenProfile) {
+    const rawProfile = gardenProfile?._raw ?? (gardenProfile ? {
+        address: gardenProfile.address ?? null,
+        last_frost_date: gardenProfile.lastFrostDate ?? gardenProfile.last_frost_date ?? null,
+        first_frost_date: gardenProfile.firstFrostDate ?? gardenProfile.first_frost_date ?? null,
+        frost_free_days: gardenProfile.frostFreeDays ?? gardenProfile.frost_free_days ?? null,
+        usda_zone: gardenProfile.usdaZone ?? gardenProfile.usda_zone ?? null,
+    } : null);
+
+    if (!rawProfile) return { calendarCrops: crops, calendarProfile: null };
+
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const todayYear = parseInt(todayIso.slice(0, 4), 10);
+    const firstFrostIso = rawProfile.first_frost_date ? String(rawProfile.first_frost_date).slice(0, 10) : null;
+    const lastFrostIso = rawProfile.last_frost_date ? String(rawProfile.last_frost_date).slice(0, 10) : null;
+
+    // Roll past-season frost windows forward to the upcoming growing season so
+    // ActionCalendar's viability filter doesn't mute every crop in off-season planning.
+    let yearDelta = 0;
+    if (firstFrostIso && firstFrostIso < todayIso) {
+        yearDelta = Math.max(1, todayYear - parseInt(firstFrostIso.slice(0, 4), 10));
+        while (shiftIsoByYears(firstFrostIso, yearDelta) < todayIso) {
+            yearDelta += 1;
+        }
+    }
+
+    const calendarProfile = yearDelta > 0
+        ? {
+            ...rawProfile,
+            last_frost_date: shiftIsoByYears(lastFrostIso, yearDelta),
+            first_frost_date: shiftIsoByYears(firstFrostIso, yearDelta),
+        }
+        : rawProfile;
+
+    const targetYear = calendarProfile.last_frost_date
+        ? parseInt(String(calendarProfile.last_frost_date).slice(0, 4), 10)
+        : todayYear + yearDelta;
+
+    const calendarCrops = (crops ?? []).map(crop => {
+        const baseIndoor = crop.indoorSeedDateRaw ?? parseDisplayDateToIso(crop.indoorSeedDate, targetYear - yearDelta);
+        const baseSow = crop.directSowDateRaw ?? parseDisplayDateToIso(crop.directSowDate, targetYear - yearDelta);
+        const baseTransplant = crop.transplantDateRaw ?? parseDisplayDateToIso(crop.transplantDate, targetYear - yearDelta);
+        const baseHarvestStart = crop.harvestStartDateRaw ?? null;
+        const baseHarvestEnd = crop.harvestEndDateRaw ?? null;
+
+        if (!yearDelta && crop.indoorSeedDateRaw === baseIndoor && crop.directSowDateRaw === baseSow && crop.transplantDateRaw === baseTransplant) {
+            return crop;
+        }
+
+        return {
+            ...crop,
+            indoorSeedDateRaw: yearDelta > 0 ? shiftIsoByYears(baseIndoor, yearDelta) : baseIndoor,
+            directSowDateRaw: yearDelta > 0 ? shiftIsoByYears(baseSow, yearDelta) : baseSow,
+            transplantDateRaw: yearDelta > 0 ? shiftIsoByYears(baseTransplant, yearDelta) : baseTransplant,
+            harvestStartDateRaw: yearDelta > 0 ? shiftIsoByYears(baseHarvestStart, yearDelta) : baseHarvestStart,
+            harvestEndDateRaw: yearDelta > 0 ? shiftIsoByYears(baseHarvestEnd, yearDelta) : baseHarvestEnd,
+            recommendBuyStarts: yearDelta > 0 ? false : crop.recommendBuyStarts,
+            successionDates: Array.isArray(crop.successionDates)
+                ? crop.successionDates.map(s => ({
+                    ...s,
+                    dateRaw: yearDelta > 0 ? shiftIsoByYears(s.dateRaw, yearDelta) : s.dateRaw,
+                }))
+                : crop.successionDates,
+        };
+    });
+
+    return { calendarCrops, calendarProfile };
+}
+
 // ─── Compact Settings Bar (location + family size + growing goal) ────────────
 function SettingsBar({
     gardenProfile,
@@ -85,14 +185,19 @@ function SettingsBar({
     coveragePct,
     onCoverageChange,
     coverageSteps,
+    isCompact = false,
 }) {
     const [modalVisible, setModalVisible] = useState(false);
+    const [expanded, setExpanded] = useState(!isCompact);
     const [address, setAddress] = useState('');
     const [loading, setLoading] = useState(false);
     const [error, setError]     = useState(null);
     const [familyDraft, setFamilyDraft] = useState(String(familySize));
 
     React.useEffect(() => { setFamilyDraft(String(familySize)); }, [familySize]);
+    React.useEffect(() => {
+        if (!isCompact) setExpanded(true);
+    }, [isCompact]);
 
     const handleAnalyze = async () => {
         if (address.trim().length < 3) return;
@@ -119,82 +224,121 @@ function SettingsBar({
 
     return (
         <>
-            {/* ── Row 1: location + family size + crop count ── */}
-            <View style={styles.settingsBar}>
+            {isCompact && (
                 <TouchableOpacity
-                    style={styles.settingsLocationPill}
-                    onPress={() => setModalVisible(true)}
-                    activeOpacity={0.75}
+                    style={styles.compactSettingsToggle}
+                    onPress={() => setExpanded(prev => !prev)}
+                    activeOpacity={0.8}
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded }}
                 >
-                    <BotanicalIcon name="map-pin" size={14} color={Colors.primaryGreen} />
-                    <Text style={styles.settingsLocationText} numberOfLines={1}>
-                        {gardenProfile ? (gardenProfile.address ?? 'Location set') : 'Add location'}
-                    </Text>
+                    <View style={styles.compactSettingsLeft}>
+                        <BotanicalIcon name="sliders" size={14} color={Colors.primaryGreen} />
+                        <Text style={styles.compactSettingsText} numberOfLines={1}>
+                            {(gardenProfile?.address ?? 'Add location')} · Family {familySize} · {coveragePct ?? 100}%
+                        </Text>
+                    </View>
+                    <View style={styles.compactSettingsRight}>
+                        <Text style={styles.compactSettingsCount}>
+                            {Number.isFinite(limits.maxCropsSelected)
+                                ? `${selectedCount}/${limits.maxCropsSelected}`
+                                : `${selectedCount}`}
+                        </Text>
+                        <BotanicalIcon
+                            name={expanded ? 'chevron-up' : 'chevron-down'}
+                            size={16}
+                            color={Colors.primaryGreen}
+                        />
+                    </View>
                 </TouchableOpacity>
+            )}
 
-                <View style={styles.settingsDivider} />
+            {(!isCompact || expanded) && (
+                <>
+                    {/* ── Row 1: location + family size + crop count ── */}
+                    <View style={[styles.settingsBar, isCompact && styles.settingsBarCompact]}>
+                        <TouchableOpacity
+                            style={[styles.settingsLocationPill, isCompact && styles.settingsLocationPillCompact]}
+                            onPress={() => setModalVisible(true)}
+                            activeOpacity={0.75}
+                        >
+                            <BotanicalIcon name="map-pin" size={14} color={Colors.primaryGreen} />
+                            <Text style={styles.settingsLocationText} numberOfLines={isCompact ? 2 : 1}>
+                                {gardenProfile ? (gardenProfile.address ?? 'Location set') : 'Add location'}
+                            </Text>
+                        </TouchableOpacity>
 
-                <View style={styles.settingsFamilyRow}>
-                    <BotanicalIcon name="users" size={14} color={Colors.textSecondary} />
-                    <TouchableOpacity
-                        style={styles.settingsStepBtn}
-                        onPress={() => onAdjustFamily(-1)}
-                        accessibilityRole="button"
-                        accessibilityLabel="Decrease family size"
-                    >
-                        <BotanicalIcon name="minus" size={13} color={Colors.cream} />
-                    </TouchableOpacity>
-                    <TextInput
-                        style={styles.settingsStepInput}
-                        value={familyDraft}
-                        onChangeText={txt => setFamilyDraft(txt.replace(/[^0-9]/g, ''))}
-                        onSubmitEditing={() => onSetFamily(parseInt(familyDraft, 10) || 1)}
-                        onBlur={() => onSetFamily(parseInt(familyDraft, 10) || 1)}
-                        keyboardType="number-pad"
-                        returnKeyType="done"
-                        selectTextOnFocus
-                        textAlign="center"
-                    />
-                    <TouchableOpacity
-                        style={styles.settingsStepBtn}
-                        onPress={() => onAdjustFamily(+1)}
-                        accessibilityRole="button"
-                        accessibilityLabel="Increase family size"
-                    >
-                        <BotanicalIcon name="plus" size={13} color={Colors.cream} />
-                    </TouchableOpacity>
-                </View>
+                        {!isCompact && <View style={styles.settingsDivider} />}
 
-                <View style={styles.settingsDivider} />
-
-                <Text style={styles.settingsCropCount}>
-                    {Number.isFinite(limits.maxCropsSelected)
-                        ? `${selectedCount}/${limits.maxCropsSelected} crops`
-                        : `${selectedCount} selected`}
-                </Text>
-            </View>
-
-            {/* ── Row 2: Growing Goal segmented control ── */}
-            <View style={styles.coverageBar}>
-                <Text style={styles.coverageLabel}>Growing Goal:</Text>
-                <View style={styles.coverageSteps}>
-                    {(coverageSteps ?? [10,20,30,40,50,60,70,80,90,100]).map(step => {
-                        const isActive = step === (coveragePct ?? 100);
-                        return (
+                        <View style={styles.settingsFamilyRow}>
+                            <BotanicalIcon name="users" size={14} color={Colors.textSecondary} />
                             <TouchableOpacity
-                                key={step}
-                                style={[styles.coverageStep, isActive && styles.coverageStepActive]}
-                                onPress={() => onCoverageChange && onCoverageChange(step)}
-                                activeOpacity={0.75}
+                                style={styles.settingsStepBtn}
+                                onPress={() => onAdjustFamily(-1)}
+                                accessibilityRole="button"
+                                accessibilityLabel="Decrease family size"
                             >
-                                <Text style={[styles.coverageStepText, isActive && styles.coverageStepTextActive]}>
-                                    {step}%
-                                </Text>
+                                <BotanicalIcon name="minus" size={15} color={Colors.cream} />
                             </TouchableOpacity>
-                        );
-                    })}
-                </View>
-            </View>
+                            <TextInput
+                                style={styles.settingsStepInput}
+                                value={familyDraft}
+                                onChangeText={txt => setFamilyDraft(txt.replace(/[^0-9]/g, ''))}
+                                onSubmitEditing={() => onSetFamily(parseInt(familyDraft, 10) || 1)}
+                                onBlur={() => onSetFamily(parseInt(familyDraft, 10) || 1)}
+                                keyboardType="number-pad"
+                                inputMode="numeric"
+                                returnKeyType="done"
+                                selectTextOnFocus
+                                textAlign="center"
+                            />
+                            <TouchableOpacity
+                                style={styles.settingsStepBtn}
+                                onPress={() => onAdjustFamily(+1)}
+                                accessibilityRole="button"
+                                accessibilityLabel="Increase family size"
+                            >
+                                <BotanicalIcon name="plus" size={15} color={Colors.cream} />
+                            </TouchableOpacity>
+                        </View>
+
+                        {!isCompact && <View style={styles.settingsDivider} />}
+
+                        <Text style={styles.settingsCropCount}>
+                            {Number.isFinite(limits.maxCropsSelected)
+                                ? `${selectedCount}/${limits.maxCropsSelected} crops`
+                                : `${selectedCount} selected`}
+                        </Text>
+                    </View>
+
+                    {/* ── Row 2: Growing Goal segmented control ── */}
+                    <View style={styles.coverageBar}>
+                        <Text style={styles.coverageLabel}>Growing Goal:</Text>
+                        <ScrollView
+                            horizontal
+                            showsHorizontalScrollIndicator={false}
+                            contentContainerStyle={styles.coverageSteps}
+                            style={{ flex: 1 }}
+                        >
+                            {(coverageSteps ?? [10,20,30,40,50,60,70,80,90,100]).map(step => {
+                                const isActive = step === (coveragePct ?? 100);
+                                return (
+                                    <TouchableOpacity
+                                        key={step}
+                                        style={[styles.coverageStep, isActive && styles.coverageStepActive]}
+                                        onPress={() => onCoverageChange && onCoverageChange(step)}
+                                        activeOpacity={0.75}
+                                    >
+                                        <Text style={[styles.coverageStepText, isActive && styles.coverageStepTextActive]}>
+                                            {step}%
+                                        </Text>
+                                    </TouchableOpacity>
+                                );
+                            })}
+                        </ScrollView>
+                    </View>
+                </>
+            )}
 
             {/* ── Location Modal ── */}
             {modalVisible && (
@@ -470,8 +614,11 @@ function FactRow({ icon, label, value, highlight }) {
 export default function FamilyPlannerScreen({ navigation, route }) {
     const insets = useSafeAreaInsets();
     const reducedMotion = useReducedMotion();
-    const { width } = useWindowDimensions();
+    const { width, height } = useWindowDimensions();
     const isDesktop = width >= 1024;
+    const isCompactSettings = width < 600;
+    const isShortScreen = height < 720;
+    const [step2FooterHeight, setStep2FooterHeight] = useState(isShortScreen ? 132 : 164);
 
     // ── Persistence keys ───────────────────────────────────────────────────
     const STORAGE_KEY_FAMILY   = 'acrelogic_family_planner_familySize';
@@ -856,6 +1003,7 @@ export default function FamilyPlannerScreen({ navigation, route }) {
     const visibleReportCrops = planResult
         ? planResult.supported.filter(c => !excludedCropIds.has(c.cropId))
         : [];
+    const { calendarCrops, calendarProfile } = prepareCalendarProps(visibleReportCrops, gardenProfile);
 
     // ─── Render ────────────────────────────────────────────────────────────
     return (
@@ -966,6 +1114,7 @@ export default function FamilyPlannerScreen({ navigation, route }) {
                             coveragePct={coveragePct}
                             onCoverageChange={setCoveragePct}
                             coverageSteps={COVERAGE_STEPS}
+                            isCompact={isCompactSettings}
                         />
 
                         {isDesktop ? (
@@ -1063,7 +1212,12 @@ export default function FamilyPlannerScreen({ navigation, route }) {
                         )}
 
                         {/* ── View mode tab bar ── */}
-                        <View style={styles.viewTabBar}>
+                        <ScrollView
+                            horizontal
+                            showsHorizontalScrollIndicator={false}
+                            style={styles.viewTabBarScroll}
+                            contentContainerStyle={styles.viewTabBar}
+                        >
                             {[
                                 { id: 'cards',    label: 'Cards',    icon: 'list' },
                                 { id: 'calendar', label: 'Calendar', icon: 'calendar' },
@@ -1085,13 +1239,13 @@ export default function FamilyPlannerScreen({ navigation, route }) {
                                             size={13}
                                             color={active ? Colors.cream : Colors.primaryGreen}
                                         />
-                                        <Text style={[styles.viewTabText, active && styles.viewTabTextActive]}>
+                                        <Text style={[styles.viewTabText, active && styles.viewTabTextActive]} numberOfLines={1}>
                                             {tab.label}
                                         </Text>
                                     </TouchableOpacity>
                                 );
                             })}
-                        </View>
+                        </ScrollView>
 
                         {planResult.unsupportedCrops.length > 0 && (
                             <View style={styles.warnBar}>
@@ -1103,18 +1257,24 @@ export default function FamilyPlannerScreen({ navigation, route }) {
                         )}
 
                         {viewMode === 'calendar' ? (
-                            <ActionCalendar
-                                crops={visibleReportCrops}
-                                gardenProfile={gardenProfile?._raw ?? null}
-                            />
+                            <View style={{ flex: 1, paddingBottom: Math.max(step2FooterHeight, isShortScreen ? 132 : 164) }}>
+                                <ActionCalendar
+                                    crops={calendarCrops}
+                                    gardenProfile={calendarProfile}
+                                />
+                            </View>
                         ) : viewMode === 'seeds' ? (
-                            <SeedShoppingList crops={visibleReportCrops} />
+                            <View style={{ flex: 1, paddingBottom: Math.max(step2FooterHeight, isShortScreen ? 132 : 164) }}>
+                                <SeedShoppingList crops={visibleReportCrops} />
+                            </View>
                         ) : viewMode === 'yield' ? (
-                            <YieldForecast crops={visibleReportCrops} gardenProfile={gardenProfile} />
+                            <View style={{ flex: 1, paddingBottom: Math.max(step2FooterHeight, isShortScreen ? 132 : 164) }}>
+                                <YieldForecast crops={visibleReportCrops} gardenProfile={gardenProfile} />
+                            </View>
                         ) : (
                             <ScrollView
                                 showsVerticalScrollIndicator={false}
-                                contentContainerStyle={{ padding: Spacing.lg, paddingBottom: 190 + insets.bottom }}
+                                contentContainerStyle={{ padding: Spacing.lg, paddingBottom: Math.max(190, step2FooterHeight + 24) + insets.bottom }}
                                 style={{ flex: 1 }}
                             >
                                 <ResponsiveGrid
@@ -1148,7 +1308,7 @@ export default function FamilyPlannerScreen({ navigation, route }) {
 
                         {/* ── Undo toast ── */}
                         {undoItem && (
-                            <View style={styles.undoToast}>
+                            <View style={[styles.undoToast, { bottom: Math.max(148, step2FooterHeight + 8) }]}>
                                 <Text style={styles.undoToastText}>
                                     Removed <Text style={{ fontFamily: FontFamily.sansBold }}>{undoItem.name}</Text>
                                 </Text>
@@ -1159,8 +1319,18 @@ export default function FamilyPlannerScreen({ navigation, route }) {
                         )}
 
                         {/* Report footer — edit + dual export */}
-                        <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, Spacing.md) }]}>
-                            <View style={{ flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.sm }}>
+                        <View
+                            onLayout={(e) => {
+                                const h = Math.ceil(e?.nativeEvent?.layout?.height ?? 0);
+                                if (h > 0 && h !== step2FooterHeight) setStep2FooterHeight(h);
+                            }}
+                            style={[
+                                styles.footer,
+                                isShortScreen && styles.footerCompact,
+                                { paddingBottom: Math.max(insets.bottom, isShortScreen ? Spacing.sm : Spacing.md) },
+                            ]}
+                        >
+                            <View style={{ flexDirection: 'row', gap: Spacing.sm, marginBottom: isShortScreen ? Spacing.xs : Spacing.sm }}>
                                 <View style={{ flex: 1 }}>
                                     <ActionButton
                                         label="Edit"
@@ -1182,7 +1352,7 @@ export default function FamilyPlannerScreen({ navigation, route }) {
                             </View>
                             {activeTier === TIER.FREE ? (
                                 <TouchableOpacity
-                                    style={styles.paidExportBtn}
+                                    style={[styles.paidExportBtn, isShortScreen && styles.paidExportBtnCompact]}
                                     onPress={() => {
                                         setUpgradeBlockedBy('fullPdf');
                                         setUpgradeModalVisible(true);
@@ -1191,31 +1361,37 @@ export default function FamilyPlannerScreen({ navigation, route }) {
                                 >
                                     <View style={styles.paidExportTitleRow}>
                                         <BotanicalIcon name="lock" size={14} color={Colors.textInverse} />
-                                        <Text style={styles.paidExportBtnText}>Full Planting Plan PDF — Subscribers Only</Text>
+                                        <Text style={styles.paidExportBtnText} numberOfLines={1}>Full Planting Plan PDF — Subscribers Only</Text>
                                     </View>
-                                    <Text style={styles.paidExportBtnSub}>Included with any subscription · Upgrade to unlock</Text>
+                                    {!isShortScreen && (
+                                        <Text style={styles.paidExportBtnSub}>Included with any subscription · Upgrade to unlock</Text>
+                                    )}
                                 </TouchableOpacity>
                             ) : pdfRemaining <= 0 ? (
-                                <View style={[styles.paidExportBtn, { opacity: 0.55 }]}>
+                                <View style={[styles.paidExportBtn, isShortScreen && styles.paidExportBtnCompact, { opacity: 0.55 }]}>
                                     <View style={styles.paidExportTitleRow}>
                                         <BotanicalIcon name="file-text" size={14} color={Colors.textInverse} />
-                                        <Text style={styles.paidExportBtnText}>Full Planting Plan PDF — Limit Reached</Text>
+                                        <Text style={styles.paidExportBtnText} numberOfLines={1}>Full Planting Plan PDF — Limit Reached</Text>
                                     </View>
-                                    <Text style={styles.paidExportBtnSub}>You've used all {FULL_PDF_MONTHLY_LIMIT} Full PDFs this month · Resets on the 1st</Text>
+                                    {!isShortScreen && (
+                                        <Text style={styles.paidExportBtnSub}>You've used all {FULL_PDF_MONTHLY_LIMIT} Full PDFs this month · Resets on the 1st</Text>
+                                    )}
                                 </View>
                             ) : (
                                 <TouchableOpacity
-                                    style={styles.paidExportBtn}
+                                    style={[styles.paidExportBtn, isShortScreen && styles.paidExportBtnCompact]}
                                     onPress={handleFullExport}
                                     activeOpacity={0.88}
                                 >
                                     <View style={styles.paidExportTitleRow}>
                                         <BotanicalIcon name="download" size={14} color={Colors.textInverse} />
-                                        <Text style={styles.paidExportBtnText}>Full Planting Plan PDF</Text>
+                                        <Text style={styles.paidExportBtnText} numberOfLines={1}>Full Planting Plan PDF</Text>
                                     </View>
-                                    <Text style={styles.paidExportBtnSub}>
-                                        Printable · exact dates · all crops · {pdfRemaining} of {FULL_PDF_MONTHLY_LIMIT} remaining this month
-                                    </Text>
+                                    {!isShortScreen && (
+                                        <Text style={styles.paidExportBtnSub}>
+                                            Printable · exact dates · all crops · {pdfRemaining} of {FULL_PDF_MONTHLY_LIMIT} remaining this month
+                                        </Text>
+                                    )}
                                 </TouchableOpacity>
                             )}
                         </View>
@@ -1403,6 +1579,43 @@ const styles = StyleSheet.create({
     body: { flex: 1 },
 
     // ── Compact Settings Bar ──────────────────────────────────────────────────
+    compactSettingsToggle: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        minHeight: 42,
+        paddingHorizontal: Spacing.md,
+        paddingVertical: 8,
+        backgroundColor: Colors.surface,
+        borderBottomWidth: 1,
+        borderBottomColor: Colors.borderDecorative,
+        gap: Spacing.sm,
+    },
+    compactSettingsLeft: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        flex: 1,
+        minWidth: 0,
+    },
+    compactSettingsText: {
+        flex: 1,
+        fontFamily: FontFamily.sansSemiBold,
+        fontSize: 12,
+        color: Colors.primaryGreen,
+    },
+    compactSettingsRight: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        flexShrink: 0,
+    },
+    compactSettingsCount: {
+        fontFamily: FontFamily.sansBold,
+        fontSize: 12,
+        color: Colors.textSecondary,
+        fontVariant: ['tabular-nums'],
+    },
     settingsBar: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -1413,17 +1626,28 @@ const styles = StyleSheet.create({
         borderBottomColor: Colors.borderDecorative,
         gap: 10,
     },
+    settingsBarCompact: {
+        flexWrap: 'wrap',
+        paddingHorizontal: Spacing.md,
+        justifyContent: 'space-between',
+        rowGap: 8,
+    },
     settingsLocationPill: {
         flex: 1,
         flexDirection: 'row',
         alignItems: 'center',
         gap: 6,
         minWidth: 0,
+        minHeight: 40,
+    },
+    settingsLocationPillCompact: {
+        flexBasis: '100%',
+        flexGrow: 0,
     },
     settingsLocationText: {
         flex: 1,
         fontFamily: FontFamily.sansMedium,
-        fontSize: 12,
+        fontSize: 13,
         color: Colors.primaryGreen,
     },
     settingsDivider: {
@@ -1434,27 +1658,28 @@ const styles = StyleSheet.create({
     settingsFamilyRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 6,
+        gap: 8,
     },
     settingsStepBtn: {
-        width: 28,
-        height: 28,
-        borderRadius: 14,
+        width: 40,
+        height: 40,
+        borderRadius: 20,
         backgroundColor: Colors.primaryGreen,
         alignItems: 'center',
         justifyContent: 'center',
     },
     settingsStepInput: {
         fontFamily: FontFamily.sansBold,
-        fontSize: 15,
+        fontSize: 16,
         color: Colors.textPrimary,
-        minWidth: 32,
-        maxWidth: 44,
+        minWidth: 36,
+        maxWidth: 48,
+        minHeight: 40,
         textAlign: 'center',
         borderBottomWidth: 1.5,
         borderBottomColor: Colors.borderControl,
         paddingHorizontal: 2,
-        paddingVertical: 1,
+        paddingVertical: 4,
         fontVariant: ['tabular-nums'],
         ...Platform.select({ web: { outline: 'none' } }),
     },
@@ -1470,7 +1695,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         backgroundColor: Colors.canvas,
-        paddingHorizontal: Spacing.lg,
+        paddingHorizontal: Spacing.md,
         paddingVertical: 8,
         borderBottomWidth: 1,
         borderBottomColor: Colors.borderDecorative,
@@ -1478,23 +1703,27 @@ const styles = StyleSheet.create({
     },
     coverageLabel: {
         fontFamily: FontFamily.sansBold,
-        fontSize: 11,
+        fontSize: 12,
         color: Colors.primaryGreen,
         flexShrink: 0,
     },
     coverageSteps: {
         flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 4,
-        flex: 1,
+        alignItems: 'center',
+        gap: 6,
+        paddingRight: Spacing.sm,
     },
     coverageStep: {
-        paddingHorizontal: 8,
-        paddingVertical: 4,
+        minHeight: 40,
+        minWidth: 48,
+        paddingHorizontal: 10,
+        paddingVertical: 6,
         borderRadius: Radius.full,
         borderWidth: 1,
         borderColor: Colors.borderControl,
         backgroundColor: Colors.surface,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     coverageStepActive: {
         backgroundColor: Colors.primaryGreen,
@@ -1556,7 +1785,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: 12,
         paddingVertical: 10,
         fontFamily: FontFamily.sansRegular,
-        fontSize: 14,
+        fontSize: 16,
         color: Colors.textPrimary,
     },
     locationBtn: {
@@ -1611,7 +1840,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: Spacing.sm,
         paddingVertical: 10,
         fontFamily: FontFamily.sansRegular,
-        fontSize: 14,
+        fontSize: 16,
         color: Colors.textPrimary,
     },
 
@@ -1632,6 +1861,10 @@ const styles = StyleSheet.create({
         borderTopColor: Colors.borderDecorative,
         ...Elevation.card,
     },
+    footerCompact: {
+        paddingHorizontal: Spacing.md,
+        paddingTop: Spacing.sm,
+    },
     clearAllBtn: {
         alignItems: 'center',
         paddingTop: 8,
@@ -1650,6 +1883,11 @@ const styles = StyleSheet.create({
         borderRadius: Radius.md,
         alignItems: 'center',
         gap: 3,
+    },
+    paidExportBtnCompact: {
+        paddingVertical: 10,
+        minHeight: 42,
+        justifyContent: 'center',
     },
     paidExportTitleRow: {
         flexDirection: 'row',
@@ -1742,20 +1980,29 @@ const styles = StyleSheet.create({
     },
 
     // ── View mode tab bar ─────────────────────────────────────────────────────
-    viewTabBar: {
-        flexDirection: 'row',
-        paddingHorizontal: Spacing.lg,
-        paddingVertical: 10,
-        gap: 8,
+    viewTabBarScroll: {
+        flexGrow: 0,
+        flexShrink: 0,
         borderBottomWidth: 1,
         borderBottomColor: Colors.borderDecorative,
         backgroundColor: Colors.surface,
     },
+    viewTabBar: {
+        flexDirection: 'row',
+        flexGrow: 1,
+        paddingHorizontal: Spacing.md,
+        paddingVertical: 10,
+        gap: 8,
+        alignItems: 'center',
+    },
     viewTab: {
-        flex: 1,
+        flexGrow: 1,
+        flexShrink: 0,
         flexDirection: 'row',
         gap: 5,
+        minHeight: 40,
         paddingVertical: 9,
+        paddingHorizontal: 14,
         alignItems: 'center',
         justifyContent: 'center',
         borderRadius: Radius.md,
@@ -1999,15 +2246,19 @@ const styles = StyleSheet.create({
 
     // ── Undo toast ────────────────────────────────────────────────────────────
     undoToast: {
+        position: 'absolute',
+        left: Spacing.lg,
+        right: Spacing.lg,
+        bottom: 148,
+        zIndex: 20,
         flexDirection: 'row',
         alignItems: 'center',
         backgroundColor: Colors.hudSurface,
         borderRadius: Radius.md,
         paddingVertical: 10,
         paddingHorizontal: 16,
-        marginHorizontal: Spacing.lg,
-        marginBottom: 8,
         gap: 12,
+        ...Elevation.modal,
     },
     undoToastText: {
         flex: 1,

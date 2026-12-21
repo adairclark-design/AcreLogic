@@ -8,6 +8,7 @@ import {
     Image as RNImage,
     StatusBar,
     Platform,
+    ScrollView,
     useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -87,55 +88,67 @@ export default function HeroScreen({ navigation }) {
                 style={styles.vignetteBottom}
             />
 
-            <Animated.View
-                style={[
+            <ScrollView
+                style={styles.scroll}
+                contentContainerStyle={[
                     styles.content,
                     {
-                        paddingTop: Math.max(36, insets.top + 20),
-                        paddingBottom: Math.max(40, insets.bottom + 28),
-                        opacity: fadeAnim,
-                        transform: [{ translateY: slideAnim }],
+                        paddingTop: Math.max(24, insets.top + 16),
+                        paddingBottom: Math.max(32, insets.bottom + 20),
+                        paddingLeft: Math.max(Spacing.lg, insets.left),
+                        paddingRight: Math.max(Spacing.lg, insets.right),
                     },
                 ]}
+                showsVerticalScrollIndicator={false}
             >
-                {/* Brand Mark */}
-                <View style={styles.logoArea}>
-                    <AcreLogicLogo />
-                </View>
-
-                {/* Editorial Headline & CTA */}
-                <View style={styles.bottomBlock}>
-                    <View style={styles.headlineBlock}>
-                        <Text style={styles.eyebrow}>BOTANICAL FARM &amp; GARDEN PLANNING</Text>
-                        <Text style={[styles.headline, isNarrow && styles.headlineNarrow]}>
-                            Plan every bed, crop, and season with clarity.
-                        </Text>
-                        <Text style={styles.subtitle}>
-                            From backyard raised beds to revenue-driven market farms — climate-aware schedules, spacing, and layouts grounded in real agronomy.
-                        </Text>
+                <Animated.View
+                    style={[
+                        styles.contentInner,
+                        {
+                            opacity: fadeAnim,
+                            transform: [{ translateY: slideAnim }],
+                        },
+                    ]}
+                >
+                    {/* Brand Mark */}
+                    <View style={styles.logoArea}>
+                        <AcreLogicLogo />
                     </View>
 
-                    <View style={styles.ctaStack}>
-                        <ActionButton
-                            label="Start New Plan"
-                            variant="primary"
-                            iconRight="arrow-right"
-                            onPress={handleStartNewPlan}
-                            fullWidth
-                            style={styles.primaryCta}
-                        />
-                        <TouchableOpacity
-                            style={styles.loginBtn}
-                            onPress={handleLogIn}
-                            activeOpacity={0.8}
-                            accessibilityRole="button"
-                            accessibilityLabel="Log in to existing plan"
-                        >
-                            <Text style={styles.loginBtnText}>Log In</Text>
-                        </TouchableOpacity>
+                    {/* Editorial Headline & CTA */}
+                    <View style={styles.bottomBlock}>
+                        <View style={styles.headlineBlock}>
+                            <Text style={styles.eyebrow}>BOTANICAL FARM &amp; GARDEN PLANNING</Text>
+                            <Text style={[styles.headline, isNarrow && styles.headlineNarrow]}>
+                                Plan every bed, crop, and season with clarity.
+                            </Text>
+                            <Text style={styles.subtitle}>
+                                From backyard raised beds to revenue-driven market farms — climate-aware schedules, spacing, and layouts grounded in real agronomy.
+                            </Text>
+                        </View>
+
+                        <View style={styles.ctaStack}>
+                            <ActionButton
+                                label="Start New Plan"
+                                variant="primary"
+                                iconRight="arrow-right"
+                                onPress={handleStartNewPlan}
+                                fullWidth
+                                style={styles.primaryCta}
+                            />
+                            <TouchableOpacity
+                                style={styles.loginBtn}
+                                onPress={handleLogIn}
+                                activeOpacity={0.8}
+                                accessibilityRole="button"
+                                accessibilityLabel="Log in to existing plan"
+                            >
+                                <Text style={styles.loginBtnText}>Log In</Text>
+                            </TouchableOpacity>
+                        </View>
                     </View>
-                </View>
-            </Animated.View>
+                </Animated.View>
+            </ScrollView>
         </View>
     );
 }
@@ -171,12 +184,21 @@ const styles = StyleSheet.create({
         height: '66%',
         zIndex: 1,
     },
-    content: {
+    scroll: {
         flex: 1,
         zIndex: 2,
+    },
+    content: {
+        flexGrow: 1,
         justifyContent: 'space-between',
         alignItems: 'center',
-        paddingHorizontal: Spacing.lg,
+    },
+    contentInner: {
+        flexGrow: 1,
+        width: '100%',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        gap: Spacing.lg,
     },
 
     // ── Logo ──────────────────────────────────────────────────────────────────

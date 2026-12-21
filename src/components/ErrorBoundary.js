@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Platform } from 'react-native';
 import { Colors, Spacing, Radius } from '../theme';
 
 /**
@@ -39,7 +39,11 @@ export default class ErrorBoundary extends React.Component {
         if (this.state.hasError) {
             // Render fallback UI
             return (
-                <View style={styles.container}>
+                <ScrollView
+                    style={styles.scroll}
+                    contentContainerStyle={styles.container}
+                    showsVerticalScrollIndicator={false}
+                >
                     <View style={styles.card}>
                         <Text style={styles.title}>Something went wrong</Text>
                         <Text style={styles.subtitle}>
@@ -61,7 +65,7 @@ export default class ErrorBoundary extends React.Component {
                             <Text style={styles.buttonText}>Try Again</Text>
                         </TouchableOpacity>
                     </View>
-                </View>
+                </ScrollView>
             );
         }
 
@@ -70,8 +74,12 @@ export default class ErrorBoundary extends React.Component {
 }
 
 const styles = StyleSheet.create({
-    container: {
+    scroll: {
         flex: 1,
+        backgroundColor: Colors.backgroundGrey,
+    },
+    container: {
+        flexGrow: 1,
         backgroundColor: Colors.backgroundGrey,
         alignItems: 'center',
         justifyContent: 'center',
@@ -83,6 +91,7 @@ const styles = StyleSheet.create({
         borderRadius: Radius.lg,
         width: '100%',
         maxWidth: 600,
+        maxHeight: Platform.OS === 'web' ? '90dvh' : '90%',
         elevation: 4,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 2 },

@@ -18,7 +18,7 @@ import React, { useState, useCallback, useMemo } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import {
     View, Text, StyleSheet, ScrollView, TouchableOpacity,
-    ActivityIndicator, Platform, Clipboard, Image as RNImage, Linking,
+    ActivityIndicator, Platform, Clipboard, Alert, Image as RNImage, Linking, useWindowDimensions,
 } from 'react-native';
 import {
     Colors, FontFamily, TypeScale, Spacing, Radius, Elevation,
@@ -585,6 +585,8 @@ const CartVendorCard = ({ vendor, cart, onPress }) => {
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 
 export default function SeedOrderScreen({ navigation, route }) {
+    const { width } = useWindowDimensions();
+    const isNarrow = width < 520;
     const { farmProfile, planId } = route?.params ?? {};
     const [seedList, setSeedList] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -632,13 +634,34 @@ export default function SeedOrderScreen({ navigation, route }) {
 
     const handleCopy = useCallback(() => {
         const text = formatOrderForCopy(waves, totalCrops, totalOzAll, trueTotalSeeds);
+        const notifyFailure = () => {
+            const msg = 'Could not copy automatically. Please select and copy your order list manually.';
+            if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.alert === 'function') {
+                window.alert(msg);
+            } else {
+                Alert.alert('Copy Failed', msg);
+            }
+        };
         if (Platform.OS === 'web') {
-            navigator.clipboard?.writeText(text).catch(() => {});
+            if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                navigator.clipboard.writeText(text)
+                    .then(() => {
+                        setCopied(true);
+                        setTimeout(() => setCopied(false), 3000);
+                    })
+                    .catch(notifyFailure);
+            } else {
+                notifyFailure();
+            }
         } else {
-            Clipboard.setString(text);
+            try {
+                Clipboard.setString(text);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 3000);
+            } catch {
+                notifyFailure();
+            }
         }
-        setCopied(true);
-        setTimeout(() => setCopied(false), 3000);
     }, [waves, totalCrops, totalOzAll, trueTotalSeeds]);
 
     return (
@@ -669,13 +692,13 @@ export default function SeedOrderScreen({ navigation, route }) {
                 <Text style={styles.heading}>Seed Order</Text>
             </View>
 
-            {/* Summary bar */}
-            <View style={styles.summaryBar}>
-                <View style={styles.summaryChip}>
+            {/* Summary bar (wraps 2×2 on <520px) */}
+            <View style={[styles.summaryBar, isNarrow && styles.summaryBarNarrow]}>
+                <View style={[styles.summaryChip, isNarrow && styles.summaryChipNarrow]}>
                     <Text style={styles.summaryChipNum}>{totalCrops}</Text>
                     <Text style={styles.summaryChipLabel}>Crops</Text>
                 </View>
-                <View style={[styles.summaryChip, { flex: 1.5 }]}>
+                <View style={[styles.summaryChip, isNarrow ? styles.summaryChipNarrow : { flex: 1.5 }]}>
                     <Text style={[styles.summaryChipNum, { fontSize: 12 }]}>
                         {totalOzAll > 0 ? `${Math.round(totalOzAll * 10) / 10}oz` : ''}
                         {totalOzAll > 0 && totalTPSeedsAll > 0 ? ' / ' : ''}
@@ -684,11 +707,11 @@ export default function SeedOrderScreen({ navigation, route }) {
                     </Text>
                     <Text style={styles.summaryChipLabel}>~{formattedTrueTotal} total seeds</Text>
                 </View>
-                <View style={styles.summaryChip}>
+                <View style={[styles.summaryChip, isNarrow && styles.summaryChipNarrow]}>
                     <Text style={styles.summaryChipNum}>{waves.length}</Text>
                     <Text style={styles.summaryChipLabel}>Order Waves</Text>
                 </View>
-                <View style={styles.summaryChip}>
+                <View style={[styles.summaryChip, isNarrow && styles.summaryChipNarrow]}>
                     <Text style={styles.summaryChipNum}>
                         {seedList.filter(s => s.seedType === 'DS').length} DS / {seedList.filter(s => s.seedType !== 'DS').length} TP
                     </Text>
@@ -759,7 +782,7 @@ const styles = StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: Colors.canvas,
-        ...Platform.select({ web: { maxHeight: '100vh', overflow: 'hidden' } }),
+        ...Platform.select({ web: { maxHeight: '100dvh', overflow: 'hidden' } }),
     },
     headerBand: {
         backgroundColor: Colors.deepForest,
@@ -784,8 +807,15 @@ const styles = StyleSheet.create({
         backgroundColor: Colors.inset,
         paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm,
         borderBottomWidth: 1, borderBottomColor: Colors.borderDecorative,
+        gap: 6,
+    },
+    summaryBarNarrow: {
+        flexWrap: 'wrap',
+        justifyContent: 'space-between',
+        rowGap: 10,
     },
     summaryChip: { flex: 1, alignItems: 'center', gap: 2 },
+    summaryChipNarrow: { flex: undefined, width: '48%' },
     summaryChipNum: {
         fontFamily: FontFamily.sansBold,
         fontSize: 14,
@@ -933,9 +963,9 @@ const styles = StyleSheet.create({
         backgroundColor: Colors.primaryGreen,
         gap: 8,
     },
-    vendorColHdrCarries: { width: 38, fontFamily: FontFamily.sansBold, fontSize: 8, color: Colors.textInverseMuted, letterSpacing: 0.8, textAlign: 'center' },
-    vendorColHdrName: { flex: 1, fontFamily: FontFamily.sansBold, fontSize: 8, color: Colors.textInverseMuted, letterSpacing: 0.8 },
-    vendorColHdrDist: { fontFamily: FontFamily.sansBold, fontSize: 8, color: Colors.textInverseMuted, letterSpacing: 0.8, width: 44, textAlign: 'right' },
+    vendorColHdrCarries: { width: 46, fontFamily: FontFamily.sansBold, fontSize: 10, color: Colors.textInverseMuted, letterSpacing: 0.4, textAlign: 'center' },
+    vendorColHdrName: { flex: 1, fontFamily: FontFamily.sansBold, fontSize: 10, color: Colors.textInverseMuted, letterSpacing: 0.4 },
+    vendorColHdrDist: { fontFamily: FontFamily.sansBold, fontSize: 10, color: Colors.textInverseMuted, letterSpacing: 0.4, width: 44, textAlign: 'right' },
     vendorDropdownRow: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -1002,7 +1032,7 @@ const savantStyles = StyleSheet.create({
     sheet: {
         backgroundColor: '#FAFAF7', borderTopLeftRadius: 24, borderTopRightRadius: 24,
         maxHeight: '90%', minHeight: 360,
-        ...Platform.select({ web: { maxHeight: '88vh' } }),
+        ...Platform.select({ web: { maxHeight: '88dvh' } }),
     },
     sheetHeader: {
         flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between',

@@ -24,7 +24,6 @@ import { getSuccessionCandidatesRanked } from '../services/successionEngine';
 import { addDays } from '../services/climateService';
 import { SHELTER_CONFIG, getShelterSpringOffset } from '../services/shelterConfig';
 import CROP_IMAGES from '../data/cropImages';
-import HomeLogoButton from '../components/HomeLogoButton';
 import GlobalNavBar from '../components/GlobalNavBar';
 
 const BLOCK_DETAIL_SCROLL_ID = 'block-detail-scrollview';
@@ -214,7 +213,7 @@ const CropDetailModal = ({
     visible, blockId, bedNum, bedLengthFt,
     successions, shelterType = 'none',
     onClose, onSaveNote,
-    onAddCrop, onRemoveCrop, onSetShelter,
+    onAddCrop, onRemoveCrop, onUpdateCoverage, onSetShelter,
     isPickerMode = false, onPickCrop,
     selectedCropIds = []
 }) => {
@@ -350,7 +349,7 @@ const CropDetailModal = ({
                                 placeholder="Search crops…"
                                 placeholderTextColor={Colors.mutedText}
                             />
-                            <ScrollView style={{ maxHeight: 260 }} contentContainerStyle={modStyles.cropGrid}
+                            <ScrollView style={{ flexShrink: 1, maxHeight: 300 }} contentContainerStyle={modStyles.cropGrid}
                                 showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
                                 {filteredCrops.map(crop => {
                                     const img = CROP_IMAGES[crop.id];
@@ -372,7 +371,7 @@ const CropDetailModal = ({
                         </>
                     ) : (
                         /* ─── Normal view: successions list + notes ─── */
-                        <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 360 }}
+                        <ScrollView showsVerticalScrollIndicator={false} style={{ flexShrink: 1 }}
                             keyboardShouldPersistTaps="handled">
 
                             {/* Successions */}
@@ -407,11 +406,7 @@ const CropDetailModal = ({
                                                     <TouchableOpacity
                                                         key={opt.v}
                                                         style={[modStyles.coverageBtn, Math.abs(frac - opt.v) < 0.1 && modStyles.coverageBtnActive]}
-                                                        onPress={() => {
-                                                            /* patch coverage inline via remove+re-add trick */
-                                                            onRemoveCrop?.(i);
-                                                            setTimeout(() => onAddCrop?.({ ...s, coverage: opt.v }), 50);
-                                                        }}
+                                                        onPress={() => onUpdateCoverage?.(i, opt.v)}
                                                     >
                                                         <Text style={[modStyles.coverageBtnText, Math.abs(frac - opt.v) < 0.1 && modStyles.coverageBtnTextActive]}>
                                                             {opt.l}
@@ -499,7 +494,7 @@ const CropDetailModal = ({
 const modStyles = StyleSheet.create({
     modalContainer: { flex: 1, justifyContent: 'flex-end' },
     backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: Colors.overlayDark },
-    sheet: { backgroundColor: Colors.surface, borderTopLeftRadius: Radius.lg, borderTopRightRadius: Radius.lg, padding: Spacing.lg, gap: Spacing.sm, paddingBottom: 40, ...Elevation.modal },
+    sheet: { backgroundColor: Colors.surface, borderTopLeftRadius: Radius.lg, borderTopRightRadius: Radius.lg, padding: Spacing.lg, gap: Spacing.sm, paddingBottom: 40, maxHeight: '85%', ...Elevation.modal },
     handle: { width: 36, height: 4, backgroundColor: Colors.borderDecorative, borderRadius: 2, alignSelf: 'center', marginBottom: 8 },
     titleRow: { fontFamily: FontFamily.display, fontSize: 22, color: Colors.primaryGreen },
     titleSub: { fontFamily: FontFamily.sansRegular, fontSize: 14, color: Colors.textSecondary },
@@ -547,7 +542,7 @@ const modStyles = StyleSheet.create({
     // Coverage toggle
     coverageRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
     coverageLabel: { fontFamily: FontFamily.sansSemiBold, fontSize: 10, color: Colors.textSecondary },
-    coverageBtn: { paddingVertical: 3, paddingHorizontal: 9, borderRadius: Radius.full, borderWidth: 1.5, borderColor: Colors.borderDecorative, backgroundColor: Colors.surface },
+    coverageBtn: { minHeight: 36, paddingVertical: 5, paddingHorizontal: 12, justifyContent: 'center', borderRadius: Radius.full, borderWidth: 1.5, borderColor: Colors.borderDecorative, backgroundColor: Colors.surface },
     coverageBtnActive: { backgroundColor: Colors.primaryGreen, borderColor: Colors.primaryGreen },
     coverageBtnText: { fontFamily: FontFamily.sansSemiBold, fontSize: 10, color: Colors.primaryGreen },
     coverageBtnTextActive: { color: Colors.cream },
@@ -688,6 +683,18 @@ export default function BlockDetailScreen({ navigation, route }) {
         setBedData(prev => {
             const existing = prev[bedNum] ?? { successions: [], shelterType: 'none' };
             const succs = [...existing.successions]; succs.splice(idx, 1);
+            const updated = { ...prev, [bedNum]: { ...existing, successions: succs } };
+            saveBlockBeds(block.id, updated);
+            return updated;
+        });
+    };
+
+    const handleUpdateCropCoverage = (bedNum, idx, coverage) => {
+        setBedData(prev => {
+            const existing = prev[bedNum] ?? { successions: [], shelterType: 'none' };
+            const succs = existing.successions.map((s, i) =>
+                i === idx ? { ...s, coverage, coverage_fraction: coverage } : s
+            );
             const updated = { ...prev, [bedNum]: { ...existing, successions: succs } };
             saveBlockBeds(block.id, updated);
             return updated;
@@ -902,33 +909,33 @@ export default function BlockDetailScreen({ navigation, route }) {
     return (
         <View style={styles.container}>
             <GlobalNavBar navigation={navigation} farmProfile={farmProfile} planId={planId} activeRoute="FarmDesigner" />
-            {/* Header */}
+            {/* Clean light editorial page header */}
             <View style={styles.header}>
-                <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-                    <BotanicalIcon name="chevron-left" size={24} color={Colors.cream} />
-                </TouchableOpacity>
-                <HomeLogoButton navigation={navigation} />
-                <View style={{ flex: 1 }}>
+                <View style={styles.headerTitleCol}>
                     <Text style={styles.stepLabel}>FARM DESIGNER</Text>
-                    <Text style={styles.heading}>{block.name}</Text>
+                    <Text style={styles.heading} numberOfLines={2}>{block.name}</Text>
                 </View>
-                {/* Select Mode Toggle */}
-                <TouchableOpacity
-                    style={[styles.editBtn, isSelectMode && { backgroundColor: Colors.accentBg, borderColor: Colors.accentBg }]}
-                    onPress={() => {
-                        setIsSelectMode(!isSelectMode);
-                        if (isSelectMode) setSelectedBeds([]); // clear on exiting
-                    }}
-                >
-                    <Text style={[styles.editBtnText, isSelectMode && { color: Colors.textInverse }]}>Select</Text>
-                </TouchableOpacity>
+                <View style={styles.headerActions}>
+                    {/* Select Mode Toggle */}
+                    <TouchableOpacity
+                        style={[styles.editBtn, isSelectMode && styles.editBtnActive]}
+                        onPress={() => {
+                            setIsSelectMode(!isSelectMode);
+                            if (isSelectMode) setSelectedBeds([]); // clear on exiting
+                        }}
+                    >
+                        <Text style={[styles.editBtnText, isSelectMode && styles.editBtnTextActive]}>
+                            {isSelectMode ? 'Done' : 'Select'}
+                        </Text>
+                    </TouchableOpacity>
 
-                <TouchableOpacity
-                    style={styles.editBtn}
-                    onPress={() => navigation.navigate('BlockSetupWizard', { block, farmProfile, planId, selectedCropIds })}
-                >
-                    <Text style={styles.editBtnText}>Edit</Text>
-                </TouchableOpacity>
+                    <TouchableOpacity
+                        style={styles.editBtn}
+                        onPress={() => navigation.navigate('BlockSetupWizard', { block, farmProfile, planId, selectedCropIds })}
+                    >
+                        <Text style={styles.editBtnText}>Edit</Text>
+                    </TouchableOpacity>
+                </View>
             </View>
 
             {/* Block summary */}
@@ -1001,6 +1008,39 @@ export default function BlockDetailScreen({ navigation, route }) {
                 {displayedBeds.length === 0 && (
                     <Text style={styles.noBedsText}>No beds on {side} side.</Text>
                 )}
+
+                {/* Delete Block Button — placed at bottom of scrollable list away from bottom thumb taps */}
+                {!isSelectMode && selectedBeds.length === 0 && (
+                    <TouchableOpacity
+                        id="block-detail-delete-btn"
+                        style={styles.deleteBlockBtn}
+                        onPress={() => {
+                            if (Platform.OS === 'web') {
+                                if (typeof window !== 'undefined' && window.confirm(`Delete "${block.name}"? This cannot be undone.`)) {
+                                    deleteBlock(block.id);
+                                    navigation.goBack();
+                                }
+                            } else {
+                                Alert.alert(
+                                    'Delete Block',
+                                    `Delete "${block.name}"? This cannot be undone.`,
+                                    [
+                                        { text: 'Cancel', style: 'cancel' },
+                                        {
+                                            text: 'Delete', style: 'destructive', onPress: () => {
+                                                deleteBlock(block.id);
+                                                navigation.goBack();
+                                            }
+                                        },
+                                    ]
+                                );
+                            }
+                        }}
+                    >
+                        <BotanicalIcon name="trash-2" size={15} color={Colors.dangerText} />
+                        <Text style={styles.deleteBlockBtnText}>Delete Block</Text>
+                    </TouchableOpacity>
+                )}
             </ScrollView>
 
             {/* Crop detail modal */}
@@ -1019,6 +1059,7 @@ export default function BlockDetailScreen({ navigation, route }) {
                     setTimeout(() => setPickerBed(bedNum), 300);
                 }}
                 onRemoveCrop={(idx) => { handleRemoveCrop(modalBed, idx); }}
+                onUpdateCoverage={(idx, coverage) => { if (modalBed !== null) handleUpdateCropCoverage(modalBed, idx, coverage); }}
                 onSetShelter={(s) => { if (modalBed !== null) handleSetShelter(modalBed, s); }}
             />
 
@@ -1138,40 +1179,6 @@ export default function BlockDetailScreen({ navigation, route }) {
                     </View>
                 </View>
             </Modal>
-            {/* Delete Block Button — hidden while beds are selected or in select mode */}
-            {!isSelectMode && selectedBeds.length === 0 && (
-                <TouchableOpacity
-                    id="block-detail-delete-btn"
-                    style={styles.deleteBlockBtn}
-                    onPress={() => {
-                        const confirmed = Platform.OS === 'web'
-                            ? window.confirm(`Delete "${block.name}"? This cannot be undone.`)
-                            : true;
-                        if (!confirmed) return;
-                        if (Platform.OS !== 'web') {
-                            Alert.alert(
-                                'Delete Block',
-                                `Delete "${block.name}"? This cannot be undone.`,
-                                [
-                                    { text: 'Cancel', style: 'cancel' },
-                                    {
-                                        text: 'Delete', style: 'destructive', onPress: () => {
-                                            deleteBlock(block.id);
-                                            navigation.goBack();
-                                        }
-                                    },
-                                ]
-                            );
-                        } else {
-                            deleteBlock(block.id);
-                            navigation.goBack();
-                        }
-                    }}
-                >
-                    <BotanicalIcon name="trash-2" size={15} color={Colors.dangerText} />
-                    <Text style={styles.deleteBlockBtnText}>Delete Block</Text>
-                </TouchableOpacity>
-            )}
         </View>
     );
 }
@@ -1182,21 +1189,27 @@ const styles = StyleSheet.create({
         backgroundColor: Colors.canvas,
         ...Platform.select({ web: { height: '100dvh', overflow: 'hidden' } }),
     },
-    deleteBlockBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginHorizontal: Spacing.lg, marginBottom: Spacing.lg, paddingVertical: 13, backgroundColor: Colors.dangerBg, borderRadius: Radius.md, borderWidth: 1, borderColor: 'rgba(158,31,31,0.3)' },
+    deleteBlockBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: Spacing.xl, marginBottom: Spacing.md, minHeight: 44, paddingVertical: 13, backgroundColor: Colors.dangerBg, borderRadius: Radius.md, borderWidth: 1, borderColor: 'rgba(158,31,31,0.3)' },
     deleteBlockBtnText: { fontFamily: FontFamily.sansBold, fontSize: 14, color: Colors.dangerText },
 
 
     header: {
-        flexDirection: 'row', alignItems: 'center', gap: Spacing.sm,
-        paddingTop: Spacing.md, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.md,
-        backgroundColor: Colors.primaryGreen,
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: Spacing.sm,
+        paddingTop: Spacing.md, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.sm + 2,
+        backgroundColor: Colors.canvas,
     },
-    backBtn: { padding: 4 },
-    backArrow: { fontSize: 28, color: Colors.cream, lineHeight: 30 },
-    stepLabel: { ...TypeScale.eyebrow, color: Colors.warmTan },
-    heading: { fontFamily: FontFamily.display, fontSize: 22, color: Colors.cream },
-    editBtn: { backgroundColor: 'rgba(245,245,220,0.16)', paddingVertical: 6, paddingHorizontal: 14, borderRadius: Radius.full, borderWidth: 1, borderColor: 'rgba(245,245,220,0.28)' },
-    editBtnText: { color: Colors.cream, fontFamily: FontFamily.sansSemiBold, fontSize: Typography.xs },
+    headerTitleCol: { flex: 1, minWidth: 160 },
+    headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+    stepLabel: { ...TypeScale.eyebrow, color: Colors.textSecondary },
+    heading: { ...TypeScale.pageTitleMobile, color: Colors.primaryGreen },
+    editBtn: {
+        minHeight: 40, justifyContent: 'center', alignItems: 'center',
+        backgroundColor: Colors.surface, paddingVertical: 8, paddingHorizontal: 16,
+        borderRadius: Radius.full, borderWidth: 1.5, borderColor: Colors.borderDecorative,
+    },
+    editBtnActive: { backgroundColor: Colors.primaryGreen, borderColor: Colors.primaryGreen },
+    editBtnText: { color: Colors.primaryGreen, fontFamily: FontFamily.sansSemiBold, fontSize: 13 },
+    editBtnTextActive: { color: Colors.cream },
 
     summaryBar: { backgroundColor: Colors.inset, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm + 2, gap: 2, borderBottomWidth: 1, borderBottomColor: Colors.borderDecorative },
     summaryText: { fontFamily: FontFamily.sansSemiBold, fontSize: Typography.xs, color: Colors.primaryGreen, fontVariant: ['tabular-nums'] },

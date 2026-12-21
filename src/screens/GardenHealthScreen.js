@@ -9,6 +9,7 @@ import { BotanicalIcon, ActionButton } from '../components/ui';
 import { loadSavedPlan, loadBlocksForPlan, loadBlockBeds } from '../services/persistence';
 import { getCrop } from '../services/cropCatalog';
 import { inferZoneFromFrostDates } from '../services/farmUtils';
+import GlobalNavBar from '../components/GlobalNavBar';
 
 function today() {
     const d = new Date();
@@ -153,8 +154,11 @@ export default function GardenHealthScreen({ navigation, route }) {
 
     if (loading) {
         return (
-            <View style={[s.container, { justifyContent: 'center', alignItems: 'center' }]}>
-                <Text style={s.loadingText}>Loading Garden Health...</Text>
+            <View style={s.container}>
+                <GlobalNavBar navigation={navigation} farmProfile={farmProfile} planId={activePlanId} activeRoute="GardenHealth" />
+                <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+                    <Text style={s.loadingText}>Loading Garden Health...</Text>
+                </View>
             </View>
         );
     }
@@ -164,20 +168,18 @@ export default function GardenHealthScreen({ navigation, route }) {
 
     return (
         <View style={s.container}>
-            {/* ── Header ── */}
-            <View style={s.header}>
-                <TouchableOpacity
-                    style={s.backBtn}
-                    onPress={() => navigation.goBack()}
-                    accessibilityRole="button"
-                    accessibilityLabel="Go back"
-                >
-                    <BotanicalIcon name="chevron-left" size={22} color={Colors.cream} />
-                </TouchableOpacity>
-                <View style={s.headerText}>
-                    <Text style={s.headerTitle}>Garden Health Hub</Text>
-                    <Text style={s.headerSub}>{zoneLabel.toUpperCase()} · {seasonLabel.toUpperCase()} SEASON</Text>
+            <GlobalNavBar navigation={navigation} farmProfile={farmProfile} planId={activePlanId} activeRoute="GardenHealth" />
+            {/* ── Light Editorial Page Header ── */}
+            <View style={s.pageHeader}>
+                <View style={s.pageMetaRow}>
+                    <View style={s.metaChip}>
+                        <Text style={s.metaChipText}>{zoneLabel.toUpperCase()}</Text>
+                    </View>
+                    <View style={s.metaChip}>
+                        <Text style={s.metaChipText}>{seasonLabel.toUpperCase()} SEASON</Text>
+                    </View>
                 </View>
+                <Text style={s.headerTitle}>Garden Health Hub</Text>
             </View>
 
             <Animated.ScrollView
@@ -319,30 +321,39 @@ export default function GardenHealthScreen({ navigation, route }) {
 const s = StyleSheet.create({
     container: { flex: 1, backgroundColor: Colors.canvas },
     loadingText: { fontFamily: FontFamily.sansMedium, fontSize: 14, color: Colors.textSecondary },
-    header: {
-        backgroundColor: Colors.deepForest,
-        flexDirection: 'row', alignItems: 'center',
-        paddingTop: Platform.OS === 'ios' ? 54 : 16,
-        paddingBottom: 14, paddingHorizontal: Spacing.md, gap: Spacing.sm,
+    pageHeader: {
+        backgroundColor: Colors.canvas,
+        paddingTop: Spacing.md,
+        paddingBottom: Spacing.md,
+        paddingHorizontal: Spacing.md,
+        borderBottomWidth: 1,
+        borderBottomColor: Colors.borderDecorative,
+        gap: 6,
     },
-    backBtn: {
-        width: 40, height: 40, borderRadius: 20,
-        alignItems: 'center', justifyContent: 'center',
-        backgroundColor: 'rgba(245,245,220,0.12)',
-        borderWidth: 1, borderColor: 'rgba(245,245,220,0.2)',
+    pageMetaRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: 6,
     },
-    headerText: { flex: 1 },
+    metaChip: {
+        backgroundColor: Colors.selectedBg,
+        borderWidth: 1,
+        borderColor: Colors.selectedBorder,
+        borderRadius: Radius.full,
+        paddingHorizontal: 9,
+        paddingVertical: 3,
+    },
+    metaChipText: {
+        ...TypeScale.eyebrow,
+        fontSize: 10.5,
+        color: Colors.primaryGreen,
+    },
     headerTitle: {
         fontFamily: FontFamily.display,
-        fontSize: 24,
-        lineHeight: 30,
-        color: Colors.cream,
-    },
-    headerSub: {
-        ...TypeScale.eyebrow,
-        fontSize: 10,
-        color: Colors.warmTan,
-        marginTop: 2,
+        fontSize: 26,
+        lineHeight: 32,
+        color: Colors.primaryGreen,
     },
 
     scroll: { paddingTop: Spacing.md, paddingHorizontal: Spacing.md },
@@ -422,7 +433,7 @@ const s = StyleSheet.create({
     qName: { fontFamily: FontFamily.sansSemiBold, fontSize: 13, color: Colors.textPrimary },
     qTreat: { fontFamily: FontFamily.sansRegular, fontSize: 12, color: Colors.successText, fontStyle: 'italic', marginTop: 4 },
 
-    qActionRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
+    qActionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
     qActionBtn: {
         flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
         backgroundColor: Colors.selectedBg, paddingVertical: 9, borderRadius: Radius.sm,

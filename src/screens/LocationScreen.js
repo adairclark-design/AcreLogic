@@ -24,7 +24,7 @@ import {
     animateTiming,
     useReducedMotion,
 } from '../theme';
-import { fetchFarmProfile } from '../services/climateService';
+import { fetchFarmProfile, fetchFarmProfileByCoords } from '../services/climateService';
 import { createFarmPlan as createDbFarmPlan } from '../services/database';
 import { saveFarmProfile, savePlanId, createFarmPlan as createLocalPlan } from '../services/persistence';
 import { ActionButton, BotanicalIcon, SurfaceCard } from '../components/ui';
@@ -91,6 +91,7 @@ export default function LocationScreen({ navigation }) {
     const [address, setAddress] = useState('');
     const [farmProfile, setFarmProfile] = useState(null);
     const [loading, setLoading] = useState(false);
+    const [geoLoading, setGeoLoading] = useState(false);
     const [error, setError] = useState(null);
     const [inputFocused, setInputFocused] = useState(false);
     const fadeAnim = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
@@ -124,6 +125,54 @@ export default function LocationScreen({ navigation }) {
         } finally {
             setLoading(false);
         }
+    };
+
+    const handleUseCurrentLocation = () => {
+        if (Platform.OS !== 'web' || typeof navigator === 'undefined' || !navigator.geolocation) {
+            setError('Location services are not available in this browser. Enter an address or zip code instead.');
+            return;
+        }
+        setGeoLoading(true);
+        setError(null);
+        setFarmProfile(null);
+        navigator.geolocation.getCurrentPosition(
+            async (position) => {
+                const { latitude, longitude } = position.coords;
+                try {
+                    const raw = await fetchFarmProfileByCoords(latitude, longitude);
+                    const displayAddr = raw.address ?? `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`;
+                    setAddress(displayAddr);
+                    setFarmProfile({
+                        address: displayAddr,
+                        frostFreeDays: raw.frost_free_days,
+                        lastFrostDate: raw.last_frost_date,
+                        firstFrostDate: raw.first_frost_date,
+                        usdaZone: raw.usda_zone,
+                        soilType: raw.soil_type,
+                        elevationFt: raw.elevation_ft,
+                        sunExposure: raw.sun_exposure,
+                        lat: raw.lat ?? latitude,
+                        lon: raw.lon ?? longitude,
+                        _raw: raw,
+                    });
+                } catch {
+                    setError('Unable to retrieve climate data for your current location. Enter an address or zip code instead.');
+                } finally {
+                    setGeoLoading(false);
+                }
+            },
+            (geoErr) => {
+                setGeoLoading(false);
+                if (geoErr?.code === 1) {
+                    setError('Location permission denied. Enable location access or enter your zip code above.');
+                } else if (geoErr?.code === 3) {
+                    setError('Location request timed out. Try again or enter your zip code above.');
+                } else {
+                    setError('Could not determine your current location. Enter your address or zip code above.');
+                }
+            },
+            { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
+        );
     };
 
     const handleContinue = async () => {
@@ -224,7 +273,27 @@ export default function LocationScreen({ navigation }) {
                             />
                         </View>
 
-                        {address.trim().length >= 3 && !farmProfile && !loading && (
+                        <View style={styles.geoRow}>
+                            <TouchableOpacity
+                                style={[styles.geoBtn, (loading || geoLoading) && styles.geoBtnDisabled]}
+                                onPress={handleUseCurrentLocation}
+                                disabled={loading || geoLoading}
+                                activeOpacity={0.8}
+                                accessibilityRole="button"
+                                accessibilityLabel="Use my current location"
+                            >
+                                {geoLoading ? (
+                                    <ActivityIndicator color={Colors.primaryGreen} size="small" />
+                                ) : (
+                                    <BotanicalIcon name="crosshair" size={16} color={Colors.primaryGreen} />
+                                )}
+                                <Text style={styles.geoBtnText}>
+                                    {geoLoading ? 'Finding your location…' : 'Use My Current Location'}
+                                </Text>
+                            </TouchableOpacity>
+                        </View>
+
+                        {address.trim().length >= 3 && !farmProfile && !loading && !geoLoading && (
                             <View style={styles.actionRow}>
                                 <ActionButton
                                     label="Analyze Location"
@@ -363,9 +432,33 @@ const styles = StyleSheet.create({
     input: {
         flex: 1,
         fontFamily: FontFamily.sansRegular,
-        fontSize: 15,
+        fontSize: 16,
         color: Colors.textPrimary,
         paddingVertical: 13,
+    },
+    geoRow: {
+        paddingHorizontal: Spacing.lg,
+    },
+    geoBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: Spacing.sm,
+        minHeight: 44,
+        paddingVertical: 10,
+        paddingHorizontal: Spacing.md,
+        borderRadius: Radius.md,
+        borderWidth: 1.5,
+        borderColor: Colors.borderControl,
+        backgroundColor: Colors.inset,
+    },
+    geoBtnDisabled: {
+        opacity: 0.7,
+    },
+    geoBtnText: {
+        fontFamily: FontFamily.sansSemiBold,
+        fontSize: 14,
+        color: Colors.primaryGreen,
     },
     actionRow: {
         paddingHorizontal: Spacing.lg,

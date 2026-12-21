@@ -63,10 +63,11 @@ function cropColor(cropId) {
 }
 
 // ─── Bed rectangle ─────────────────────────────────────────────────────────────
-const BedTile = ({ bedNum, successions, selected, pendingCrop, lastSeason, onPress, onLongPress, onDrop }) => {
+const BedTile = ({ bedNum, successions, selected, pendingCrop, lastSeason, onPress, onLongPress, onDrop, isPhone }) => {
     const primary = successions?.[0];
     const color = primary ? cropColor(primary.crop_id) : null;
     const isPending = selected;
+    const hasCrops = successions.length > 0;
 
     // Web-only drag events via Platform.select
     const webProps = Platform.OS === 'web' ? {
@@ -80,10 +81,13 @@ const BedTile = ({ bedNum, successions, selected, pendingCrop, lastSeason, onPre
         ? Math.max(0, Math.round((new Date(lastSucc.end_date) - new Date()) / 86400000))
         : null;
 
+    const pendingHint = (isPhone || Platform.OS !== 'web') ? 'Tap to plant' : '⬇ Drop here';
+
     return (
         <TouchableOpacity
             style={[
                 styles.bedTile,
+                isPhone && styles.bedTilePhone,
                 color && { backgroundColor: color.bg + '55', borderColor: color.text + '33' },
                 isPending && styles.bedTilePending,
             ]}
@@ -93,9 +97,9 @@ const BedTile = ({ bedNum, successions, selected, pendingCrop, lastSeason, onPre
             activeOpacity={0.75}
             {...webProps}
         >
-            {/* Bed number + remaining days */}
-            <View style={styles.bedTileHeader}>
-                <Text style={[styles.bedTileNum, color && { color: color.text }]}>Bed {bedNum}</Text>
+            {/* Bed number + remaining days (reserve right padding for explicit note/clear icon buttons) */}
+            <View style={[styles.bedTileHeader, { paddingRight: hasCrops ? 78 : 40 }]}>
+                <Text style={[styles.bedTileNum, color && { color: color.text }]} numberOfLines={1}>Bed {bedNum}</Text>
                 {frostFreeRemaining !== null && (
                     <Text style={[styles.bedTileRemaining, frostFreeRemaining < 30 && styles.bedTileRemainingLow]}>
                         {frostFreeRemaining}d
@@ -103,7 +107,7 @@ const BedTile = ({ bedNum, successions, selected, pendingCrop, lastSeason, onPre
                 )}
             </View>
             {/* All succession crops as stacked chips */}
-            {successions.length > 0 ? (
+            {hasCrops ? (
                 <View style={styles.bedTileChips}>
                     {successions.map((s, idx) => {
                         const c2 = cropColor(s.crop_id);
@@ -123,7 +127,7 @@ const BedTile = ({ bedNum, successions, selected, pendingCrop, lastSeason, onPre
                 </View>
             ) : (
                 <View style={styles.bedTileEmptyBlock}>
-                    <Text style={styles.bedTileEmpty}>{isPending ? '⬇ Drop here' : 'Empty'}</Text>
+                    <Text style={styles.bedTileEmpty}>{isPending ? pendingHint : 'Empty'}</Text>
                     {lastSeason && !isPending && (
                         <Text style={styles.bedTileLastSeason}>Last: {lastSeason.crop_name}</Text>
                     )}
@@ -205,7 +209,15 @@ export default function BedMapScreen({ navigation, route }) {
     // Web scroll: inject a small CSS override that forces the React Navigation
     // screen wrapper (which has flex-shrink:0) to allow the page to scroll,
     // and fixes the tray using position:fixed viewport anchoring.
-    const { height: winH } = useWindowDimensions();
+    const { width: winW, height: winH } = useWindowDimensions();
+    const isPhone = winW < 600;
+    const isLandscape = winW > winH && winH < 520;
+    const [trayCollapsed, setTrayCollapsed] = useState(false);
+
+    useEffect(() => {
+        if (isLandscape) setTrayCollapsed(true);
+    }, [isLandscape]);
+
     useEffect(() => {
         if (Platform.OS !== 'web') return;
         const style = document.createElement('style');
@@ -327,8 +339,7 @@ export default function BedMapScreen({ navigation, route }) {
             setBedSuccessions(nextState);
             persistBedMap(nextState);
             setHasChanges(true);
-            flashStatus(`✓ ${cropToPlant.name} planted in Bed ${bedNum}`);
-            setSelectedCrop(null);
+            flashStatus(`✓ ${cropToPlant.name} planted in Bed ${bedNum} — tap more beds or Done`);
 
         } catch (err) {
             console.error('[BedMap] plant error:', err);
@@ -391,15 +402,33 @@ export default function BedMapScreen({ navigation, route }) {
                 )}
             </View>
 
-            {/* Status bar */}
-            <Animated.View style={[styles.statusBar, { opacity: statusOpacity }]}>
-                <Text style={styles.statusText}>{statusMsg}</Text>
-            </Animated.View>
+            {/* Sticky multi-bed Tap-to-Plant banner */}
+            {selectedCrop ? (
+                <View style={styles.plantingBanner}>
+                    <Text style={styles.plantingBannerText} numberOfLines={2}>
+                        Planting: {selectedCrop.name} — Tap beds to assign
+                    </Text>
+                    <TouchableOpacity
+                        style={styles.plantingDoneBtn}
+                        onPress={() => setSelectedCrop(null)}
+                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                    >
+                        <Text style={styles.plantingDoneText}>Done</Text>
+                    </TouchableOpacity>
+                </View>
+            ) : (
+                <Animated.View style={[styles.statusBar, { opacity: statusOpacity }]}>
+                    <Text style={styles.statusText}>{statusMsg}</Text>
+                </Animated.View>
+            )}
 
             {/* Farm grid — scrollable on all platforms */}
             <ScrollView
                 style={styles.mapArea}
-                contentContainerStyle={styles.mapContent}
+                contentContainerStyle={[
+                    styles.mapContent,
+                    { paddingBottom: trayCollapsed ? 96 : (isLandscape ? 170 : 240) },
+                ]}
                 showsVerticalScrollIndicator={false}
             >
                 <View style={styles.pathRow}>
@@ -407,7 +436,7 @@ export default function BedMapScreen({ navigation, route }) {
                 </View>
                 <View style={styles.bedGrid}>
                     {beds.map(bedNum => (
-                        <View key={bedNum} style={styles.bedWrapper}>
+                        <View key={bedNum} style={[styles.bedWrapper, isPhone && styles.bedWrapperPhone]}>
                             <BedTile
                                 bedNum={bedNum}
                                 successions={bedSuccessions[bedNum] ?? []}
@@ -417,12 +446,28 @@ export default function BedMapScreen({ navigation, route }) {
                                 onPress={handleBedPress}
                                 onLongPress={(n) => setNoteBed(n)}
                                 onDrop={handleDrop}
+                                isPhone={isPhone}
                             />
-                            {(bedSuccessions[bedNum]?.length ?? 0) > 0 && (
-                                <TouchableOpacity style={styles.clearBtn} onPress={() => handleClearBed(bedNum)}>
-                                    <BotanicalIcon name="x" size={11} color={Colors.dangerText} />
+                            <View style={styles.bedActionsRow} pointerEvents="box-none">
+                                <TouchableOpacity
+                                    style={styles.noteBtn}
+                                    onPress={() => setNoteBed(bedNum)}
+                                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                                    accessibilityLabel={`Add note for Bed ${bedNum}`}
+                                >
+                                    <BotanicalIcon name="edit-3" size={14} color={Colors.primaryGreen} />
                                 </TouchableOpacity>
-                            )}
+                                {(bedSuccessions[bedNum]?.length ?? 0) > 0 && (
+                                    <TouchableOpacity
+                                        style={styles.clearBtn}
+                                        onPress={() => handleClearBed(bedNum)}
+                                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                                        accessibilityLabel={`Clear Bed ${bedNum}`}
+                                    >
+                                        <BotanicalIcon name="x" size={14} color={Colors.dangerText} />
+                                    </TouchableOpacity>
+                                )}
+                            </View>
                             {plantingBed === bedNum && (
                                 <View style={styles.plantingOverlay}>
                                     <ActivityIndicator color={Colors.primaryGreen} size="small" />
@@ -441,35 +486,57 @@ export default function BedMapScreen({ navigation, route }) {
                 nativeID="bedmap-tray"
                 style={[
                     styles.tray,
+                    isLandscape && styles.trayLandscape,
+                    trayCollapsed && styles.trayCollapsed,
                     Platform.OS !== 'web' && { transform: [{ translateY: trayAnim }] },
                 ]}
             >
-                <View style={styles.trayHandle} />
-                <View style={styles.trayHeader}>
+                <TouchableOpacity
+                    style={styles.trayHeader}
+                    onPress={() => setTrayCollapsed(c => !c)}
+                    activeOpacity={0.8}
+                >
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                         <BotanicalIcon name="feather" size={14} color={Colors.primaryGreen} />
-                        <Text style={styles.trayTitle}>Crop Palette</Text>
+                        <Text style={styles.trayTitle}>
+                            Crop Palette {selectedCrop ? `· ${selectedCrop.name}` : ''}
+                        </Text>
                     </View>
-                    {selectedCrop && (
-                        <TouchableOpacity onPress={() => setSelectedCrop(null)} style={styles.cancelSelect}>
-                            <Text style={styles.cancelSelectText}>Cancel</Text>
-                        </TouchableOpacity>
-                    )}
-                </View>
-                {loadingCrops ? (
-                    <ActivityIndicator color={Colors.primaryGreen} style={{ marginVertical: 16 }} />
-                ) : (
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.trayScroll}>
-                        {availableCrops.map(crop => (
-                            <CropCard
-                                key={crop.id}
-                                crop={crop}
-                                selected={selectedCrop?.id === crop.id}
-                                onPress={handleSelectCrop}
-                                onDragStart={handleSelectCrop}
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        {selectedCrop && (
+                            <TouchableOpacity
+                                onPress={(e) => { e?.stopPropagation?.(); setSelectedCrop(null); }}
+                                style={styles.cancelSelect}
+                                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                            >
+                                <Text style={styles.cancelSelectText}>Done</Text>
+                            </TouchableOpacity>
+                        )}
+                        <View style={styles.trayToggleBtn}>
+                            <BotanicalIcon
+                                name={trayCollapsed ? 'chevron-up' : 'chevron-down'}
+                                size={16}
+                                color={Colors.primaryGreen}
                             />
-                        ))}
-                    </ScrollView>
+                        </View>
+                    </View>
+                </TouchableOpacity>
+                {!trayCollapsed && (
+                    loadingCrops ? (
+                        <ActivityIndicator color={Colors.primaryGreen} style={{ marginVertical: 16 }} />
+                    ) : (
+                        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.trayScroll}>
+                            {availableCrops.map(crop => (
+                                <CropCard
+                                    key={crop.id}
+                                    crop={crop}
+                                    selected={selectedCrop?.id === crop.id}
+                                    onPress={handleSelectCrop}
+                                    onDragStart={handleSelectCrop}
+                                />
+                            ))}
+                        </ScrollView>
+                    )
                 )}
             </Animated.View>
 
@@ -506,6 +573,38 @@ const styles = StyleSheet.create({
     saveBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: Colors.accentBg, paddingVertical: 7, paddingHorizontal: 14, borderRadius: Radius.full },
     saveBtnText: { color: Colors.textInverse, fontFamily: FontFamily.sansBold, fontSize: Typography.sm },
 
+    plantingBanner: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: Spacing.sm,
+        backgroundColor: Colors.deepForest,
+        paddingVertical: 8,
+        paddingHorizontal: Spacing.md,
+        borderBottomWidth: 1,
+        borderBottomColor: 'rgba(210,180,140,0.35)',
+        zIndex: 20,
+    },
+    plantingBannerText: {
+        flex: 1,
+        fontFamily: FontFamily.sansSemiBold,
+        fontSize: 13,
+        color: Colors.cream,
+    },
+    plantingDoneBtn: {
+        backgroundColor: Colors.accentBg,
+        paddingVertical: 6,
+        paddingHorizontal: 14,
+        borderRadius: Radius.full,
+        minHeight: 34,
+        justifyContent: 'center',
+    },
+    plantingDoneText: {
+        fontFamily: FontFamily.sansBold,
+        fontSize: 12,
+        color: Colors.textInverse,
+    },
+
     statusBar: {
         backgroundColor: Colors.inset, paddingVertical: 7,
         paddingHorizontal: Spacing.lg, alignItems: 'center',
@@ -535,40 +634,58 @@ const styles = StyleSheet.create({
     },
 
     bedWrapper: { position: 'relative', width: '48%' },
+    bedWrapperPhone: { width: '100%' },
 
     bedTile: {
         width: '100%',
-        // Reduced aspect ratio so more beds fit in the visible area without needing to scroll
-        aspectRatio: Platform.OS === 'web' ? 4.5 : 2.2,
+        minHeight: 96,
         backgroundColor: Colors.inset,
         borderRadius: Radius.md, borderWidth: 2, borderColor: Colors.borderDecorative,
-        padding: Spacing.sm, justifyContent: 'center', gap: 3,
-        overflow: 'hidden',
+        padding: Spacing.sm, justifyContent: 'flex-start', gap: 4,
+    },
+    bedTilePhone: {
+        minHeight: 88,
+        paddingVertical: Spacing.sm + 2,
     },
     bedTilePending: {
         borderColor: Colors.primaryGreen, borderWidth: 2.5,
         borderStyle: 'dashed',
     },
-    bedTileHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 3 },
-    bedTileNum: { fontFamily: FontFamily.sansBold, fontSize: 10, color: Colors.textSecondary, letterSpacing: 0.4, fontVariant: ['tabular-nums'] },
-    bedTileRemaining: { fontFamily: FontFamily.sansBold, fontSize: 9, color: Colors.primaryGreen, backgroundColor: Colors.selectedBg, borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1, fontVariant: ['tabular-nums'] },
+    bedTileHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, marginBottom: 2 },
+    bedTileNum: { fontFamily: FontFamily.sansBold, fontSize: 12, color: Colors.textSecondary, letterSpacing: 0.4, fontVariant: ['tabular-nums'] },
+    bedTileRemaining: { fontFamily: FontFamily.sansBold, fontSize: 10, color: Colors.primaryGreen, backgroundColor: Colors.selectedBg, borderRadius: 4, paddingHorizontal: 5, paddingVertical: 2, fontVariant: ['tabular-nums'] },
     bedTileRemainingLow: { color: Colors.accentText, backgroundColor: Colors.accentSoft },
-    bedTileChips: { flex: 1, gap: 2, justifyContent: 'flex-start' },
-    bedChip: { borderRadius: 4, paddingHorizontal: 5, paddingVertical: 2, marginBottom: 1 },
-    bedChipName: { fontFamily: FontFamily.sansBold, fontSize: 10, lineHeight: 12 },
-    bedChipMeta: { fontFamily: FontFamily.sansMedium, fontSize: 8, lineHeight: 10, fontVariant: ['tabular-nums'] },
-    bedTileEmptyBlock: { flex: 1, justifyContent: 'center', gap: 2 },
-    bedTileEmpty: { fontFamily: FontFamily.sansRegular, fontSize: Typography.xs, color: Colors.textSecondary, fontStyle: 'italic' },
-    bedTileLastSeason: { fontFamily: FontFamily.sansRegular, fontSize: 9, color: Colors.textSecondary, fontStyle: 'italic' },
+    bedTileChips: { flex: 1, gap: 3, justifyContent: 'flex-start' },
+    bedChip: { borderRadius: 4, paddingHorizontal: 6, paddingVertical: 3, marginBottom: 1 },
+    bedChipName: { fontFamily: FontFamily.sansBold, fontSize: 12, lineHeight: 14 },
+    bedChipMeta: { fontFamily: FontFamily.sansMedium, fontSize: 10, lineHeight: 12, fontVariant: ['tabular-nums'] },
+    bedTileEmptyBlock: { flex: 1, justifyContent: 'center', gap: 2, paddingVertical: 4 },
+    bedTileEmpty: { fontFamily: FontFamily.sansRegular, fontSize: 12, color: Colors.textSecondary, fontStyle: 'italic' },
+    bedTileLastSeason: { fontFamily: FontFamily.sansRegular, fontSize: 10, color: Colors.textSecondary, fontStyle: 'italic' },
     bedTileCrop: { fontFamily: FontFamily.sansBold, fontSize: Typography.sm, lineHeight: 16 },
     bedTileMore: { fontSize: 9 },
 
+    bedActionsRow: {
+        position: 'absolute',
+        top: 4,
+        right: 4,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+    },
+    noteBtn: {
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        backgroundColor: 'rgba(45,79,30,0.08)',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
     clearBtn: {
-        position: 'absolute', top: 4, right: 4,
-        width: 20, height: 20, borderRadius: 10,
+        width: 36, height: 36, borderRadius: 18,
         backgroundColor: Colors.dangerBg, alignItems: 'center', justifyContent: 'center',
     },
-    clearBtnText: { fontSize: 8, color: Colors.dangerText, fontFamily: FontFamily.sansBold },
+    clearBtnText: { fontSize: 10, color: Colors.dangerText, fontFamily: FontFamily.sansBold },
 
     plantingOverlay: {
         ...StyleSheet.absoluteFillObject,
@@ -587,7 +704,16 @@ const styles = StyleSheet.create({
         backgroundColor: Colors.surface,
         borderTopLeftRadius: Radius.lg, borderTopRightRadius: Radius.lg,
         borderTopWidth: 1, borderTopColor: Colors.borderDecorative,
-        paddingBottom: 24, ...Elevation.lifted,
+        paddingTop: 8,
+        paddingBottom: Platform.OS === 'web' ? 'max(14px, env(safe-area-inset-bottom, 0px))' : 24,
+        ...Elevation.lifted,
+    },
+    trayLandscape: {
+        paddingTop: 4,
+        paddingBottom: 8,
+    },
+    trayCollapsed: {
+        paddingBottom: Platform.OS === 'web' ? 'max(8px, env(safe-area-inset-bottom, 0px))' : 12,
     },
     trayStatic: {
         // Web-only tray: sits in normal flow at bottom, always visible
@@ -596,8 +722,16 @@ const styles = StyleSheet.create({
         paddingBottom: 12,
     },
     trayHandle: { width: 36, height: 4, backgroundColor: Colors.borderDecorative, borderRadius: 2, alignSelf: 'center', marginTop: 8, marginBottom: 4 },
-    trayHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.lg, paddingBottom: Spacing.xs },
+    trayHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.lg, paddingVertical: 6 },
     trayTitle: { fontFamily: FontFamily.sansBold, fontSize: Typography.sm, color: Colors.primaryGreen },
+    trayToggleBtn: {
+        width: 30,
+        height: 30,
+        borderRadius: 15,
+        backgroundColor: Colors.inset,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
     cancelSelect: { backgroundColor: Colors.inset, paddingVertical: 4, paddingHorizontal: 10, borderRadius: Radius.full },
     cancelSelectText: { fontFamily: FontFamily.sansSemiBold, fontSize: Typography.xs, color: Colors.primaryGreen },
 

@@ -7,10 +7,11 @@
  *   • Active weeks within each month
  *   • Revenue bar chart for quick visual comparison
  */
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useState, useRef, useCallback } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import {
     View, Text, StyleSheet, TouchableOpacity,
-    Animated, ActivityIndicator, Platform,
+    Animated, ActivityIndicator, Platform, useWindowDimensions,
 } from 'react-native';
 import {
     Colors, FontFamily, TypeScale, Spacing, Radius, Elevation,
@@ -18,7 +19,6 @@ import {
 } from '../theme';
 import { BotanicalIcon, ActionButton } from '../components/ui';
 import { calculateFarmYield, buildMonthlyForecast } from '../services/yieldCalculator';
-import HomeLogoButton from '../components/HomeLogoButton';
 import GlobalNavBar from '../components/GlobalNavBar';
 
 const MONTH_COLORS = [
@@ -32,6 +32,8 @@ function fmtNum(n) {
 
 export default function HarvestForecastScreen({ navigation, route }) {
     const reducedMotion = useReducedMotion();
+    const { width } = useWindowDimensions();
+    const isNarrow = width < 400;
     const { farmProfile = {}, bedSuccessions = {} } = route?.params ?? {};
 
     const [months, setMonths] = useState([]);
@@ -41,11 +43,8 @@ export default function HarvestForecastScreen({ navigation, route }) {
     const fadeAnim = useRef(new Animated.Value(0)).current;
     const slideAnim = useRef(new Animated.Value(18)).current;
 
-    useEffect(() => {
-        buildForecast();
-    }, []);
-
-    const buildForecast = async () => {
+    const buildForecast = useCallback(async () => {
+        setLoading(true);
         try {
             const allBeds = Object.entries(bedSuccessions).map(([num, succs]) => ({
                 bed_number: parseInt(num),
@@ -56,7 +55,7 @@ export default function HarvestForecastScreen({ navigation, route }) {
             const monthData = buildMonthlyForecast(allEstimates);
             setMonths(monthData);
             if (monthData.length > 0) {
-                setExpanded({ [monthData[0].month_key]: true });
+                setExpanded(prev => (Object.keys(prev).length > 0 ? prev : { [monthData[0].month_key]: true }));
             }
             animateTiming(fadeAnim, { toValue: 1, duration: DURATION.hero }, reducedMotion);
             animateTiming(slideAnim, { toValue: 0, duration: DURATION.hero }, reducedMotion);
@@ -65,7 +64,11 @@ export default function HarvestForecastScreen({ navigation, route }) {
         } finally {
             setLoading(false);
         }
-    };
+    }, [bedSuccessions, farmProfile, fadeAnim, slideAnim, reducedMotion]);
+
+    useFocusEffect(useCallback(() => {
+        buildForecast();
+    }, [buildForecast]));
 
     const maxRevenue = Math.max(...months.map(m => m.total_revenue), 1);
     const totalSeasonLbs = months.reduce((s, m) => s + m.total_lbs, 0);
@@ -73,24 +76,24 @@ export default function HarvestForecastScreen({ navigation, route }) {
 
     const toggle = (key) => setExpanded(prev => ({ ...prev, [key]: !prev[key] }));
 
+    const zipLabel = farmProfile?.zip ?? farmProfile?.zipCode ?? null;
+    const todayLabel = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
     return (
         <View style={styles.container}>
             <GlobalNavBar navigation={navigation} farmProfile={farmProfile} planId={route?.params?.planId ?? farmProfile?.planId ?? null} activeRoute="YieldSummary" />
-            {/* Header */}
-            <View style={styles.header}>
-                <TouchableOpacity
-                    style={styles.backBtn}
-                    onPress={() => navigation.goBack()}
-                    accessibilityRole="button"
-                    accessibilityLabel="Go back"
-                >
-                    <BotanicalIcon name="chevron-left" size={22} color={Colors.cream} />
-                </TouchableOpacity>
-                <HomeLogoButton navigation={navigation} />
-                <View style={styles.headerText}>
-                    <Text style={styles.stepLabel}>PLAN SUMMARY</Text>
-                    <Text style={styles.heading}>Harvest Forecast</Text>
+            {/* Clean light editorial page header */}
+            <View style={[styles.pageHeader, isNarrow && styles.pageHeaderNarrow]}>
+                <View style={styles.pageMetaRow}>
+                    <Text style={styles.stepLabel}>PLAN SUMMARY · {todayLabel.toUpperCase()}</Text>
+                    {zipLabel ? (
+                        <View style={styles.zipChip}>
+                            <BotanicalIcon name="map-pin" size={11} color={Colors.primaryGreen} />
+                            <Text style={styles.zipChipText}>ZIP {zipLabel}</Text>
+                        </View>
+                    ) : null}
                 </View>
+                <Text style={[styles.heading, isNarrow && styles.headingNarrow]}>Harvest Forecast</Text>
             </View>
 
             {loading ? (
@@ -148,13 +151,20 @@ export default function HarvestForecastScreen({ navigation, route }) {
                         {months.map((m, i) => {
                             const barPct = (m.total_revenue / maxRevenue) * 100;
                             return (
-                                <View key={m.month_key} style={styles.chartRow}>
-                                    <Text style={styles.chartLabel}>{m.month_label.split(' ')[0]}</Text>
+                                <View key={m.month_key} style={[styles.chartRow, isNarrow && styles.chartRowNarrow]}>
+                                    <View style={[styles.chartLabelRow, !isNarrow && styles.chartLabelRowWide]}>
+                                        <Text style={styles.chartLabel}>{m.month_label.split(' ')[0]}</Text>
+                                        {isNarrow ? (
+                                            <Text style={styles.chartLbsInline}>
+                                                ${fmtNum(m.total_revenue)} · {fmtNum(m.total_lbs)} lbs
+                                            </Text>
+                                        ) : null}
+                                    </View>
                                     <View style={styles.chartTrack}>
                                         <View style={[styles.chartBar, { width: `${barPct}%`, backgroundColor: MONTH_COLORS[i % MONTH_COLORS.length] }]} />
-                                        <Text style={styles.chartValue}>${fmtNum(m.total_revenue)}</Text>
+                                        {!isNarrow ? <Text style={styles.chartValue}>${fmtNum(m.total_revenue)}</Text> : null}
                                     </View>
-                                    <Text style={styles.chartLbs}>{fmtNum(m.total_lbs)} lbs</Text>
+                                    {!isNarrow ? <Text style={styles.chartLbs}>{fmtNum(m.total_lbs)} lbs</Text> : null}
                                 </View>
                             );
                         })}
@@ -226,21 +236,46 @@ export default function HarvestForecastScreen({ navigation, route }) {
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: Colors.canvas },
 
-    header: {
-        flexDirection: 'row', alignItems: 'center',
-        paddingTop: Platform.OS === 'ios' ? 54 : 16,
-        paddingHorizontal: Spacing.lg, paddingBottom: Spacing.md,
-        backgroundColor: Colors.deepForest, gap: Spacing.sm,
+    pageHeader: {
+        backgroundColor: Colors.canvas,
+        paddingTop: Spacing.md,
+        paddingBottom: Spacing.md,
+        paddingHorizontal: Spacing.lg,
+        borderBottomWidth: 1,
+        borderBottomColor: Colors.borderDecorative,
+        gap: 3,
     },
-    backBtn: {
-        width: 40, height: 40, borderRadius: 20,
-        alignItems: 'center', justifyContent: 'center',
-        backgroundColor: 'rgba(245,245,220,0.12)',
-        borderWidth: 1, borderColor: 'rgba(245,245,220,0.2)',
+    pageHeaderNarrow: {
+        paddingHorizontal: Spacing.md,
+        paddingTop: Spacing.sm + 4,
+        paddingBottom: Spacing.sm + 4,
     },
-    headerText: { flex: 1, gap: 2 },
-    stepLabel: { ...TypeScale.eyebrow, fontSize: 10, color: Colors.warmTan },
-    heading: { fontFamily: FontFamily.display, fontSize: 24, lineHeight: 30, color: Colors.cream },
+    pageMetaRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: 8,
+    },
+    stepLabel: { ...TypeScale.eyebrow, fontSize: 11, color: Colors.textSecondary, fontVariant: ['tabular-nums'] },
+    zipChip: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        backgroundColor: Colors.selectedBg,
+        borderWidth: 1,
+        borderColor: Colors.selectedBorder,
+        borderRadius: Radius.full,
+        paddingHorizontal: 8,
+        paddingVertical: 2,
+    },
+    zipChipText: {
+        fontFamily: FontFamily.sansSemiBold,
+        fontSize: 11,
+        color: Colors.primaryGreen,
+        fontVariant: ['tabular-nums'],
+    },
+    heading: { fontFamily: FontFamily.display, fontSize: 28, lineHeight: 34, color: Colors.primaryGreen },
+    headingNarrow: { fontSize: 23, lineHeight: 28 },
 
     centerView: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 12 },
     loadingText: { fontFamily: FontFamily.sansMedium, color: Colors.textSecondary, fontSize: 14 },
@@ -306,29 +341,37 @@ const styles = StyleSheet.create({
         ...Elevation.card,
     },
     chartRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    chartRowNarrow: { flexDirection: 'column', alignItems: 'stretch', gap: 4 },
+    chartLabelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    chartLabelRowWide: { width: 42 },
     chartLabel: {
-        width: 40,
         fontFamily: FontFamily.sansSemiBold,
         fontSize: 12,
         color: Colors.textSecondary,
     },
+    chartLbsInline: {
+        fontFamily: FontFamily.sansSemiBold,
+        fontSize: 12,
+        color: Colors.textPrimary,
+        fontVariant: ['tabular-nums'],
+    },
     chartTrack: {
         flex: 1, flexDirection: 'row', alignItems: 'center',
         backgroundColor: Colors.inset,
-        borderRadius: 4, overflow: 'hidden', height: 24,
+        borderRadius: 4, overflow: 'hidden', height: 22, minHeight: 22,
     },
     chartBar: { height: '100%', borderRadius: 4, minWidth: 4 },
     chartValue: {
         position: 'absolute', right: 6,
         fontFamily: FontFamily.sansBold,
-        fontSize: 11,
+        fontSize: 11.5,
         color: Colors.textPrimary,
         fontVariant: ['tabular-nums'],
     },
     chartLbs: {
-        width: 58,
+        width: 62,
         fontFamily: FontFamily.sansMedium,
-        fontSize: 11,
+        fontSize: 11.5,
         color: Colors.textSecondary,
         textAlign: 'right',
         fontVariant: ['tabular-nums'],
@@ -383,6 +426,6 @@ const styles = StyleSheet.create({
     },
     weekPillFull: { backgroundColor: Colors.successBg, borderColor: Colors.successText },
     weekPillGood: { backgroundColor: Colors.warningBg, borderColor: Colors.warningText },
-    weekPillLabel: { fontFamily: FontFamily.sansBold, fontSize: 10, color: Colors.textPrimary, fontVariant: ['tabular-nums'] },
-    weekPillCrops: { fontFamily: FontFamily.sansMedium, fontSize: 9, color: Colors.textSecondary, fontVariant: ['tabular-nums'] },
+    weekPillLabel: { fontFamily: FontFamily.sansBold, fontSize: 12, color: Colors.textPrimary, fontVariant: ['tabular-nums'] },
+    weekPillCrops: { fontFamily: FontFamily.sansMedium, fontSize: 11.5, color: Colors.textSecondary, fontVariant: ['tabular-nums'] },
 });

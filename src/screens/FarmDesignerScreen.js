@@ -1,7 +1,7 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import {
     View, Text, StyleSheet, ScrollView, TouchableOpacity,
-    Platform, Dimensions, Modal, TextInput, Alert,
+    Platform, Modal, TextInput, Alert, useWindowDimensions,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Colors, FontFamily, TypeScale, Spacing, Radius, Elevation } from '../theme';
@@ -35,7 +35,7 @@ const DYNAMIC_GANTT_COLORS = [
 
 
 // ─── Block Tile (compact grid card) ──────────────────────────────────────────
-const BlockTile = ({ block, onPress, onLongPress, onDeleteRequest }) => {
+const BlockTile = ({ block, isPhone, onPress, onLongPress, onEditRequest, onDeleteRequest }) => {
     const bedsData = loadBlockBeds(block.id);
     const cropCounts = {};
     Object.values(bedsData).forEach(bed => {
@@ -66,7 +66,7 @@ const BlockTile = ({ block, onPress, onLongPress, onDeleteRequest }) => {
 
     return (
         <TouchableOpacity
-            style={[styles.blockTile, Elevation.card]}
+            style={[styles.blockTile, isPhone && styles.blockTilePhone, Elevation.card]}
             onPress={() => onPress(block)}
             onLongPress={() => onLongPress(block)}
             delayLongPress={600}
@@ -98,7 +98,7 @@ const BlockTile = ({ block, onPress, onLongPress, onDeleteRequest }) => {
             </View>
 
             {/* Stats */}
-            <View style={[styles.tileStats, { paddingBottom: 16 }]}>
+            <View style={[styles.tileStats, { paddingBottom: 8 }]}>
                 <Text style={styles.tileStat}>{block.bedCount} beds</Text>
                 <Text style={styles.tileStatDot}>·</Text>
                 <Text style={styles.tileStat}>{sqFt.toLocaleString()} ft²</Text>
@@ -126,12 +126,44 @@ const BlockTile = ({ block, onPress, onLongPress, onDeleteRequest }) => {
                     </>
                 )}
             </View>
+
+            {/* Explicit Edit / Delete action buttons (>= 40px touch targets) */}
+            <View style={styles.tileActionsRow}>
+                <TouchableOpacity
+                    style={styles.tileActionBtn}
+                    onPress={(e) => {
+                        e?.stopPropagation?.();
+                        onEditRequest?.(block);
+                    }}
+                    activeOpacity={0.75}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Edit ${block.name}`}
+                >
+                    <BotanicalIcon name="edit-2" size={14} color={Colors.primaryGreen} />
+                    <Text style={styles.tileActionText}>Edit</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                    style={[styles.tileActionBtn, styles.tileActionBtnDanger]}
+                    onPress={(e) => {
+                        e?.stopPropagation?.();
+                        onDeleteRequest?.(block);
+                    }}
+                    activeOpacity={0.75}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Delete ${block.name}`}
+                >
+                    <BotanicalIcon name="trash-2" size={14} color={Colors.dangerText} />
+                    <Text style={[styles.tileActionText, { color: Colors.dangerText }]}>Delete</Text>
+                </TouchableOpacity>
+            </View>
         </TouchableOpacity>
     );
 };
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 export default function FarmDesignerScreen({ navigation, route }) {
+    const { width } = useWindowDimensions();
+    const isPhone = width < 768;
     const farmProfile = route?.params?.farmProfile ?? null;
     
     // Get planId explicitly from route, or fallback to the most recent / default created plan
@@ -190,6 +222,32 @@ export default function FarmDesignerScreen({ navigation, route }) {
         setContextMenuBlock(block);
     };
 
+    const confirmAndDeleteBlock = (target) => {
+        if (!target) return;
+        if (Platform.OS === 'web') {
+            if (typeof window !== 'undefined' && window.confirm(`Delete "${target.name}"? This cannot be undone.`)) {
+                deleteBlock(target.id);
+                setBlocks(loadBlocksForPlan(planId));
+            }
+            setContextMenuBlock(null);
+        } else {
+            Alert.alert(
+                'Delete Block',
+                `Delete "${target.name}"? This cannot be undone.`,
+                [
+                    { text: 'Cancel', style: 'cancel', onPress: () => setContextMenuBlock(null) },
+                    {
+                        text: 'Delete', style: 'destructive', onPress: () => {
+                            deleteBlock(target.id);
+                            setBlocks(loadBlocksForPlan(planId));
+                            setContextMenuBlock(null);
+                        }
+                    },
+                ]
+            );
+        }
+    };
+
     return (
         <View style={styles.container}>
             <GlobalNavBar navigation={navigation} farmProfile={farmProfile} planId={planId} activeRoute="FarmDesigner" rightAction={<View style={{width: 24}} />} />
@@ -197,7 +255,7 @@ export default function FarmDesignerScreen({ navigation, route }) {
             <ScrollView
                 nativeID={SCROLL_ID}
                 showsVerticalScrollIndicator={false}
-                contentContainerStyle={styles.scrollContent}
+                contentContainerStyle={[styles.scrollContent, isPhone && { padding: Spacing.md }]}
                 style={{ flex: 1 }}
             >
                 <View style={styles.contentLayout}>
@@ -268,20 +326,26 @@ export default function FarmDesignerScreen({ navigation, route }) {
                                     <BlockTile
                                         key={b.id}
                                         block={b}
+                                        isPhone={isPhone}
                                         onPress={block => navigation.navigate('BlockDetail', {
-                                        block,
-                                        farmProfile,
-                                        planId,
-                                    })}
+                                            block,
+                                            farmProfile,
+                                            planId,
+                                        })}
                                         onLongPress={handleLongPress}
-                                        onDeleteRequest={handleLongPress}
+                                        onEditRequest={block => navigation.navigate('BlockSetupWizard', {
+                                            block,
+                                            farmProfile,
+                                            planId,
+                                        })}
+                                        onDeleteRequest={confirmAndDeleteBlock}
                                     />
                                 ))
                             )}
 
                             {blocks.length > 0 && (
                                 <TouchableOpacity
-                                    style={styles.addTileBtn}
+                                    style={[styles.addTileBtn, isPhone && styles.blockTilePhone]}
                                     onPress={() => navigation.navigate('BlockSetupWizard', { farmProfile, planId })}
                                     activeOpacity={0.7}
                                 >
@@ -484,6 +548,41 @@ const styles = StyleSheet.create({
         overflow: 'hidden',
         padding: 16,
         gap: 8,
+    },
+    blockTilePhone: {
+        flexBasis: '100%',
+        maxWidth: '100%',
+        minWidth: 0,
+        width: '100%',
+    },
+    tileActionsRow: {
+        flexDirection: 'row',
+        gap: 8,
+        paddingTop: 10,
+        borderTopWidth: 1,
+        borderTopColor: Colors.borderDecorative,
+    },
+    tileActionBtn: {
+        flex: 1,
+        minHeight: 40,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 6,
+        borderRadius: Radius.sm,
+        borderWidth: 1,
+        borderColor: Colors.borderDecorative,
+        backgroundColor: Colors.canvas,
+        paddingHorizontal: 10,
+    },
+    tileActionBtnDanger: {
+        backgroundColor: Colors.dangerBg,
+        borderColor: 'rgba(158,31,31,0.25)',
+    },
+    tileActionText: {
+        fontFamily: FontFamily.sansSemiBold,
+        fontSize: 13,
+        color: Colors.primaryGreen,
     },
     tileOccupancyBar: {
         height: 3,

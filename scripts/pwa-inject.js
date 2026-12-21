@@ -33,7 +33,7 @@ const PWA_HEAD = `
     <meta name="theme-color" content="#2D4F1E" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="AcreLogic" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
 
@@ -41,14 +41,23 @@ const PWA_HEAD = `
     <style media="print">
       /* Hide interactive chrome when printing */
       [data-noprintid], .fab-container, button, input, textarea { display: none !important; }
+      html, body, #root { overflow: visible !important; height: auto !important; max-height: none !important; }
       body { background: white !important; color: black !important; font-size: 11pt !important; }
       * { box-shadow: none !important; border-radius: 0 !important; }
-      .scrollContent, [data-printscroll] { overflow: visible !important; height: auto !important; }
+      .scrollContent, [data-printscroll] { overflow: visible !important; height: auto !important; max-height: none !important; }
     </style>
 
     <!-- AcreLogic Web Baseline -->
     <style>
-      html, body { background-color: #F6F3EB; }
+      html, body {
+        background-color: #F6F3EB;
+        overscroll-behavior-y: contain;
+        -webkit-tap-highlight-color: transparent;
+      }
+      button, [role="button"], a { touch-action: manipulation; }
+      @media (pointer: coarse) {
+        input, textarea, select { font-size: 16px !important; }
+      }
       :focus-visible { outline: 2px solid #2D4F1E; outline-offset: 2px; border-radius: 4px; }
       input:focus, input:focus-visible, textarea:focus, textarea:focus-visible {
         outline: none !important;

@@ -3,11 +3,13 @@ import {
     Animated,
     Modal,
     Platform,
+    ScrollView,
     StyleSheet,
     Text,
     TouchableOpacity,
     View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
     Colors,
     DURATION,
@@ -36,6 +38,7 @@ export default function ConfirmationModal({
     cancelLabel = 'Cancel',
     onCancel,
 }) {
+    const insets = useSafeAreaInsets();
     const reducedMotion = useReducedMotion();
     const opacity = useRef(new Animated.Value(0)).current;
     const scale = useRef(new Animated.Value(0.96)).current;
@@ -67,7 +70,17 @@ export default function ConfirmationModal({
             animationType="none"
             onRequestClose={onCancel}
         >
-            <View style={styles.overlay}>
+            <View
+                style={[
+                    styles.overlay,
+                    {
+                        paddingTop: Math.max(Spacing.lg, insets.top),
+                        paddingBottom: Math.max(Spacing.lg, insets.bottom),
+                        paddingLeft: Math.max(Spacing.lg, insets.left),
+                        paddingRight: Math.max(Spacing.lg, insets.right),
+                    },
+                ]}
+            >
                 <Animated.View style={[styles.backdrop, { opacity }]}>
                     <TouchableOpacity
                         style={StyleSheet.absoluteFill}
@@ -80,34 +93,39 @@ export default function ConfirmationModal({
                     style={[styles.card, { opacity, transform: [{ scale }] }]}
                     accessibilityViewIsModal
                 >
-                    <Text style={[TypeScale.sectionHeading, styles.title]}>{title}</Text>
-                    {message ? (
-                        <Text style={[TypeScale.body, styles.message]}>{message}</Text>
-                    ) : null}
-                    <View style={styles.actions}>
-                        {primaryLabel ? (
+                    <ScrollView
+                        showsVerticalScrollIndicator={false}
+                        contentContainerStyle={styles.cardContent}
+                    >
+                        <Text style={[TypeScale.sectionHeading, styles.title]}>{title}</Text>
+                        {message ? (
+                            <Text style={[TypeScale.body, styles.message]}>{message}</Text>
+                        ) : null}
+                        <View style={styles.actions}>
+                            {primaryLabel ? (
+                                <ActionButton
+                                    label={primaryLabel}
+                                    variant="primary"
+                                    onPress={onPrimary}
+                                    fullWidth
+                                />
+                            ) : null}
+                            {secondaryLabel ? (
+                                <ActionButton
+                                    label={secondaryLabel}
+                                    variant={secondaryVariant}
+                                    onPress={onSecondary}
+                                    fullWidth
+                                />
+                            ) : null}
                             <ActionButton
-                                label={primaryLabel}
-                                variant="primary"
-                                onPress={onPrimary}
+                                label={cancelLabel}
+                                variant="ghost"
+                                onPress={onCancel}
                                 fullWidth
                             />
-                        ) : null}
-                        {secondaryLabel ? (
-                            <ActionButton
-                                label={secondaryLabel}
-                                variant={secondaryVariant}
-                                onPress={onSecondary}
-                                fullWidth
-                            />
-                        ) : null}
-                        <ActionButton
-                            label={cancelLabel}
-                            variant="ghost"
-                            onPress={onCancel}
-                            fullWidth
-                        />
-                    </View>
+                        </View>
+                    </ScrollView>
                 </Animated.View>
             </View>
         </Modal>
@@ -128,13 +146,16 @@ const styles = StyleSheet.create({
     card: {
         width: '100%',
         maxWidth: 400,
+        maxHeight: Platform.OS === 'web' ? '90dvh' : '90%',
         backgroundColor: Colors.surface,
         borderRadius: Radius.lg,
         padding: Spacing.xl,
-        gap: Spacing.md,
         borderWidth: 1,
         borderColor: Colors.borderDecorative,
         ...Elevation.modal,
+    },
+    cardContent: {
+        gap: Spacing.md,
     },
     title: {
         color: Colors.primaryGreen,
