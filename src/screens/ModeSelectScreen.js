@@ -1,21 +1,32 @@
 /**
  * ModeSelectScreen.js
- * ═══════════════════
- * The entry hub between HeroScreen and the Home Gardener flows.
- *
- * Two cards:
- *   🌱 Feed My Family      → FamilyPlanner (free tier)
- *   🏡 Plan My Garden      → GardenSpacePlanner
- *
- * Note: Design My Garden (BedDesignerSetup) has been removed from this screen.
+ * Entry hub between RoleSelectScreen and the Home Gardener flows.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import {
-    View, Text, StyleSheet, TouchableOpacity, Modal,
-    Animated, Platform, ScrollView,
+    View,
+    Text,
+    StyleSheet,
+    TouchableOpacity,
+    Modal,
+    Animated,
+    Platform,
+    ScrollView,
 } from 'react-native';
-import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+    Colors,
+    DURATION,
+    Elevation,
+    FontFamily,
+    Radius,
+    Spacing,
+    TypeScale,
+    animateTiming,
+    useReducedMotion,
+} from '../theme';
 import HomeLogoButton from '../components/HomeLogoButton';
+import { ActionButton, BotanicalIcon, SurfaceCard } from '../components/ui';
 
 const FAMILY_PLANNER_KEYS = [
     'acrelogic_family_planner_selectedIds',
@@ -61,84 +72,66 @@ function clearFamilyDraftKeys() {
 const MODES = [
     {
         key: 'family',
-        icon: '🌱',
+        icon: 'users',
         title: 'Feed My Family',
         subtitle: 'For gardeners comfortable in the dirt who want to scale up for a growing family. No guesswork. No hassle.',
         badge: 'FREE',
-        badgeColor: '#4CAF50',
         route: 'FamilyPlanner',
         enabled: true,
     },
     {
         key: 'garden',
-        icon: '🏡',
+        icon: 'layout',
         title: 'Plan My Garden',
         subtitle: 'Helping you understand the space you have and letting the creativity flow.',
         badge: 'FREE',
-        badgeColor: '#4CAF50',
         route: 'GardenSpacePlanner',
         enabled: true,
     },
 ];
 
-// ─── Single Mode Card ─────────────────────────────────────────────────────────
-function ModeCard({ mode, onPress, delay }) {
-    const fadeAnim  = useRef(new Animated.Value(0)).current;
-    const slideAnim = useRef(new Animated.Value(32)).current;
-
-    useEffect(() => {
-        Animated.parallel([
-            Animated.timing(fadeAnim,  { toValue: 1, duration: 400, delay, useNativeDriver: true }),
-            Animated.spring(slideAnim, { toValue: 0, tension: 50, friction: 9, delay, useNativeDriver: true }),
-        ]).start();
-    }, []);
-
+function ModeCard({ mode, onPress }) {
     return (
-        <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
-            <TouchableOpacity
-                style={[styles.card, Shadows.card, !mode.enabled && styles.cardDisabled]}
-                onPress={() => mode.enabled && onPress(mode)}
-                activeOpacity={mode.enabled ? 0.82 : 1}
-            >
-                {/* Badge */}
-                <View style={[styles.badge, { backgroundColor: mode.badgeColor }]}>
-                    <Text style={styles.badgeText}>{mode.badge}</Text>
-                </View>
+        <SurfaceCard
+            variant="surface"
+            onPress={() => mode.enabled && onPress(mode)}
+            style={styles.card}
+            accessibilityLabel={mode.title}
+        >
+            <View style={styles.badge}>
+                <Text style={styles.badgeText}>{mode.badge}</Text>
+            </View>
 
-                {/* Icon */}
-                <Text style={[styles.cardIcon, !mode.enabled && styles.cardIconDimmed]}>
-                    {mode.icon}
-                </Text>
+            <View style={styles.cardIconWrap}>
+                <BotanicalIcon name={mode.icon} size={24} color={Colors.primaryGreen} />
+            </View>
 
-                {/* Copy */}
-                <View style={styles.cardBody}>
-                    <Text style={[styles.cardTitle, !mode.enabled && styles.cardTitleDimmed]}>
-                        {mode.title}
-                    </Text>
-                    <Text style={styles.cardSubtitle}>{mode.subtitle}</Text>
-                </View>
+            <View style={styles.cardBody}>
+                <Text style={styles.cardTitle}>{mode.title}</Text>
+                <Text style={styles.cardSubtitle}>{mode.subtitle}</Text>
+            </View>
 
-                {/* Arrow */}
-                {mode.enabled && (
-                    <Text style={styles.cardArrow}>›</Text>
-                )}
-            </TouchableOpacity>
-        </Animated.View>
+            <BotanicalIcon name="chevron-right" size={22} color={Colors.primaryGreen} />
+        </SurfaceCard>
     );
 }
 
-// ─── Screen ──────────────────────────────────────────────────────────────────
 export default function ModeSelectScreen({ navigation }) {
-    const headerFade  = useRef(new Animated.Value(0)).current;
-    const headerSlide = useRef(new Animated.Value(-20)).current;
+    const insets = useSafeAreaInsets();
+    const reducedMotion = useReducedMotion();
+    const headerFade = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
+    const headerSlide = useRef(new Animated.Value(reducedMotion ? 0 : -10)).current;
     const [pendingFamilyRoute, setPendingFamilyRoute] = useState(null);
 
     useEffect(() => {
-        Animated.parallel([
-            Animated.timing(headerFade,  { toValue: 1, duration: 500, useNativeDriver: true }),
-            Animated.spring(headerSlide, { toValue: 0, tension: 45, friction: 8, useNativeDriver: true }),
-        ]).start();
-    }, []);
+        if (reducedMotion) {
+            headerFade.setValue(1);
+            headerSlide.setValue(0);
+            return;
+        }
+        animateTiming(headerFade, { toValue: 1, duration: DURATION.screen }, false);
+        animateTiming(headerSlide, { toValue: 0, duration: DURATION.screen }, false);
+    }, [reducedMotion, headerFade, headerSlide]);
 
     const handleCardPress = (mode) => {
         // When starting Feed My Family, confirm before clearing any saved or partial plan.
@@ -168,61 +161,68 @@ export default function ModeSelectScreen({ navigation }) {
 
     return (
         <View style={styles.container}>
-            {/* Green header band */}
-            <View style={styles.header}>
-                {/* Back + centered logo row */}
-                <View style={styles.headerTopRow}>
-                    <TouchableOpacity style={styles.backBtn} onPress={() => {
-                        if (navigation.canGoBack()) {
-                            navigation.goBack();
-                        } else {
-                            navigation.replace('RoleSelector');
-                        }
-                    }}>
-                        <Text style={styles.backArrow}>‹</Text>
-                    </TouchableOpacity>
-                    <HomeLogoButton navigation={navigation} />
-                    <View style={{ width: 36 }} />
+            <View style={[styles.header, { paddingTop: Math.max(24, insets.top + 14) }]}>
+                <View style={styles.headerInner}>
+                    <View style={styles.headerTopRow}>
+                        <TouchableOpacity
+                            style={styles.backBtn}
+                            onPress={() => {
+                                if (navigation.canGoBack()) {
+                                    navigation.goBack();
+                                } else {
+                                    navigation.replace('RoleSelector');
+                                }
+                            }}
+                            accessibilityRole="button"
+                            accessibilityLabel="Go back"
+                        >
+                            <BotanicalIcon name="chevron-left" size={22} color={Colors.cream} />
+                        </TouchableOpacity>
+                        <HomeLogoButton navigation={navigation} />
+                        <View style={styles.spacer} />
+                    </View>
+                    <Animated.View style={{ opacity: headerFade, transform: [{ translateY: headerSlide }] }}>
+                        <Text style={styles.eyebrow}>HOME GARDENER</Text>
+                        <Text style={styles.headerTitle}>How can we help?</Text>
+                        <Text style={styles.headerSub}>Choose the planning mode that fits your goal.</Text>
+                    </Animated.View>
                 </View>
-                <Animated.View style={{ opacity: headerFade, transform: [{ translateY: headerSlide }] }}>
-                    <Text style={styles.headerTitle}>How can we help?</Text>
-                    <Text style={styles.headerSub}>Choose the planning mode that fits your goal.</Text>
-                </Animated.View>
             </View>
 
-            {/* Cards */}
             <ScrollView
-                contentContainerStyle={styles.cards}
+                contentContainerStyle={[
+                    styles.cardsOuter,
+                    { paddingBottom: Math.max(36, insets.bottom + 24) },
+                ]}
                 showsVerticalScrollIndicator={false}
-                style={Platform.OS === 'web' ? { overflowY: 'auto' } : {}}
+                style={Platform.OS === 'web' ? { overflowY: 'auto', flex: 1 } : { flex: 1 }}
             >
-                {MODES.map((mode, i) => (
-                    <ModeCard
-                        key={mode.key}
-                        mode={mode}
-                        onPress={handleCardPress}
-                        delay={i * 80}
-                    />
-                ))}
+                <View style={styles.cards}>
+                    {MODES.map((mode) => (
+                        <ModeCard
+                            key={mode.key}
+                            mode={mode}
+                            onPress={handleCardPress}
+                        />
+                    ))}
 
-                <Text style={styles.footerNote}>
-                    All plans start free. Upgrade anytime to unlock the full suite.
-                </Text>
+                    <Text style={styles.footerNote}>
+                        All plans start free during beta. Switch planning modes anytime.
+                    </Text>
 
-                {/* ── DEV ONLY: hidden in production builds ── */}
-                {(typeof __DEV__ !== 'undefined' && __DEV__) && Platform.OS === 'web' && (
-                    <TouchableOpacity
-                        style={styles.devLink}
-                        onPress={() => {
-                            if (typeof window !== 'undefined') {
-                                window.location.href = window.location.pathname + '?dev=1';
-                            }
-                        }}
-                    >
-                        <Text style={styles.devLinkText}>🛠 Dev Testing Tools</Text>
-                    </TouchableOpacity>
-                )}
-
+                    {(typeof __DEV__ !== 'undefined' && __DEV__) && Platform.OS === 'web' && (
+                        <TouchableOpacity
+                            style={styles.devLink}
+                            onPress={() => {
+                                if (typeof window !== 'undefined') {
+                                    window.location.href = window.location.pathname + '?dev=1';
+                                }
+                            }}
+                        >
+                            <Text style={styles.devLinkText}>Dev Testing Tools</Text>
+                        </TouchableOpacity>
+                    )}
+                </View>
             </ScrollView>
 
             <Modal
@@ -237,21 +237,15 @@ export default function ModeSelectScreen({ navigation }) {
                         activeOpacity={1}
                         onPress={handleCancelModal}
                     />
-                    <View style={styles.modalCard}>
+                    <View style={styles.modalCard} accessibilityViewIsModal>
                         <Text style={styles.modalTitle}>Saved Family Plan Found</Text>
                         <Text style={styles.modalBody}>
                             Would you like to continue your existing plan or start fresh? Canceling keeps all saved progress untouched.
                         </Text>
                         <View style={styles.modalActions}>
-                            <TouchableOpacity style={styles.modalPrimaryBtn} onPress={handleKeepExisting} activeOpacity={0.85}>
-                                <Text style={styles.modalPrimaryBtnText}>Keep Existing</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity style={styles.modalDestructiveBtn} onPress={handleStartFresh} activeOpacity={0.85}>
-                                <Text style={styles.modalDestructiveBtnText}>Start Fresh</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity style={styles.modalCancelBtn} onPress={handleCancelModal} activeOpacity={0.75}>
-                                <Text style={styles.modalCancelBtnText}>Cancel</Text>
-                            </TouchableOpacity>
+                            <ActionButton label="Keep Existing" variant="primary" onPress={handleKeepExisting} fullWidth />
+                            <ActionButton label="Start Fresh" variant="danger" onPress={handleStartFresh} fullWidth />
+                            <ActionButton label="Cancel" variant="ghost" onPress={handleCancelModal} fullWidth />
                         </View>
                     </View>
                 </View>
@@ -260,114 +254,128 @@ export default function ModeSelectScreen({ navigation }) {
     );
 }
 
-// ─── Styles ──────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: Colors.backgroundGrey,
+        backgroundColor: Colors.canvas,
         ...Platform.select({ web: { maxHeight: '100dvh' } }),
     },
-
-    // ── Header ────────────────────────────────────────────────────────────────
     header: {
         backgroundColor: Colors.primaryGreen,
-        paddingTop: 54,
         paddingHorizontal: Spacing.lg,
         paddingBottom: Spacing.xl,
+        borderBottomWidth: 1,
+        borderBottomColor: 'rgba(210,180,140,0.2)',
+    },
+    headerInner: {
+        width: '100%',
+        maxWidth: 640,
+        alignSelf: 'center',
     },
     headerTopRow: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        marginBottom: Spacing.sm,
+        marginBottom: Spacing.md,
     },
-    backBtn: { padding: 4, width: 36 },
-    backArrow: { fontSize: 28, color: Colors.cream, lineHeight: 30 },
-    superLabel: {
-        fontSize: Typography.xs,
-        fontWeight: Typography.bold,
+    backBtn: {
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        backgroundColor: 'rgba(245,245,220,0.14)',
+        borderWidth: 1,
+        borderColor: 'rgba(245,245,220,0.22)',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    spacer: { width: 44 },
+    eyebrow: {
+        ...TypeScale.eyebrow,
         color: Colors.warmTan,
-        letterSpacing: 3,
         marginBottom: 4,
     },
     headerTitle: {
-        fontSize: Typography.xxl,
-        fontWeight: Typography.bold,
+        ...TypeScale.pageTitle,
         color: Colors.cream,
         marginBottom: Spacing.xs,
     },
     headerSub: {
-        fontSize: Typography.sm,
-        color: 'rgba(245,245,220,0.75)',
-        lineHeight: 18,
+        ...TypeScale.body,
+        color: Colors.textInverseMuted,
     },
 
-    // ── Cards ─────────────────────────────────────────────────────────────────
-    cards: {
+    cardsOuter: {
         padding: Spacing.lg,
+        alignItems: 'center',
+    },
+    cards: {
+        width: '100%',
+        maxWidth: 640,
         gap: Spacing.md,
     },
-
     card: {
-        backgroundColor: Colors.white,
-        borderRadius: Radius.lg,
-        padding: Spacing.lg,
         flexDirection: 'row',
         alignItems: 'center',
         gap: Spacing.md,
-        borderWidth: 1.5,
-        borderColor: 'rgba(45,79,30,0.1)',
+        paddingRight: Spacing.md,
     },
-    cardDisabled: {
-        opacity: 0.55,
-        borderStyle: 'dashed',
-    },
-
     badge: {
         position: 'absolute',
-        top: 12, right: 12,
+        top: 12,
+        right: 12,
         paddingVertical: 3,
-        paddingHorizontal: 8,
+        paddingHorizontal: 9,
         borderRadius: Radius.full,
+        backgroundColor: Colors.primaryGreen,
     },
     badgeText: {
-        fontSize: 9,
-        fontWeight: Typography.bold,
-        color: Colors.white,
+        fontFamily: FontFamily.sansBold,
+        fontSize: 10,
+        color: Colors.cream,
         letterSpacing: 0.8,
     },
-
-    cardIcon: { fontSize: 40 },
-    cardIconDimmed: { opacity: 0.5 },
-
-    cardBody: { flex: 1, gap: 4, paddingRight: 24 },
+    cardIconWrap: {
+        width: 52,
+        height: 52,
+        borderRadius: 26,
+        backgroundColor: Colors.selectedBg,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    cardBody: {
+        flex: 1,
+        gap: 4,
+        paddingRight: 28,
+    },
     cardTitle: {
-        fontSize: Typography.md,
-        fontWeight: Typography.bold,
+        fontFamily: FontFamily.sansBold,
+        fontSize: 17,
         color: Colors.primaryGreen,
     },
-    cardTitleDimmed: { color: Colors.mutedText },
     cardSubtitle: {
-        fontSize: Typography.sm,
-        color: Colors.mutedText,
-        lineHeight: 18,
+        ...TypeScale.body,
+        fontSize: 14,
+        lineHeight: 20,
+        color: Colors.textSecondary,
     },
 
-    cardArrow: {
-        fontSize: 28,
-        color: Colors.primaryGreen,
-        fontWeight: Typography.bold,
-        lineHeight: 30,
-    },
-
-    // ── Footer ────────────────────────────────────────────────────────────────
     footerNote: {
+        ...TypeScale.meta,
         textAlign: 'center',
-        fontSize: Typography.xs,
-        color: Colors.mutedText,
-        marginTop: Spacing.lg,
-        marginBottom: Spacing.sm,
-        lineHeight: 16,
+        color: Colors.textSecondary,
+        marginTop: Spacing.sm,
+    },
+    devLink: {
+        alignSelf: 'center',
+        marginTop: Spacing.sm,
+        paddingVertical: 6,
+        paddingHorizontal: 12,
+    },
+    devLinkText: {
+        fontFamily: FontFamily.sansMedium,
+        fontSize: 12,
+        color: Colors.textSecondary,
+        textDecorationLine: 'underline',
     },
 
     // ── Saved Plan Confirmation Modal ─────────────────────────────────────────
@@ -383,78 +391,25 @@ const styles = StyleSheet.create({
     },
     modalCard: {
         width: '100%',
-        maxWidth: 380,
-        backgroundColor: '#FDFBF7',
+        maxWidth: 400,
+        backgroundColor: Colors.surface,
         borderRadius: Radius.lg,
         padding: Spacing.xl,
         gap: Spacing.md,
         borderWidth: 1,
-        borderColor: 'rgba(45,79,30,0.14)',
-        ...Shadows.card,
+        borderColor: Colors.borderDecorative,
+        ...Elevation.modal,
     },
     modalTitle: {
-        fontSize: Typography.lg,
-        fontWeight: Typography.bold,
+        ...TypeScale.sectionHeading,
         color: Colors.primaryGreen,
     },
     modalBody: {
-        fontSize: Typography.sm,
-        color: '#5A6454',
-        lineHeight: 20,
+        ...TypeScale.body,
+        color: Colors.textSecondary,
     },
     modalActions: {
         gap: Spacing.sm,
         marginTop: Spacing.xs,
     },
-    modalPrimaryBtn: {
-        backgroundColor: Colors.primaryGreen,
-        borderRadius: Radius.md,
-        paddingVertical: 12,
-        alignItems: 'center',
-    },
-    modalPrimaryBtnText: {
-        color: Colors.cream,
-        fontSize: Typography.sm,
-        fontWeight: Typography.bold,
-    },
-    modalDestructiveBtn: {
-        backgroundColor: '#FDF2EC',
-        borderWidth: 1,
-        borderColor: '#994000',
-        borderRadius: Radius.md,
-        paddingVertical: 12,
-        alignItems: 'center',
-    },
-    modalDestructiveBtnText: {
-        color: '#994000',
-        fontSize: Typography.sm,
-        fontWeight: Typography.bold,
-    },
-    modalCancelBtn: {
-        paddingVertical: 10,
-        alignItems: 'center',
-    },
-    modalCancelBtnText: {
-        color: '#5A6454',
-        fontSize: Typography.sm,
-        fontWeight: Typography.semiBold,
-    },
-
-    // ── DEV ONLY — remove before launch ──────────────────────────────────────
-    devLink: {
-        alignSelf: 'center',
-        marginBottom: Spacing.xl,
-        paddingVertical: 6,
-        paddingHorizontal: 14,
-        borderRadius: Radius.full,
-        borderWidth: 1,
-        borderColor: 'rgba(0,0,0,0.12)',
-        backgroundColor: 'rgba(0,0,0,0.03)',
-    },
-    devLinkText: {
-        fontSize: 11,
-        color: Colors.mutedText,
-        fontFamily: Platform.OS === 'web' ? 'monospace' : undefined,
-    },
 });
-

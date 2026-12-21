@@ -5,8 +5,10 @@
  *   - VegetableGridScreen (Market Farm)  ← source of truth
  *   - FamilyPlannerScreen
  *   - GardenSpacePlannerScreen
+ *   - RevenuePlannerScreen
  *
- * Mirrors VegetableGridScreen's card exactly so every screen looks identical.
+ * Uses a framed neutral photographic well (#F3EFE6) so white-edged crop
+ * thumbnails read as intentionally curated botanical specimens on parchment.
  */
 
 import React, { useRef } from 'react';
@@ -18,58 +20,57 @@ import {
     TouchableOpacity,
     View,
 } from 'react-native';
-import { Colors, Radius, Shadows, Spacing, Typography } from '../theme';
+import {
+    Colors,
+    DURATION,
+    Elevation,
+    FontFamily,
+    Radius,
+    Spacing,
+    Typography,
+    animateTiming,
+    useReducedMotion,
+} from '../theme';
+import { BotanicalIcon } from './ui';
 import CROP_IMAGES from '../data/cropImages';
 import { formatCropDisplayName } from '../utils/cropDisplay';
 import { useSeedPrices } from '../services/seedPriceStore';
 
 // ── Category color accents ────────────────────────────────────────────────────
-// Subtle top-border hue per crop family — improves at-a-glance scannability.
 const CATEGORY_COLORS = {
-    Greens:     '#4CAF78',  // fresh green
-    Brassica:   '#5B9BD5',  // cool blue
-    Allium:     '#9C73B5',  // soft purple
-    Nightshade: '#E05C5C',  // warm red
-    Cucurbit:   '#E8A838',  // amber
-    Legume:     '#5EB8C4',  // sky teal
-    Root:       '#C47A3A',  // earthy orange
-    Tuber:      '#B05E3A',  // terra cotta
-    Herb:       '#6BAE75',  // herb green
-    Flower:     '#D97DC4',  // florist pink
-    Fruit:      '#E0633A',  // berry orange
-    Grain:      '#C4A857',  // golden wheat
-    Specialty:  '#8B9E70',  // sage
-    'Cover Crop': '#7BAE8C', // muted green
+    Greens:       '#2F7A4D',
+    Brassica:     '#2E6B9E',
+    Allium:       '#6B4A8B',
+    Nightshade:   '#A33A3A',
+    Cucurbit:     '#9B6700',
+    Legume:       '#1E7480',
+    Root:         '#994000',
+    Tuber:        '#874023',
+    Herb:         '#3E7042',
+    Flower:       '#9C3E7A',
+    Fruit:        '#A63A24',
+    Grain:        '#7B641E',
+    Specialty:    '#576942',
+    'Cover Crop': '#3A6B52',
 };
 
 // ── DTM speed indicator ───────────────────────────────────────────────────────
 function getDtmSpeed(dtm) {
-    if (!dtm || dtm > 365) return null;   // perennials / no data
-    if (dtm <= 45)  return { dot: '🟢', label: `${dtm}d`, title: 'Fast crop' };
-    if (dtm <= 80)  return { dot: '🟡', label: `${dtm}d`, title: 'Medium crop' };
-    return           { dot: '🔴', label: `${dtm}d`, title: 'Slow crop' };
+    if (!dtm || dtm > 365) return null;
+    if (dtm <= 45) return { dot: '🟢', label: `${dtm}d`, title: 'Fast crop' };
+    if (dtm <= 80) return { dot: '🟡', label: `${dtm}d`, title: 'Medium crop' };
+    return { dot: '🔴', label: `${dtm}d`, title: 'Slow crop' };
 }
 
 // ── Seed type display ─────────────────────────────────────────────────────────
 function getSeedTypeLabel(seedType, friendlyMode) {
     if (!seedType) return null;
-    if (!friendlyMode) return seedType;   // Market Farm: keep TP / DS
+    if (!friendlyMode) return seedType;
     if (seedType === 'TP') return '🏠 Indoors';
     if (seedType === 'DS') return '🌱 Direct Sow';
     return seedType;
 }
 
-/** ─── Props ────────────────────────────────────────────────────────────────
- *  crop        — crop object from crops.json (or farm-store format)
- *  selected    — boolean
- *  onPress     — (cropId: string) => void
- *  cardWidth   — pixel width of the card (used to derive image height)
- *  onLongPress — optional; called with the full crop object when selected card
- *                is long-pressed (used by Market Farm for context menu)
- *  friendlyMode — optional; when true (Feed My Family), translates TP/DS to
- *                 plain-language labels for non-professional users
- *  onShopPress  — optional; called with (crop, priceData) when the price pill is tapped
- */
 export default function SharedCropCard({
     crop,
     selected,
@@ -79,25 +80,25 @@ export default function SharedCropCard({
     friendlyMode = false,
     onShopPress,
 }) {
+    const reducedMotion = useReducedMotion();
     const scaleAnim = useRef(new Animated.Value(1)).current;
-    const imgHeight = cardWidth ? Math.round(cardWidth * 0.85) : 90;
+    const innerWidth = cardWidth ? Math.max(80, cardWidth - 12) : 120;
+    const imgHeight = Math.round(innerWidth * 0.85);
 
-    // ── Field normalisation: VegetableGridScreen uses crop.type,
-    //    crops.json uses crop.seed_type — support both.
-    const seedType     = crop.type ?? crop.seed_type;
+    const seedType = crop.type ?? crop.seed_type;
     const categoryColor = CATEGORY_COLORS[crop.category] ?? Colors.primaryGreen;
-    const dtmSpeed     = getDtmSpeed(crop.dtm);
+    const dtmSpeed = getDtmSpeed(crop.dtm);
     const seedTypeLabel = getSeedTypeLabel(seedType, friendlyMode);
 
-    // Grab cached prices for this specific crop
     const allPrices = useSeedPrices();
     const priceData = allPrices?.[crop.id];
 
     const handlePress = () => {
-        Animated.sequence([
-            Animated.spring(scaleAnim, { toValue: 0.92, useNativeDriver: true, speed: 50 }),
-            Animated.spring(scaleAnim, { toValue: 1,    useNativeDriver: true, friction: 4 }),
-        ]).start();
+        if (!reducedMotion) {
+            animateTiming(scaleAnim, { toValue: 0.96, duration: DURATION.press }, false, () => {
+                animateTiming(scaleAnim, { toValue: 1, duration: DURATION.press }, false);
+            });
+        }
         onPress(crop.id);
     };
 
@@ -106,27 +107,40 @@ export default function SharedCropCard({
             <TouchableOpacity
                 style={[
                     styles.cropCard,
-                    Shadows.card,
                     selected && styles.cropCardChosen,
-                    // Category color accent — subtle top border
                     { borderTopColor: categoryColor, borderTopWidth: 3 },
                 ]}
                 onPress={handlePress}
                 onLongPress={onLongPress ? () => selected && onLongPress(crop) : undefined}
                 delayLongPress={1500}
-                activeOpacity={selected ? 1 : 0.85}
+                activeOpacity={0.9}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: Boolean(selected) }}
+                accessibilityLabel={formatCropDisplayName(crop.name, crop.variety)}
             >
-                {/* Crop photo */}
-                {CROP_IMAGES[crop.id]
-                    ? <RNImage
-                        source={CROP_IMAGES[crop.id]}
-                        style={[styles.cropImage, { height: imgHeight }]}
-                        resizeMode="cover"
-                    />
-                    : <View style={[styles.cropEmojiBox, { height: imgHeight, borderTopColor: categoryColor, borderTopWidth: 0 }]}>
-                        <Text style={styles.cropEmoji}>{crop.emoji ?? '🌿'}</Text>
+                {/* Framed neutral photographic well */}
+                <View style={styles.wellOuter}>
+                    <View style={[styles.wellInner, { height: imgHeight }]}>
+                        {CROP_IMAGES[crop.id] ? (
+                            <RNImage
+                                source={CROP_IMAGES[crop.id]}
+                                style={styles.cropImage}
+                                resizeMode="cover"
+                            />
+                        ) : (
+                            <View style={styles.cropEmojiBox}>
+                                <Text style={styles.cropEmoji}>{crop.emoji ?? '🌿'}</Text>
+                            </View>
+                        )}
                     </View>
-                }
+
+                    {/* Crisp top-right selection badge (no full-card veil) */}
+                    {selected ? (
+                        <View style={styles.selectedBadge}>
+                            <BotanicalIcon name="check" size={14} color={Colors.cream} />
+                        </View>
+                    ) : null}
+                </View>
 
                 <Text
                     style={[styles.cropName, selected && styles.cropNameChosen]}
@@ -135,108 +149,130 @@ export default function SharedCropCard({
                     {formatCropDisplayName(crop.name, crop.variety)}
                 </Text>
 
-                {/* ── Quick-scan data badges ───────────────────────────── */}
+                {/* Quick-scan data badges */}
                 <View style={styles.cropBadgeRow}>
-                    {/* Color-coded DTM speed */}
-                    {dtmSpeed && (
+                    {dtmSpeed ? (
                         <View style={[styles.dtmPill, { borderLeftColor: categoryColor, borderLeftWidth: 2 }]}>
                             <Text style={styles.dtmDot}>{dtmSpeed.dot}</Text>
                             <Text style={styles.dtmPillText}>{dtmSpeed.label}</Text>
                         </View>
-                    )}
-                    {crop.season === 'cool' && (
+                    ) : null}
+                    {crop.season === 'cool' ? (
                         <View style={[styles.seasonPill, styles.seasonPillCool]}>
                             <Text style={styles.seasonPillText}>❄️ Cool</Text>
                         </View>
-                    )}
-                    {crop.season === 'warm' && (
+                    ) : null}
+                    {crop.season === 'warm' ? (
                         <View style={[styles.seasonPill, styles.seasonPillWarm]}>
                             <Text style={styles.seasonPillText}>☀️ Warm</Text>
                         </View>
-                    )}
-                    {seedTypeLabel && (
+                    ) : null}
+                    {seedTypeLabel ? (
                         <View style={styles.typePill}>
                             <Text style={styles.typePillText}>{seedTypeLabel}</Text>
                         </View>
-                    )}
+                    ) : null}
                 </View>
 
-                {/* Inline Seed Shopping Pill */}
+                {/* Inline Seed Shopping Pill (shown ONLY when caller passes onShopPress) */}
                 {onShopPress && priceData && priceData.lowestPrice !== null ? (
-                    <TouchableOpacity 
-                        style={styles.pricePillWrapper} 
+                    <TouchableOpacity
+                        style={styles.pricePillWrapper}
                         onPress={() => onShopPress(crop, priceData)}
                         activeOpacity={0.8}
                     >
                         <View style={[styles.pricePill, { borderColor: categoryColor }]}>
                             <Text style={[styles.pricePillText, { color: categoryColor }]}>
-                                🛒 ~${priceData.lowestPrice.toFixed(2)}
+                                ~${priceData.lowestPrice.toFixed(2)}
                             </Text>
                         </View>
                     </TouchableOpacity>
                 ) : onShopPress && allPrices !== null ? (
                     <View style={styles.pricePillWrapper}>
-                        <View style={[styles.pricePill, { borderColor: '#aaa' }]}>
-                            <Text style={[styles.pricePillText, { color: '#aaa' }]}>Seeds N/A</Text>
+                        <View style={[styles.pricePill, { borderColor: Colors.borderDecorative }]}>
+                            <Text style={[styles.pricePillText, { color: Colors.textSecondary }]}>Seeds N/A</Text>
                         </View>
                     </View>
                 ) : null}
-
-                {/* Selected overlay */}
-                {selected && (
-                    <View style={styles.chosenOverlay}>
-                        <Text style={styles.chosenCheckmark}>✓</Text>
-                    </View>
-                )}
             </TouchableOpacity>
         </Animated.View>
     );
 }
 
-// ─── Styles (identical to VegetableGridScreen) ────────────────────────────────
 const styles = StyleSheet.create({
     cropCard: {
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.surface,
         borderRadius: Radius.md,
         paddingBottom: Spacing.sm,
         alignItems: 'center',
-        borderWidth: 1.5,
-        borderColor: 'rgba(45,79,30,0.15)',
+        borderWidth: 1,
+        borderColor: Colors.borderDecorative,
         overflow: 'hidden',
         gap: 4,
+        ...Elevation.subtle,
     },
     cropCardChosen: {
-        borderColor: Colors.primaryGreen,
-        borderWidth: 2,
-        backgroundColor: 'rgba(45,79,30,0.04)',
+        borderColor: Colors.selectedBorder,
+        borderWidth: 1.5,
+        backgroundColor: Colors.selectedBg,
+        ...Elevation.card,
     },
 
-    // ── Image ────────────────────────────────────────────────────────────────
+    // ── Framed photographic well ────────────────────────────────────────────
+    wellOuter: {
+        width: '100%',
+        padding: 6,
+        paddingBottom: 2,
+        position: 'relative',
+    },
+    wellInner: {
+        width: '100%',
+        backgroundColor: '#F3EFE6',
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: Colors.borderDecorative,
+        overflow: 'hidden',
+    },
     cropImage: {
         width: '100%',
-        borderRadius: 0,
-        marginBottom: 0,
+        height: '100%',
     },
     cropEmojiBox: {
-        width: '100%',
+        flex: 1,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: 'rgba(45,79,30,0.06)',
+        backgroundColor: '#F3EFE6',
     },
     cropEmoji: { fontSize: 32 },
 
+    selectedBadge: {
+        position: 'absolute',
+        top: 10,
+        right: 10,
+        width: 24,
+        height: 24,
+        borderRadius: 12,
+        backgroundColor: Colors.primaryGreen,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderWidth: 1.5,
+        borderColor: Colors.surface,
+        ...Elevation.subtle,
+    },
+
     // ── Name ────────────────────────────────────────────────────────────────
     cropName: {
-        fontSize: 15,
-        lineHeight: 20,
-        fontWeight: Typography.semiBold,
-        color: Colors.darkText,
+        fontFamily: FontFamily.sansSemiBold,
+        fontSize: 13.5,
+        lineHeight: 18,
+        color: Colors.textPrimary,
         textAlign: 'center',
-        paddingHorizontal: 4,
+        paddingHorizontal: 6,
+        minHeight: 36,
     },
     cropNameChosen: {
+        fontFamily: FontFamily.sansBold,
         color: Colors.primaryGreen,
-        fontWeight: Typography.bold,
     },
 
     // ── Badges ──────────────────────────────────────────────────────────────
@@ -246,14 +282,14 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         alignItems: 'center',
         gap: 3,
-        paddingHorizontal: 4,
-        paddingBottom: 7,
+        paddingHorizontal: 5,
+        paddingBottom: 4,
         minHeight: 22,
     },
     dtmPill: {
-        backgroundColor: 'rgba(45,79,30,0.10)',
+        backgroundColor: Colors.inset,
         borderRadius: 4,
-        paddingVertical: 1,
+        paddingVertical: 2,
         paddingHorizontal: 5,
         flexDirection: 'row',
         alignItems: 'center',
@@ -264,32 +300,33 @@ const styles = StyleSheet.create({
         lineHeight: 10,
     },
     dtmPillText: {
-        fontSize: 10,
-        fontWeight: '800',
+        fontFamily: FontFamily.sansBold,
+        fontSize: 10.5,
         color: Colors.primaryGreen,
+        fontVariant: ['tabular-nums'],
     },
     seasonPill: {
         borderRadius: 4,
-        paddingVertical: 1,
+        paddingVertical: 2,
         paddingHorizontal: 4,
     },
-    seasonPillCool: { backgroundColor: '#dff0fa' },
-    seasonPillWarm: { backgroundColor: '#fff0e0' },
+    seasonPillCool: { backgroundColor: '#E1EEF8' },
+    seasonPillWarm: { backgroundColor: '#FDF0E0' },
     seasonPillText: {
+        fontFamily: FontFamily.sansSemiBold,
         fontSize: 10,
-        fontWeight: '700',
-        color: Colors.darkText,
+        color: Colors.textPrimary,
     },
     typePill: {
-        backgroundColor: 'rgba(45,79,30,0.06)',
+        backgroundColor: Colors.inset,
         borderRadius: 4,
-        paddingVertical: 1,
-        paddingHorizontal: 4,
+        paddingVertical: 2,
+        paddingHorizontal: 5,
     },
     typePillText: {
+        fontFamily: FontFamily.sansSemiBold,
         fontSize: 10,
-        fontWeight: '700',
-        color: Colors.mutedText,
+        color: Colors.textSecondary,
     },
 
     // ── Inline Pre-fetched Prices ──────────────────────────────────────────
@@ -297,33 +334,20 @@ const styles = StyleSheet.create({
         width: '100%',
         alignItems: 'center',
         paddingHorizontal: 8,
-        paddingBottom: 4,
+        paddingBottom: 2,
     },
     pricePill: {
         flexDirection: 'row',
         alignItems: 'center',
         paddingVertical: 3,
-        paddingHorizontal: 8,
+        paddingHorizontal: 9,
         borderRadius: Radius.full,
         borderWidth: 1,
-        backgroundColor: '#FFF',
+        backgroundColor: Colors.surface,
     },
     pricePillText: {
+        fontFamily: FontFamily.sansBold,
         fontSize: 11,
-        fontWeight: Typography.bold,
-    },
-
-    // ── Selected overlay ─────────────────────────────────────────────────────
-    chosenOverlay: {
-        position: 'absolute',
-        top: 0, left: 0, right: 0, bottom: 0,
-        backgroundColor: 'rgba(45,79,30,0.18)',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    chosenCheckmark: {
-        fontSize: 26,
-        color: Colors.primaryGreen,
-        fontWeight: Typography.bold,
+        fontVariant: ['tabular-nums'],
     },
 });

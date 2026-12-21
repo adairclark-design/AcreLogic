@@ -1,57 +1,69 @@
 /**
  * MarketModeSelectScreen.js
- * ═════════════════════════
  * Step 2 of 2 after choosing "Market Farmer" on RoleSelectScreen.
- * Two cards mirroring RoleSelectScreen's visual aesthetic:
- *   - Revenue Goal Planner -> RevenuePlanner (minimal reverse-engineered planting plan)
- *   - Full Farm Designer   -> FarmPlanList   (satellite blocks, beds, successions, harvests)
  */
 import React, { useEffect, useRef } from 'react';
 import {
-    View, Text, StyleSheet, TouchableOpacity,
-    Animated, Image as RNImage, ScrollView, Platform, StatusBar, useWindowDimensions,
+    View,
+    Text,
+    StyleSheet,
+    TouchableOpacity,
+    Animated,
+    Image as RNImage,
+    ScrollView,
+    Platform,
+    StatusBar,
+    useWindowDimensions,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from '../components/LinearGradient';
-import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
+import {
+    Colors,
+    DURATION,
+    Elevation,
+    FontFamily,
+    Radius,
+    Spacing,
+    TypeScale,
+    animateTiming,
+    useReducedMotion,
+} from '../theme';
 import HomeLogoButton from '../components/HomeLogoButton';
+import { BotanicalIcon, StepProgressRail } from '../components/ui';
 
-function ModeCard({ icon, title, subtitle, badge, badgeColor, onPress, delay, accent, cardWidth }) {
-    const fadeAnim = useRef(new Animated.Value(0)).current;
-    const scaleAnim = useRef(new Animated.Value(0.88)).current;
+function ModeCard({ icon, title, subtitle, badge, badgeBg, accent, onPress, stacked }) {
+    const reducedMotion = useReducedMotion();
     const pressScale = useRef(new Animated.Value(1)).current;
 
-    useEffect(() => {
-        Animated.parallel([
-            Animated.timing(fadeAnim, { toValue: 1, duration: 420, delay, useNativeDriver: true }),
-            Animated.spring(scaleAnim, { toValue: 1, tension: 55, friction: 9, delay, useNativeDriver: true }),
-        ]).start();
-    }, []);
-
-    const handlePressIn = () => Animated.spring(pressScale, { toValue: 0.95, useNativeDriver: true }).start();
-    const handlePressOut = () => Animated.spring(pressScale, { toValue: 1, friction: 4, useNativeDriver: true }).start();
+    const handlePressIn = () =>
+        animateTiming(pressScale, { toValue: 0.985, duration: DURATION.press }, reducedMotion);
+    const handlePressOut = () =>
+        animateTiming(pressScale, { toValue: 1, duration: DURATION.press }, reducedMotion);
 
     return (
-        <Animated.View style={{
-            opacity: fadeAnim,
-            transform: [{ scale: Animated.multiply(scaleAnim, pressScale) }],
-        }}>
+        <Animated.View
+            style={[
+                stacked ? styles.cardWrapStacked : styles.cardWrapSide,
+                { transform: [{ scale: pressScale }] },
+            ]}
+        >
             <TouchableOpacity
-                style={[styles.card, { width: cardWidth, borderColor: accent + '44' }, Shadows.card]}
+                style={[styles.card, { borderTopColor: accent }]}
                 onPress={onPress}
                 onPressIn={handlePressIn}
                 onPressOut={handlePressOut}
-                activeOpacity={1}
+                activeOpacity={0.92}
+                accessibilityRole="button"
+                accessibilityLabel={title}
             >
                 {badge ? (
-                    <View style={[styles.badge, { backgroundColor: badgeColor }]}>
+                    <View style={[styles.badge, { backgroundColor: badgeBg }]}>
                         <Text style={styles.badgeText}>{badge}</Text>
                     </View>
                 ) : null}
 
-                <View style={[styles.cardStrip, { backgroundColor: accent }]} />
-
-                <View style={styles.cardIconWrap}>
-                    <Text style={styles.cardIcon}>{icon}</Text>
+                <View style={[styles.cardIconWrap, { backgroundColor: accent + '16' }]}>
+                    <BotanicalIcon name={icon} size={26} color={accent} />
                 </View>
 
                 <View style={styles.cardBody}>
@@ -60,7 +72,8 @@ function ModeCard({ icon, title, subtitle, badge, badgeColor, onPress, delay, ac
                 </View>
 
                 <View style={[styles.arrowPill, { backgroundColor: accent }]}>
-                    <Text style={styles.arrowText}>›</Text>
+                    <Text style={styles.arrowPillLabel}>Open</Text>
+                    <BotanicalIcon name="arrow-right" size={14} color={Colors.cream} />
                 </View>
             </TouchableOpacity>
         </Animated.View>
@@ -69,19 +82,25 @@ function ModeCard({ icon, title, subtitle, badge, badgeColor, onPress, delay, ac
 
 export default function MarketModeSelectScreen({ navigation }) {
     const { width } = useWindowDimensions();
-    const cardWidth = Math.min((width - Spacing.lg * 2 - 14) / 2, 240);
-    const headerFade = useRef(new Animated.Value(0)).current;
-    const headerSlide = useRef(new Animated.Value(-24)).current;
+    const insets = useSafeAreaInsets();
+    const reducedMotion = useReducedMotion();
+    const stacked = width < 580;
+
+    const fadeAnim = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
+    const slideAnim = useRef(new Animated.Value(reducedMotion ? 0 : 12)).current;
 
     useEffect(() => {
-        Animated.parallel([
-            Animated.timing(headerFade, { toValue: 1, duration: 500, useNativeDriver: true }),
-            Animated.spring(headerSlide, { toValue: 0, tension: 45, friction: 8, useNativeDriver: true }),
-        ]).start();
-    }, []);
+        if (reducedMotion) {
+            fadeAnim.setValue(1);
+            slideAnim.setValue(0);
+            return;
+        }
+        animateTiming(fadeAnim, { toValue: 1, duration: DURATION.screen }, false);
+        animateTiming(slideAnim, { toValue: 0, duration: DURATION.screen }, false);
+    }, [reducedMotion, fadeAnim, slideAnim]);
 
     return (
-        <View style={[styles.container, Platform.OS === 'web' && { height: '100vh', overflow: 'hidden' }]}>
+        <View style={styles.container}>
             <RNImage
                 source={require('../../assets/hero-garden-v3.png')}
                 style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]}
@@ -90,166 +109,229 @@ export default function MarketModeSelectScreen({ navigation }) {
             <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
 
             <LinearGradient
-                colors={['rgba(28,52,21,0.45)', 'rgba(15,35,10,0.75)']}
+                colors={['rgba(20,38,14,0.7)', 'rgba(15,32,10,0.9)']}
                 style={StyleSheet.absoluteFillObject}
             />
 
             <ScrollView
                 showsVerticalScrollIndicator={false}
-                contentContainerStyle={styles.scrollContent}
+                contentContainerStyle={[
+                    styles.scrollContent,
+                    {
+                        paddingTop: Math.max(24, insets.top + 12),
+                        paddingBottom: Math.max(36, insets.bottom + 24),
+                    },
+                ]}
                 style={{ flex: 1 }}
             >
-                <View style={styles.heroBg}>
+                <View style={styles.inner}>
                     <View style={styles.headerRow}>
-                        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-                            <Text style={styles.backArrow}>‹</Text>
+                        <TouchableOpacity
+                            style={styles.backBtn}
+                            onPress={() => navigation.goBack()}
+                            accessibilityRole="button"
+                            accessibilityLabel="Go back"
+                        >
+                            <BotanicalIcon name="chevron-left" size={22} color={Colors.cream} />
                         </TouchableOpacity>
                         <HomeLogoButton navigation={navigation} />
-                        <View style={{ width: 36 }} />
+                        <View style={styles.spacer} />
                     </View>
 
-                    <Animated.View style={[styles.titleBlock, { opacity: headerFade, transform: [{ translateY: headerSlide }] }]}>
+                    <View style={styles.railPill}>
+                        <StepProgressRail steps={['Choose Path', 'Planning Mode']} currentStep={1} />
+                    </View>
+
+                    <Animated.View
+                        style={[
+                            styles.titleBlock,
+                            { opacity: fadeAnim, transform: [{ translateY: slideAnim }] },
+                        ]}
+                    >
                         <Text style={styles.superLabel}>MARKET FARMER · STEP 2 OF 2</Text>
-                        <Text style={styles.title}>How would you like to plan?</Text>
+                        <Text style={[stacked ? TypeScale.pageTitleMobile : TypeScale.pageTitle, styles.title]}>
+                            How would you like to plan?
+                        </Text>
                         <Text style={styles.subtitle}>
                             Start from a season income target or map your full farm layout.
                         </Text>
                     </Animated.View>
 
-                    <View style={styles.cardRow}>
+                    <View style={[styles.cardRow, stacked && styles.cardRowStacked]}>
                         <ModeCard
-                            icon="🎯"
+                            icon="target"
                             title="Revenue Goal Planner"
                             subtitle="Enter a revenue target, pick ~7 focus crops, and get plant counts, spacing & planting dates."
                             badge="NEW"
-                            badgeColor="#2E7D32"
+                            badgeBg={Colors.primaryGreen}
                             accent={Colors.primaryGreen}
-                            cardWidth={cardWidth}
-                            delay={80}
+                            stacked={stacked}
                             onPress={() => navigation.navigate('RevenuePlanner')}
                         />
                         <ModeCard
-                            icon="🗺️"
+                            icon="map"
                             title="Full Farm Designer"
                             subtitle="Map blocks on satellite imagery, build bed successions & track harvests."
                             badge="PRO"
-                            badgeColor={Colors.burntOrange}
-                            accent={Colors.burntOrange ?? '#BF360C'}
-                            cardWidth={cardWidth}
-                            delay={160}
+                            badgeBg={Colors.accentBg}
+                            accent={Colors.accentText}
+                            stacked={stacked}
                             onPress={() => navigation.navigate('FarmPlanList')}
                         />
                     </View>
-                </View>
 
-                <Text style={styles.footerNote}>
-                    Switch between Revenue Goal and Full Farm Designer anytime
-                </Text>
+                    <Text style={styles.footerNote}>
+                        Switch between Revenue Goal and Full Farm Designer anytime
+                    </Text>
+                </View>
             </ScrollView>
         </View>
     );
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: Colors.primaryGreen, ...Platform.select({ web: { height: '100dvh' } }) },
-    scrollContent: { flexGrow: 1, paddingBottom: 40 },
-    heroBg: { width: '100%', paddingBottom: Spacing.xl },
+    container: {
+        flex: 1,
+        backgroundColor: Colors.deepForest,
+        ...Platform.select({ web: { height: '100dvh' } }),
+    },
+    scrollContent: {
+        flexGrow: 1,
+        alignItems: 'center',
+        paddingHorizontal: Spacing.lg,
+    },
+    inner: {
+        width: '100%',
+        maxWidth: 680,
+        gap: Spacing.lg,
+    },
     headerRow: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        paddingTop: 56,
-        paddingHorizontal: Spacing.lg,
-        marginBottom: 60,
     },
-    backBtn: { padding: 4, width: 36 },
-    backArrow: { fontSize: 30, color: Colors.cream, lineHeight: 32 },
-    titleBlock: { alignItems: 'center', marginBottom: Spacing.xl, paddingHorizontal: Spacing.sm },
+    backBtn: {
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        backgroundColor: 'rgba(245,245,220,0.14)',
+        borderWidth: 1,
+        borderColor: 'rgba(245,245,220,0.22)',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    spacer: { width: 44 },
+    railPill: {
+        backgroundColor: 'rgba(253,251,247,0.95)',
+        borderRadius: Radius.md,
+        paddingHorizontal: Spacing.md,
+        paddingVertical: Spacing.sm + 2,
+        borderWidth: 1,
+        borderColor: Colors.borderDecorative,
+        ...Elevation.card,
+    },
+    titleBlock: {
+        alignItems: 'center',
+        gap: Spacing.xs + 2,
+        marginTop: Spacing.sm,
+    },
     superLabel: {
-        fontSize: Typography.xs,
-        fontWeight: '800',
-        color: Colors.warmTan ?? '#D4B896',
-        letterSpacing: 2.5,
-        marginBottom: 6,
-        textTransform: 'uppercase',
+        ...TypeScale.eyebrow,
+        color: Colors.warmTan,
     },
     title: {
-        fontSize: 28,
-        fontWeight: '900',
         color: Colors.cream,
         textAlign: 'center',
-        lineHeight: 34,
-        marginBottom: 10,
     },
     subtitle: {
-        fontSize: Typography.sm,
-        color: 'rgba(245,245,220,0.78)',
+        ...TypeScale.body,
+        color: Colors.textInverseMuted,
         textAlign: 'center',
-        lineHeight: 20,
-        maxWidth: 420,
+        maxWidth: 460,
     },
     cardRow: {
         flexDirection: 'row',
-        gap: 14,
+        gap: Spacing.md,
         justifyContent: 'center',
-        marginBottom: Spacing.xl,
-        paddingHorizontal: Spacing.md,
+        alignItems: 'stretch',
+    },
+    cardRowStacked: {
+        flexDirection: 'column',
+    },
+    cardWrapSide: {
+        flex: 1,
+    },
+    cardWrapStacked: {
+        width: '100%',
     },
     card: {
-        backgroundColor: 'rgba(250,248,242,0.97)',
-        borderRadius: 18,
-        borderWidth: 2,
-        overflow: 'hidden',
+        flex: 1,
+        backgroundColor: Colors.surface,
+        borderRadius: Radius.lg,
+        borderWidth: 1,
+        borderColor: Colors.borderDecorative,
+        borderTopWidth: 4,
+        padding: Spacing.lg,
         alignItems: 'center',
-        paddingBottom: Spacing.md,
+        gap: Spacing.md,
+        ...Elevation.lifted,
     },
-    cardStrip: { width: '100%', height: 5 },
     badge: {
         position: 'absolute',
-        top: 10,
-        right: 10,
+        top: 14,
+        right: 14,
         paddingVertical: 3,
         paddingHorizontal: 9,
         borderRadius: Radius.full,
-        zIndex: 2,
     },
-    badgeText: { fontSize: 8, fontWeight: '900', color: '#fff', letterSpacing: 0.8 },
+    badgeText: {
+        fontFamily: FontFamily.sansBold,
+        fontSize: 10,
+        color: Colors.textInverse,
+        letterSpacing: 0.8,
+    },
     cardIconWrap: {
-        marginTop: 16,
-        marginBottom: 10,
-        width: 64,
-        height: 64,
-        borderRadius: 32,
-        backgroundColor: 'rgba(45,79,30,0.08)',
+        width: 58,
+        height: 58,
+        borderRadius: 29,
         alignItems: 'center',
         justifyContent: 'center',
+        marginTop: Spacing.xs,
     },
-    cardIcon: { fontSize: 34 },
     cardBody: {
-        paddingHorizontal: 12,
-        gap: 5,
+        gap: 6,
         alignItems: 'center',
         flex: 1,
-        marginBottom: 14,
     },
     cardTitle: {
-        fontSize: Typography.md,
-        fontWeight: '900',
+        fontFamily: FontFamily.sansBold,
+        fontSize: 20,
         textAlign: 'center',
-        letterSpacing: 0.2,
     },
     cardSubtitle: {
-        fontSize: 11,
-        color: Colors.mutedText,
+        ...TypeScale.body,
+        fontSize: 14,
+        lineHeight: 20,
+        color: Colors.textSecondary,
         textAlign: 'center',
-        lineHeight: 15,
     },
-    arrowPill: { paddingVertical: 6, paddingHorizontal: 22, borderRadius: Radius.full },
-    arrowText: { color: '#fff', fontSize: 18, fontWeight: '800', lineHeight: 20, textAlign: 'center' },
+    arrowPill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        paddingVertical: 9,
+        paddingHorizontal: 20,
+        borderRadius: Radius.full,
+    },
+    arrowPillLabel: {
+        fontFamily: FontFamily.sansSemiBold,
+        fontSize: 13.5,
+        color: Colors.cream,
+    },
     footerNote: {
+        ...TypeScale.meta,
         textAlign: 'center',
-        fontSize: 11,
-        color: 'rgba(245,245,220,0.58)',
-        letterSpacing: 0.5,
+        color: 'rgba(245,245,220,0.78)',
+        marginTop: Spacing.xs,
     },
 });

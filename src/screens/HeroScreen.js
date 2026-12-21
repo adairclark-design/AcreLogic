@@ -1,25 +1,32 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
     View,
     Text,
     StyleSheet,
     TouchableOpacity,
-    Dimensions,
     Animated,
     Image as RNImage,
     StatusBar,
     Platform,
+    useWindowDimensions,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from '../components/LinearGradient';
-import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
-import { hasSavedPlan, loadSavedPlan, clearSavedPlan, savedAgoLabel } from '../services/persistence';
-
-const { width, height } = Dimensions.get('window');
+import {
+    Colors,
+    DURATION,
+    FontFamily,
+    Radius,
+    Spacing,
+    TypeScale,
+    animateTiming,
+    useReducedMotion,
+} from '../theme';
+import { ActionButton } from '../components/ui';
 
 // ─── Hero Logo Component ────────────────────────────────────────────────────
 const AcreLogicLogo = () => (
     <View style={styles.logoContainer}>
-        {/* Leaf icon SVG-inspired using nested views */}
         <View style={styles.logoIconRow}>
             <View style={styles.leafLeft} />
             <View style={styles.leafStem} />
@@ -34,25 +41,29 @@ const AcreLogicLogo = () => (
 
 // ─── Main Screen ─────────────────────────────────────────────────────────────
 export default function HeroScreen({ navigation }) {
-    const fadeAnim = useRef(new Animated.Value(0)).current;
-    const slideAnim = useRef(new Animated.Value(40)).current;
-    const buttonScale = useRef(new Animated.Value(1)).current;
+    const { width } = useWindowDimensions();
+    const insets = useSafeAreaInsets();
+    const reducedMotion = useReducedMotion();
+    const isNarrow = width < 520;
+
+    const fadeAnim = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
+    const slideAnim = useRef(new Animated.Value(reducedMotion ? 0 : 16)).current;
 
     useEffect(() => {
-        Animated.parallel([
-            Animated.timing(fadeAnim, { toValue: 1, duration: 1200, useNativeDriver: true }),
-            Animated.spring(slideAnim, { toValue: 0, tension: 40, friction: 8, useNativeDriver: true }),
-        ]).start();
-    }, []);
+        if (reducedMotion) {
+            fadeAnim.setValue(1);
+            slideAnim.setValue(0);
+            return;
+        }
+        animateTiming(fadeAnim, { toValue: 1, duration: DURATION.hero }, false);
+        animateTiming(slideAnim, { toValue: 0, duration: DURATION.hero }, false);
+    }, [reducedMotion, fadeAnim, slideAnim]);
 
     const handleStartNewPlan = () => {
         navigation.navigate('RoleSelector');
     };
 
     const handleLogIn = () => {
-        // No automatic jumping! The user wants to see the full flow every time.
-        // Therefore, we just proceed to the RoleSelector where they can click "Market Farm".
-        // Localstorage is preserved so their existing Farm layout loads when they reach the farm sheet.
         navigation.navigate('RoleSelector');
     };
 
@@ -60,118 +71,220 @@ export default function HeroScreen({ navigation }) {
         <View style={styles.container}>
             <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
 
-            {/* Background hero image */}
             <RNImage
                 source={require('../../assets/hero-garden-v3.png')}
                 style={styles.bg}
                 resizeMode="cover"
             />
 
-            {/* Top vignette */}
             <LinearGradient
-                colors={['rgba(20,38,12,0.82)', 'rgba(20,38,12,0.0)']}
+                colors={['rgba(18,34,11,0.84)', 'rgba(18,34,11,0.0)']}
                 style={styles.vignetteTop}
             />
-
-            {/* Bottom vignette */}
             <LinearGradient
-                colors={['rgba(20,38,12,0.0)', 'rgba(20,38,12,0.88)']}
+                colors={['rgba(16,30,10,0.0)', 'rgba(16,30,10,0.72)', 'rgba(16,30,10,0.92)']}
+                locations={[0, 0.45, 1]}
                 style={styles.vignetteBottom}
             />
 
-            {/* Content */}
             <Animated.View
                 style={[
                     styles.content,
-                    { opacity: fadeAnim, transform: [{ translateY: slideAnim }] },
+                    {
+                        paddingTop: Math.max(36, insets.top + 20),
+                        paddingBottom: Math.max(40, insets.bottom + 28),
+                        opacity: fadeAnim,
+                        transform: [{ translateY: slideAnim }],
+                    },
                 ]}
             >
-                {/* Logo — upper area */}
+                {/* Brand Mark */}
                 <View style={styles.logoArea}>
                     <AcreLogicLogo />
                 </View>
 
-                {/* CTA area — lower area */}
-                <View style={styles.ctaArea}>
+                {/* Editorial Headline & CTA */}
+                <View style={styles.bottomBlock}>
+                    <View style={styles.headlineBlock}>
+                        <Text style={styles.eyebrow}>BOTANICAL FARM &amp; GARDEN PLANNING</Text>
+                        <Text style={[styles.headline, isNarrow && styles.headlineNarrow]}>
+                            Plan every bed, crop, and season with clarity.
+                        </Text>
+                        <Text style={styles.subtitle}>
+                            From backyard raised beds to revenue-driven market farms — climate-aware schedules, spacing, and layouts grounded in real agronomy.
+                        </Text>
+                    </View>
 
-                    {/* ── Begin / entry CTA ── */}
-                    <Animated.View style={[styles.ctaStack, { transform: [{ scale: buttonScale }] }]}>
-                        {/* Primary: Start New Plan */}
-                        <TouchableOpacity
-                            style={[styles.createAccountBtn, Shadows.button]}
+                    <View style={styles.ctaStack}>
+                        <ActionButton
+                            label="Start New Plan"
+                            variant="primary"
+                            iconRight="arrow-right"
                             onPress={handleStartNewPlan}
-                            onPressIn={() => Animated.spring(buttonScale, { toValue: 0.96, useNativeDriver: true }).start()}
-                            onPressOut={() => Animated.spring(buttonScale, { toValue: 1, friction: 3, useNativeDriver: true }).start()}
-                            activeOpacity={0.9}
-                        >
-                            <Text style={styles.createAccountText}>START NEW PLAN</Text>
-                        </TouchableOpacity>
-
-                        {/* Secondary: Log In */}
+                            fullWidth
+                            style={styles.primaryCta}
+                        />
                         <TouchableOpacity
                             style={styles.loginBtn}
                             onPress={handleLogIn}
-                            activeOpacity={0.75}
+                            activeOpacity={0.8}
+                            accessibilityRole="button"
+                            accessibilityLabel="Log in to existing plan"
                         >
-                            <Text style={styles.loginBtnText}>LOG IN</Text>
+                            <Text style={styles.loginBtnText}>Log In</Text>
                         </TouchableOpacity>
-                    </Animated.View>
-
+                    </View>
                 </View>
             </Animated.View>
         </View>
     );
 }
 
-// ─── Styles ───────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: Colors.primaryGreen, ...Platform.select({ web: { height: '100dvh' } }) },
-    bg: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, width: '100%', height: '100%' },
-    vignetteTop: { position: 'absolute', top: 0, left: 0, right: 0, height: '38%', zIndex: 1 },
-    vignetteBottom: { position: 'absolute', bottom: 0, left: 0, right: 0, height: '52%', zIndex: 1 },
+    container: {
+        flex: 1,
+        backgroundColor: Colors.deepForest,
+        ...Platform.select({ web: { height: '100dvh' } }),
+    },
+    bg: {
+        position: 'absolute',
+        top: 0,
+        bottom: 0,
+        left: 0,
+        right: 0,
+        width: '100%',
+        height: '100%',
+    },
+    vignetteTop: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        height: '34%',
+        zIndex: 1,
+    },
+    vignetteBottom: {
+        position: 'absolute',
+        bottom: 0,
+        left: 0,
+        right: 0,
+        height: '66%',
+        zIndex: 1,
+    },
     content: {
-        flex: 1, zIndex: 2, justifyContent: 'space-between',
-        paddingTop: 60, paddingBottom: 64, paddingHorizontal: Spacing.xl,
+        flex: 1,
+        zIndex: 2,
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingHorizontal: Spacing.lg,
     },
 
     // ── Logo ──────────────────────────────────────────────────────────────────
-    logoArea: { alignItems: 'center', marginTop: Spacing.lg },
+    logoArea: {
+        alignItems: 'center',
+        marginTop: Spacing.sm,
+    },
     logoContainer: { alignItems: 'center' },
     logoIconRow: { flexDirection: 'row', alignItems: 'flex-end', marginBottom: 6, gap: 3 },
-    leafLeft: { width: 18, height: 26, borderRadius: 18, backgroundColor: Colors.warmTan, transform: [{ rotate: '-20deg' }] },
-    leafStem: { width: 4, height: 30, backgroundColor: Colors.cream, borderRadius: 4, marginBottom: -4 },
-    leafRight: { width: 18, height: 26, borderRadius: 18, backgroundColor: Colors.primaryGreen, borderWidth: 2, borderColor: Colors.warmTan, transform: [{ rotate: '20deg' }] },
+    leafLeft: {
+        width: 18,
+        height: 26,
+        borderRadius: 18,
+        backgroundColor: Colors.warmTan,
+        transform: [{ rotate: '-20deg' }],
+    },
+    leafStem: {
+        width: 4,
+        height: 30,
+        backgroundColor: Colors.cream,
+        borderRadius: 4,
+        marginBottom: -4,
+    },
+    leafRight: {
+        width: 18,
+        height: 26,
+        borderRadius: 18,
+        backgroundColor: Colors.primaryGreen,
+        borderWidth: 2,
+        borderColor: Colors.warmTan,
+        transform: [{ rotate: '20deg' }],
+    },
     logoTextRow: { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
-    logoAcre: { fontSize: Typography.xxl, fontWeight: Typography.bold, color: Colors.warmTan, letterSpacing: 3 },
-    logoLogic: { fontSize: Typography.xxl, fontWeight: Typography.bold, color: Colors.cream, letterSpacing: 3 },
+    logoAcre: {
+        fontFamily: FontFamily.sansBold,
+        fontSize: 22,
+        color: Colors.warmTan,
+        letterSpacing: 4,
+    },
+    logoLogic: {
+        fontFamily: FontFamily.sansBold,
+        fontSize: 22,
+        color: Colors.cream,
+        letterSpacing: 4,
+    },
 
-    // ── CTA ───────────────────────────────────────────────────────────────────
-    ctaArea: { alignItems: 'center', gap: Spacing.md },
+    // ── Lower Editorial Block ─────────────────────────────────────────────────
+    bottomBlock: {
+        width: '100%',
+        maxWidth: 640,
+        alignItems: 'center',
+        gap: Spacing.lg,
+    },
+    headlineBlock: {
+        alignItems: 'center',
+        gap: Spacing.sm + 2,
+    },
+    eyebrow: {
+        ...TypeScale.eyebrow,
+        color: Colors.warmTan,
+        textAlign: 'center',
+    },
+    headline: {
+        fontFamily: FontFamily.display,
+        fontSize: 48,
+        lineHeight: 54,
+        letterSpacing: -0.8,
+        color: Colors.cream,
+        textAlign: 'center',
+    },
+    headlineNarrow: {
+        fontSize: 34,
+        lineHeight: 40,
+        letterSpacing: -0.5,
+    },
+    subtitle: {
+        ...TypeScale.body,
+        color: Colors.textInverseMuted,
+        textAlign: 'center',
+        maxWidth: 520,
+    },
 
     // ── CTA Stack ────────────────────────────────────────────────────────────
-    ctaStack: { alignItems: 'center', gap: Spacing.md, width: '100%' },
-
-    createAccountBtn: {
-        backgroundColor: Colors.primaryGreen,
-        paddingVertical: 18, paddingHorizontal: 52,
-        borderRadius: 15, borderWidth: 1.5,
-        borderColor: 'rgba(245,245,220,0.25)',
-        alignItems: 'center', minWidth: width * 0.72,
+    ctaStack: {
+        alignItems: 'center',
+        gap: Spacing.sm + 4,
+        width: '100%',
+        maxWidth: 400,
     },
-    createAccountText: {
-        color: Colors.cream, fontSize: Typography.md,
-        fontWeight: Typography.bold, letterSpacing: 2.5,
+    primaryCta: {
+        minHeight: 50,
+        borderColor: 'rgba(245,245,220,0.28)',
     },
-
     loginBtn: {
-        paddingVertical: 12, paddingHorizontal: 32,
-        borderRadius: 12, borderWidth: 1.5,
-        borderColor: 'rgba(245,245,220,0.35)',
-        alignItems: 'center', minWidth: width * 0.72,
+        minHeight: 48,
+        width: '100%',
+        borderRadius: Radius.md,
+        borderWidth: 1.5,
+        borderColor: 'rgba(245,245,220,0.45)',
+        backgroundColor: 'rgba(26,46,15,0.48)',
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: Spacing.lg,
     },
     loginBtnText: {
-        color: 'rgba(245,245,220,0.88)', fontSize: Typography.sm,
-        fontWeight: '700', letterSpacing: 2,
+        fontFamily: FontFamily.sansSemiBold,
+        fontSize: 15,
+        color: Colors.cream,
+        letterSpacing: 0.4,
     },
-
 });

@@ -22,7 +22,7 @@ import {
 } from 'react-native';
 import * as turf from '@turf/turf';
 import { useFocusEffect } from '@react-navigation/native';
-import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
+import { Colors, Elevation, FontFamily, Typography, Spacing, Radius, Shadows } from '../theme';
 import {
     loadBlocks, loadBlocksForPlan, saveBlock, normalizeBlock, deleteBlock,
     loadBlockBeds, saveBlockBeds, getFarmBoundaryKey,
@@ -3811,13 +3811,12 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                             }}
                         >
                             <div style={{
-                                background: 'linear-gradient(135deg, rgba(10,28,10,0.96) 0%, rgba(20,55,20,0.96) 100%)',
+                                background: '#182A11',
                                 borderRadius: 10,
                                 padding: '8px 13px',
-                                boxShadow: '0 4px 20px rgba(0,0,0,0.55), 0 0 0 1px rgba(100,200,100,0.25)',
-                                backdropFilter: 'blur(6px)',
+                                boxShadow: '0 4px 20px rgba(0,0,0,0.45), 0 0 0 1px rgba(210,180,140,0.32)',
                                 minWidth: 155,
-                                fontFamily: '\'Inter\', \'DIN Pro\', -apple-system, sans-serif',
+                                fontFamily: "'PlusJakartaSans_500Medium', -apple-system, sans-serif",
                             }}>
                                 {/* Live segment length — largest, most prominent */}
                                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 4, marginBottom: 4 }}>
@@ -4284,7 +4283,7 @@ export default function FarmSatelliteScreen({ navigation, route }) {
                                 paddingHorizontal: 14,
                                 paddingVertical: 10,
                                 borderRadius: 10,
-                                backgroundColor: toast.type === 'error' ? '#B71C1C' : toast.type === 'warn' ? '#E65100' : toast.type === 'success' ? '#2E7D32' : '#263238',
+                                backgroundColor: toast.type === 'error' ? Colors.dangerText : toast.type === 'warn' ? Colors.accentBg : toast.type === 'success' ? Colors.primaryGreen : Colors.hudSurface,
                             }}
                         >
                             <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '700', textAlign: 'center' }}>{toast.message}</Text>
@@ -4308,21 +4307,25 @@ const styles = StyleSheet.create({
         justifyContent: 'center', alignItems: 'center',
     },
     modalCard: {
-        backgroundColor: '#F5F5DC', borderRadius: Radius.lg,
+        backgroundColor: Colors.surface, borderRadius: Radius.lg,
         padding: 24, width: 320, maxWidth: '90%',
-        ...Shadows.card,
+        borderWidth: 1, borderColor: Colors.borderDecorative,
+        ...Elevation.modal,
     },
     modalTitle: {
-        color: Colors.primaryGreen, fontSize: 17, fontWeight: '700', marginBottom: 6,
+        fontFamily: FontFamily.sansBold,
+        color: Colors.primaryGreen, fontSize: 17, marginBottom: 6,
     },
     modalSubtext: {
-        color: Colors.mutedText, fontSize: 13, marginBottom: 16,
+        fontFamily: FontFamily.sansRegular,
+        color: Colors.textSecondary, fontSize: 13, marginBottom: 16,
     },
     modalInput: {
-        backgroundColor: '#FAF7F0',
-        borderWidth: 1.5, borderColor: '#D2B48C',
+        backgroundColor: Colors.canvas,
+        borderWidth: 1.5, borderColor: Colors.borderControl,
         borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10,
-        color: Colors.darkText, fontSize: 15, marginBottom: 18,
+        fontFamily: FontFamily.sansMedium,
+        color: Colors.textPrimary, fontSize: 15, marginBottom: 18,
     },
     modalButtonRow: { flexDirection: 'row', gap: 10 },
     modalCancelBtn: {
@@ -4337,18 +4340,19 @@ const styles = StyleSheet.create({
     },
     modalSaveBtnText: { color: Colors.cream, fontSize: 14, fontWeight: '700' },
 
-    // Auto-fill settings card (persistent floating panel)
+    // Auto-fill settings card (opaque floating panel)
     autofillSettingsCard: {
         position: 'absolute', top: 12, right: 12, width: 320,
-        backgroundColor: '#F5F5DC', borderRadius: 14,
+        backgroundColor: Colors.surface, borderRadius: 14,
+        borderWidth: 1, borderColor: Colors.borderDecorative,
         paddingVertical: 14, paddingHorizontal: 16, zIndex: 30,
         // Cap total card height so it never overflows the viewport
         maxHeight: '85%',
-        ...Shadows.card,
+        ...Elevation.lifted,
     },
-    autofillSettingsTitle: { color: Colors.primaryGreen, fontWeight: '800', fontSize: 14, marginBottom: 2 },
+    autofillSettingsTitle: { fontFamily: FontFamily.sansBold, color: Colors.primaryGreen, fontSize: 14, marginBottom: 2 },
     // autofillSettingsSub is reused for bed breakdown rows — bumped to 14pt per design request
-    autofillSettingsSub: { color: Colors.mutedText, fontSize: 14, marginBottom: 12 },
+    autofillSettingsSub: { fontFamily: FontFamily.sansRegular, color: Colors.textSecondary, fontSize: 14, marginBottom: 12 },
     autofillSettingsRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 10, gap: 6 },
     autofillSettingsLabel: { color: Colors.darkText, fontSize: 12, flex: 1 },
     autofillSettingsInput: {
@@ -4425,8 +4429,8 @@ const styles = StyleSheet.create({
     headerBtnAltText: { color: 'rgba(255,255,255,0.6)', fontSize: Typography.xs },
 
     // Token setup
-    tokenCard: { backgroundColor: Colors.cardBg ?? '#FAFAF7', borderRadius: Radius.lg, padding: Spacing.lg, gap: Spacing.sm, ...Shadows.card },
-    tokenTitle: { fontSize: 20, fontWeight: '800', color: Colors.primaryGreen },
+    tokenCard: { backgroundColor: Colors.surface, borderRadius: Radius.lg, padding: Spacing.lg, gap: Spacing.sm, borderWidth: 1, borderColor: Colors.borderDecorative, ...Elevation.card },
+    tokenTitle: { fontFamily: FontFamily.display, fontSize: 22, color: Colors.primaryGreen },
     tokenBody: { fontSize: Typography.sm, color: Colors.mutedText, lineHeight: 20 },
     tokenStep: { fontSize: Typography.sm, color: Colors.darkText, lineHeight: 20 },
     tokenLink: { color: Colors.primaryGreen, fontWeight: '700', textDecorationLine: 'underline' },
@@ -4446,52 +4450,52 @@ const styles = StyleSheet.create({
     errorBtnText: { color: '#FFF', fontWeight: '700' },
 
     // Mode toggle
-    modeToggleBar: { flexDirection: 'row', backgroundColor: 'rgba(245,240,225,0.97)', paddingVertical: 6, paddingHorizontal: 10, gap: 6, borderBottomWidth: 1, borderBottomColor: 'rgba(45,79,30,0.1)', zIndex: 9 },
-    modeToggleBtn: { flex: 1, paddingVertical: 8, borderRadius: Radius.full, alignItems: 'center', backgroundColor: 'rgba(45,79,30,0.07)', borderWidth: 1.5, borderColor: 'transparent' },
+    modeToggleBar: { flexDirection: 'row', backgroundColor: Colors.surface, paddingVertical: 8, paddingHorizontal: 10, gap: 6, borderBottomWidth: 1, borderBottomColor: Colors.borderDecorative, zIndex: 9 },
+    modeToggleBtn: { flex: 1, paddingVertical: 8, borderRadius: Radius.full, alignItems: 'center', backgroundColor: Colors.inset, borderWidth: 1, borderColor: Colors.borderDecorative },
     modeToggleBtnActive: { backgroundColor: Colors.primaryGreen, borderColor: Colors.primaryGreen },
-    modeToggleBtnText: { fontSize: Typography.xs, fontWeight: '700', color: Colors.primaryGreen },
+    modeToggleBtnText: { fontFamily: FontFamily.sansSemiBold, fontSize: Typography.xs, color: Colors.primaryGreen },
     modeToggleBtnTextActive: { color: Colors.cream },
-    manageTokenBtn: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: Radius.full, alignItems: 'center', backgroundColor: 'rgba(183,28,28,0.10)', borderWidth: 1.5, borderColor: 'rgba(183,28,28,0.35)' },
-    manageTokenBtnText: { fontSize: Typography.xs, fontWeight: '700', color: '#B71C1C' },
+    manageTokenBtn: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: Radius.full, alignItems: 'center', backgroundColor: Colors.dangerBg, borderWidth: 1, borderColor: Colors.dangerText },
+    manageTokenBtnText: { fontFamily: FontFamily.sansSemiBold, fontSize: Typography.xs, color: Colors.dangerText },
 
     instructionBannerWrapper: { position: 'absolute', top: 12, left: 0, right: 0, alignItems: 'center', pointerEvents: 'none', zIndex: 10 },
-    instructionBanner: { backgroundColor: 'rgba(45,79,30,0.88)', borderRadius: Radius.full, paddingVertical: 8, paddingHorizontal: 16, maxWidth: '80%' },
-    instructionText: { color: '#FFF', fontSize: Typography.xs, fontWeight: '600', textAlign: 'center' },
+    instructionBanner: { backgroundColor: Colors.hudSurface, borderRadius: Radius.full, borderWidth: 1, borderColor: 'rgba(210,180,140,0.32)', paddingVertical: 8, paddingHorizontal: 16, maxWidth: '80%', ...Elevation.card },
+    instructionText: { fontFamily: FontFamily.sansSemiBold, color: Colors.cream, fontSize: Typography.xs, textAlign: 'center' },
     dimLabelBadgeWrapper: { position: 'absolute', top: 48, left: 0, right: 0, alignItems: 'center', pointerEvents: 'none', zIndex: 10 },
-    dimLabelBadge: { backgroundColor: 'rgba(15,30,10,0.82)', borderRadius: Radius.md, paddingVertical: 6, paddingHorizontal: 14, alignItems: 'center', gap: 2 },
-    dimLabelText: { color: '#C8E6C9', fontSize: Typography.sm, fontWeight: '800', letterSpacing: 0.5 },
-    dimLabelSub: { color: 'rgba(200,230,201,0.7)', fontSize: 10, fontWeight: '600' },
+    dimLabelBadge: { backgroundColor: Colors.hudSurface, borderRadius: Radius.md, borderWidth: 1, borderColor: 'rgba(210,180,140,0.32)', paddingVertical: 6, paddingHorizontal: 14, alignItems: 'center', gap: 2, ...Elevation.card },
+    dimLabelText: { fontFamily: FontFamily.sansBold, color: Colors.cream, fontSize: Typography.sm, letterSpacing: 0.4, fontVariant: ['tabular-nums'] },
+    dimLabelSub: { fontFamily: FontFamily.sansMedium, color: Colors.warmTan, fontSize: 10 },
 
-    // Stamp panel
+    // Stamp panel (opaque surface, WCAG-safe accent #994000)
     stampPanelContainer: { position: 'absolute', bottom: 80, right: 12 },
-    stampPanel: { backgroundColor: '#F5F5DC', borderRadius: Radius.lg, padding: Spacing.md, gap: 8, width: 200, ...Shadows.card },
-    stampPanelTitle: { fontSize: Typography.xs, fontWeight: '800', color: '#E65100', textTransform: 'uppercase', letterSpacing: 1 },
-    stampPanelSub: { fontSize: 10, color: Colors.mutedText, marginTop: -4 },
+    stampPanel: { backgroundColor: Colors.surface, borderRadius: Radius.lg, borderWidth: 1, borderColor: Colors.borderDecorative, padding: Spacing.md, gap: 8, width: 204, ...Elevation.lifted },
+    stampPanelTitle: { fontFamily: FontFamily.sansBold, fontSize: Typography.xs, color: Colors.accentText, textTransform: 'uppercase', letterSpacing: 1 },
+    stampPanelSub: { fontFamily: FontFamily.sansRegular, fontSize: 10.5, color: Colors.textSecondary, marginTop: -4 },
     stampRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    stampLabel: { fontSize: Typography.xs, color: Colors.mutedText, flex: 1 },
-    stampInput: { width: 56, borderWidth: 1.5, borderColor: 'rgba(230,81,0,0.3)', borderRadius: 6, padding: 6, fontSize: Typography.sm, color: '#E65100', textAlign: 'right', backgroundColor: '#FFF' },
-    stampUnit: { fontSize: Typography.xs, color: Colors.mutedText },
+    stampLabel: { fontFamily: FontFamily.sansMedium, fontSize: Typography.xs, color: Colors.textSecondary, flex: 1 },
+    stampInput: { width: 56, borderWidth: 1.5, borderColor: Colors.borderControl, borderRadius: 6, padding: 6, fontFamily: FontFamily.sansSemiBold, fontSize: Typography.sm, color: Colors.accentText, textAlign: 'right', backgroundColor: '#FFF', fontVariant: ['tabular-nums'] },
+    stampUnit: { fontFamily: FontFamily.sansMedium, fontSize: Typography.xs, color: Colors.textSecondary },
     stampOrientRow: { flexDirection: 'row', gap: 6 },
-    stampOrientBtn: { flex: 1, paddingVertical: 7, borderRadius: Radius.sm, alignItems: 'center', backgroundColor: 'rgba(230,81,0,0.07)', borderWidth: 1.5, borderColor: 'transparent' },
-    stampOrientBtnActive: { backgroundColor: '#E65100', borderColor: '#E65100' },
-    stampOrientBtnText: { fontSize: 11, fontWeight: '700', color: '#E65100' },
-    stampOrientBtnTextActive: { color: '#FFF' },
-    stampLastBadge: { backgroundColor: 'rgba(56,142,60,0.12)', borderRadius: Radius.sm, paddingVertical: 5, paddingHorizontal: 8, alignItems: 'center' },
-    stampLastBadgeText: { fontSize: 10, color: '#2E7D32', fontWeight: '700' },
+    stampOrientBtn: { flex: 1, paddingVertical: 7, borderRadius: Radius.sm, alignItems: 'center', backgroundColor: Colors.accentSoft, borderWidth: 1, borderColor: 'rgba(153,64,0,0.28)' },
+    stampOrientBtnActive: { backgroundColor: Colors.accentBg, borderColor: Colors.accentBg },
+    stampOrientBtnText: { fontFamily: FontFamily.sansBold, fontSize: 11, color: Colors.accentText },
+    stampOrientBtnTextActive: { color: Colors.textInverse },
+    stampLastBadge: { backgroundColor: Colors.successBg, borderRadius: Radius.sm, paddingVertical: 5, paddingHorizontal: 8, alignItems: 'center' },
+    stampLastBadgeText: { fontFamily: FontFamily.sansBold, fontSize: 10, color: Colors.successText },
 
     panelContainer: { position: 'absolute', bottom: 80, right: 12 },
-    drawPanel: { backgroundColor: '#F5F5DC', borderRadius: Radius.lg, padding: Spacing.md, gap: 8, width: 220, ...Shadows.card },
-    drawPanelTitle: { fontSize: Typography.xs, fontWeight: '800', color: Colors.primaryGreen, textTransform: 'uppercase', letterSpacing: 1 },
-    drawAreaNum: { fontSize: 22, fontWeight: '900', color: Colors.primaryGreen },
-    drawAreaAcres: { fontSize: Typography.xs, color: Colors.mutedText, marginTop: -4 },
-    drawOrientationCounts: { fontSize: 10, color: Colors.primaryGreen, fontWeight: '600', marginTop: -2, letterSpacing: 0.3 },
+    drawPanel: { backgroundColor: Colors.surface, borderRadius: Radius.lg, borderWidth: 1, borderColor: Colors.borderDecorative, padding: Spacing.md, gap: 8, width: 224, ...Elevation.lifted },
+    drawPanelTitle: { fontFamily: FontFamily.sansBold, fontSize: Typography.xs, color: Colors.primaryGreen, textTransform: 'uppercase', letterSpacing: 1 },
+    drawAreaNum: { fontFamily: FontFamily.sansBold, fontSize: 22, color: Colors.primaryGreen, fontVariant: ['tabular-nums'] },
+    drawAreaAcres: { fontFamily: FontFamily.sansMedium, fontSize: Typography.xs, color: Colors.textSecondary, marginTop: -4, fontVariant: ['tabular-nums'] },
+    drawOrientationCounts: { fontFamily: FontFamily.sansSemiBold, fontSize: 10.5, color: Colors.primaryGreen, marginTop: -2, letterSpacing: 0.2, fontVariant: ['tabular-nums'] },
     drawRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    drawLabel: { fontSize: Typography.xs, color: Colors.mutedText, flex: 1 },
-    drawInput: { width: 52, borderWidth: 1.5, borderColor: 'rgba(45,79,30,0.2)', borderRadius: 6, padding: 6, fontSize: Typography.sm, color: Colors.primaryGreen, textAlign: 'right', backgroundColor: '#FFF' },
-    drawUnit: { fontSize: Typography.xs, color: Colors.mutedText },
-    drawSuggestion: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: 'rgba(45,79,30,0.07)', borderRadius: Radius.sm, padding: 8 },
-    drawSuggestLabel: { fontSize: Typography.xs, color: Colors.primaryGreen, fontWeight: '700' },
-    drawSuggestNum: { fontSize: 20, fontWeight: '900', color: Colors.primaryGreen },
+    drawLabel: { fontFamily: FontFamily.sansMedium, fontSize: Typography.xs, color: Colors.textSecondary, flex: 1 },
+    drawInput: { width: 52, borderWidth: 1.5, borderColor: Colors.borderControl, borderRadius: 6, padding: 6, fontFamily: FontFamily.sansSemiBold, fontSize: Typography.sm, color: Colors.primaryGreen, textAlign: 'right', backgroundColor: '#FFF', fontVariant: ['tabular-nums'] },
+    drawUnit: { fontFamily: FontFamily.sansMedium, fontSize: Typography.xs, color: Colors.textSecondary },
+    drawSuggestion: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: Colors.selectedBg, borderRadius: Radius.sm, padding: 8 },
+    drawSuggestLabel: { fontFamily: FontFamily.sansBold, fontSize: Typography.xs, color: Colors.primaryGreen },
+    drawSuggestNum: { fontFamily: FontFamily.sansBold, fontSize: 20, color: Colors.primaryGreen, fontVariant: ['tabular-nums'] },
     drawCreateBtn: { backgroundColor: Colors.primaryGreen, borderRadius: Radius.sm, paddingVertical: 10, alignItems: 'center' },
     drawCreateBtnText: { color: Colors.cream, fontWeight: '800', fontSize: 11 },
     drawQuickSaveBtn: { backgroundColor: Colors.primaryGreen, borderRadius: Radius.sm, paddingVertical: 10, paddingHorizontal: 8, alignItems: 'center', gap: 2 },

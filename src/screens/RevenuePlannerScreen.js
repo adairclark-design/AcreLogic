@@ -13,15 +13,29 @@
  *   Everything else (allocation/price fine-tuning, seed/land estimates,
  *   and optional Farm Designer transfer) is tucked inside collapsed opt-in accordions.
  */
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import {
-    View, Text, StyleSheet, TouchableOpacity, TextInput,
-    ScrollView, Image as RNImage, useWindowDimensions, Platform,
+    View,
+    Text,
+    StyleSheet,
+    TouchableOpacity,
+    TextInput,
+    ScrollView,
+    Image as RNImage,
+    useWindowDimensions,
 } from 'react-native';
-import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
+import {
+    Colors,
+    Elevation,
+    FontFamily,
+    Radius,
+    Spacing,
+    TypeScale,
+} from '../theme';
 import GlobalNavBar from '../components/GlobalNavBar';
 import CategorySidebar from '../components/CategorySidebar';
 import SharedCropCard from '../components/SharedCropCard';
+import { ActionButton, BotanicalIcon, ResponsiveGrid, StepProgressRail } from '../components/ui';
 import CROP_IMAGES from '../data/cropImages';
 import { getRevenueEligibleCrops } from '../services/cropCatalog';
 import { computeReverseRevenuePlan } from '../services/reverseRevenueEngine';
@@ -49,10 +63,20 @@ function hasFarmFrostDates(profile) {
 }
 
 function getPriceSourceLabel(source) {
-    if (source === 'user_override') return { label: 'Custom', bg: '#E8F5E9', color: '#2E7D32' };
-    if (source === 'crop_verified') return { label: 'Verified', bg: '#E3F2FD', color: '#1565C0' };
-    if (source === 'category_estimate') return { label: 'Category Est.', bg: '#FFF8E1', color: '#8D6E00' };
-    return { label: 'Unavailable', bg: '#FFEBEE', color: '#C62828' };
+    if (source === 'user_override') return { label: 'Custom', bg: Colors.successBg, color: Colors.successText };
+    if (source === 'crop_verified') return { label: 'Verified', bg: '#E3F0FA', color: '#1A5276' };
+    if (source === 'category_estimate') return { label: 'Category Est.', bg: Colors.warningBg, color: Colors.warningText };
+    return { label: 'Unavailable', bg: Colors.dangerBg, color: Colors.dangerText };
+}
+
+function formatCurrencyDisplay(raw) {
+    const num = parseFloat(String(raw).replace(/[^0-9.]/g, ''));
+    if (!Number.isFinite(num) || num <= 0) return '';
+    return Math.round(num).toLocaleString('en-US');
+}
+
+function stripCurrencyToEditable(raw) {
+    return String(raw || '').replace(/,/g, '').replace(/[^0-9.]/g, '');
 }
 
 export default function RevenuePlannerScreen({ navigation, route }) {
@@ -72,18 +96,22 @@ export default function RevenuePlannerScreen({ navigation, route }) {
         return m;
     }, [eligibleCrops]);
 
-    // Load initial draft once
     const initialDraft = useMemo(() => loadRevenuePlanDraft() || {}, []);
     const farmHasFrost = hasFarmFrostDates(farmProfile);
 
     const [step, setStep] = useState(
-        Array.isArray(initialDraft.selectedCropIds) && initialDraft.selectedCropIds.length >= MIN_CROPS && initialDraft.targetRevenueDollars > 0
+        Array.isArray(initialDraft.selectedCropIds) &&
+        initialDraft.selectedCropIds.length >= MIN_CROPS &&
+        initialDraft.targetRevenueDollars > 0
             ? 'plan'
             : 'select'
     );
     const [targetInput, setTargetInput] = useState(
-        initialDraft.targetRevenueDollars ? String(initialDraft.targetRevenueDollars) : '30000'
+        initialDraft.targetRevenueDollars
+            ? Math.round(initialDraft.targetRevenueDollars).toLocaleString('en-US')
+            : '30,000'
     );
+    const [targetFocused, setTargetFocused] = useState(false);
     const [selectedCropIds, setSelectedCropIds] = useState(
         Array.isArray(initialDraft.selectedCropIds)
             ? initialDraft.selectedCropIds.filter(id => cropMap.has(id)).slice(0, MAX_CROPS)
@@ -110,7 +138,6 @@ export default function RevenuePlannerScreen({ navigation, route }) {
     const [lockedWeights, setLockedWeights] = useState(initialDraft.lockedWeights || {});
     const [startMethodOverrides, setStartMethodOverrides] = useState(initialDraft.startMethodOverrides || {});
 
-    // Crop browser state
     const [searchQuery, setSearchQuery] = useState('');
     const [activeFilter, setActiveFilter] = useState({ label: 'All', filterFn: () => true });
 
@@ -119,7 +146,6 @@ export default function RevenuePlannerScreen({ navigation, route }) {
     const [showOptionalTools, setShowOptionalTools] = useState(false);
     const [statusBanner, setStatusBanner] = useState(null);
 
-    // Build climate object cleanly (NEVER invent Jan 15 - Dec 15!)
     const climate = useMemo(() => {
         if (windowMode === 'frost' && farmHasFrost) {
             return {
@@ -140,34 +166,68 @@ export default function RevenuePlannerScreen({ navigation, route }) {
 
     const targetRevenueDollars = parseFloat(String(targetInput).replace(/[^0-9.]/g, '')) || 0;
 
-    // Debounced autosave draft
+    // Track latest draft payload so blur / step changes / unmount flush immediately
+    const latestDraftRef = useRef(null);
+    latestDraftRef.current = {
+        targetRevenueDollars,
+        selectedCropIds,
+        strategy,
+        channel,
+        isOrganic,
+        conservativeMode,
+        windowMode,
+        customWindowStart: customStart,
+        customWindowEnd: customEnd,
+        priceOverrides,
+        lockedWeights,
+        startMethodOverrides,
+    };
+
     const saveTimerRef = useRef(null);
+    const flushDraftNow = useCallback((override) => {
+        if (saveTimerRef.current) {
+            clearTimeout(saveTimerRef.current);
+            saveTimerRef.current = null;
+        }
+        saveRevenuePlanDraft(override ?? latestDraftRef.current);
+    }, []);
+
     useEffect(() => {
         if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
         saveTimerRef.current = setTimeout(() => {
-            saveRevenuePlanDraft({
-                targetRevenueDollars,
-                selectedCropIds,
-                strategy,
-                channel,
-                isOrganic,
-                conservativeMode,
-                windowMode,
-                customWindowStart: customStart,
-                customWindowEnd: customEnd,
-                priceOverrides,
-                lockedWeights,
-                startMethodOverrides,
-            });
+            saveRevenuePlanDraft(latestDraftRef.current);
+            saveTimerRef.current = null;
         }, 250);
-        return () => { if (saveTimerRef.current) clearTimeout(saveTimerRef.current); };
+        return () => {
+            if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+        };
     }, [
         targetRevenueDollars, selectedCropIds, strategy, channel, isOrganic,
         conservativeMode, windowMode, customStart, customEnd,
         priceOverrides, lockedWeights, startMethodOverrides,
     ]);
 
-    // Filter eligible crops
+    useEffect(() => () => {
+        if (saveTimerRef.current) {
+            clearTimeout(saveTimerRef.current);
+            saveRevenuePlanDraft(latestDraftRef.current);
+        }
+    }, []);
+
+    const handleTargetFocus = () => {
+        setTargetFocused(true);
+        setTargetInput(prev => stripCurrencyToEditable(prev));
+    };
+
+    const handleTargetBlur = () => {
+        setTargetFocused(false);
+        const editable = stripCurrencyToEditable(targetInput);
+        const parsed = parseFloat(editable) || 0;
+        const formatted = parsed > 0 ? formatCurrencyDisplay(editable) : '';
+        setTargetInput(formatted);
+        flushDraftNow({ ...latestDraftRef.current, targetRevenueDollars: parsed });
+    };
+
     const filteredCrops = useMemo(() => {
         const q = searchQuery.trim().toLowerCase();
         return eligibleCrops.filter(c => {
@@ -183,7 +243,6 @@ export default function RevenuePlannerScreen({ navigation, route }) {
         });
     }, [eligibleCrops, activeFilter, searchQuery]);
 
-    // Compute Reverse Revenue Plan whenever on Step 2 (or inputs valid)
     const planResult = useMemo(() => {
         if (targetRevenueDollars <= 0 || selectedCropIds.length === 0) return null;
         try {
@@ -202,7 +261,14 @@ export default function RevenuePlannerScreen({ navigation, route }) {
                 climate,
             });
         } catch (err) {
-            return { status: 'error', error: err.message, warnings: [err.message], primaryPlan: [], detailsByCrop: {}, excludedCrops: [] };
+            return {
+                status: 'error',
+                error: err.message,
+                warnings: [err.message],
+                primaryPlan: [],
+                detailsByCrop: {},
+                excludedCrops: [],
+            };
         }
     }, [
         targetRevenueDollars, selectedCropIds, eligibleCrops, strategy, channel,
@@ -260,8 +326,19 @@ export default function RevenuePlannerScreen({ navigation, route }) {
         });
     };
 
+    const handleGoToPlan = () => {
+        flushDraftNow();
+        setStep('plan');
+    };
+
+    const handleEditCrops = () => {
+        flushDraftNow();
+        setStep('select');
+    };
+
     const handleSendToFarmDesigner = () => {
         if (selectedCropIds.length === 0) return;
+        flushDraftNow();
         let resolvedPlanId = planId;
         if (!resolvedPlanId) {
             const created = createFarmPlan(
@@ -288,10 +365,10 @@ export default function RevenuePlannerScreen({ navigation, route }) {
         }
     };
 
-    const canGenerate = targetRevenueDollars > 0 && selectedCropIds.length >= MIN_CROPS && selectedCropIds.length <= MAX_CROPS;
-    const gridCols = isMobile ? 2 : width >= 1200 ? 5 : width >= 920 ? 4 : 3;
-    const browseWidth = isMobile ? width - 24 : width - 260;
-    const cardWidth = Math.max(132, Math.floor((browseWidth - (gridCols - 1) * 12) / gridCols));
+    const canGenerate =
+        targetRevenueDollars > 0 &&
+        selectedCropIds.length >= MIN_CROPS &&
+        selectedCropIds.length <= MAX_CROPS;
 
     return (
         <View style={styles.container}>
@@ -303,208 +380,253 @@ export default function RevenuePlannerScreen({ navigation, route }) {
                 rightAction={
                     step === 'plan' && planResult?.primaryPlan?.length > 0 ? (
                         <TouchableOpacity style={styles.navExportBtn} onPress={handleExportPdf}>
-                            <Text style={styles.navExportBtnText}>📄 Export PDF</Text>
+                            <BotanicalIcon name="file-text" size={14} color={Colors.cream} />
+                            <Text style={styles.navExportBtnText}>Export PDF</Text>
                         </TouchableOpacity>
                     ) : <View />
                 }
             />
 
+            <View style={styles.railBar}>
+                <View style={styles.railInner}>
+                    <StepProgressRail
+                        steps={['Goal & Focus Crops', 'Planting & Spacing Plan']}
+                        currentStep={step === 'select' ? 0 : 1}
+                    />
+                </View>
+            </View>
+
             {statusBanner && (
                 <View style={[styles.banner, statusBanner.type === 'warn' ? styles.bannerWarn : styles.bannerSuccess]}>
+                    <BotanicalIcon
+                        name={statusBanner.type === 'warn' ? 'alert-triangle' : 'check-circle'}
+                        size={15}
+                        color={statusBanner.type === 'warn' ? Colors.warningText : Colors.successText}
+                    />
                     <Text style={styles.bannerText}>{statusBanner.text}</Text>
-                    <TouchableOpacity onPress={() => setStatusBanner(null)}>
-                        <Text style={styles.bannerClose}>✕</Text>
+                    <TouchableOpacity onPress={() => setStatusBanner(null)} style={styles.bannerCloseBtn}>
+                        <BotanicalIcon name="x" size={15} color={Colors.textSecondary} />
                     </TouchableOpacity>
                 </View>
             )}
 
             {step === 'select' ? (
-                <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 110 }}>
-                    {/* Compact Settings Bar */}
+                <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 112 }}>
                     <View style={styles.settingsBar}>
-                        <View style={styles.settingsTopRow}>
-                            <View style={{ flex: 1, minWidth: 220 }}>
-                                <Text style={styles.eyebrow}>REVERSE-ENGINEER REVENUE GOAL</Text>
-                                <Text style={styles.heading}>What do you want to earn this season?</Text>
-                                <Text style={styles.subtext}>
-                                    Pick ~7 focus crops (3–12 allowed). We output only plant counts, spacing, and planting dates — the rest is up to you.
-                                </Text>
+                        <View style={styles.settingsInner}>
+                            <View style={styles.settingsTopRow}>
+                                <View style={{ flex: 1, minWidth: 240 }}>
+                                    <Text style={styles.eyebrow}>REVERSE-ENGINEER REVENUE GOAL</Text>
+                                    <Text style={[isMobile ? TypeScale.pageTitleMobile : TypeScale.pageTitle, styles.heading]}>
+                                        What do you want to earn this season?
+                                    </Text>
+                                    <Text style={styles.subtext}>
+                                        Pick ~7 focus crops (3–12 allowed). We output only plant counts, spacing, and planting dates — the rest is up to you.
+                                    </Text>
+                                </View>
+
+                                <View style={styles.targetBox}>
+                                    <Text style={styles.fieldLabel}>Gross Target</Text>
+                                    <View style={[styles.currencyRow, targetFocused && styles.currencyRowFocused]}>
+                                        <Text style={styles.currencyPrefix}>$</Text>
+                                        <TextInput
+                                            style={styles.targetInput}
+                                            value={targetInput}
+                                            onChangeText={(txt) => setTargetInput(txt.replace(/[^0-9.,]/g, ''))}
+                                            onFocus={handleTargetFocus}
+                                            onBlur={handleTargetBlur}
+                                            keyboardType="numeric"
+                                            placeholder="30,000"
+                                            placeholderTextColor={Colors.textSecondary}
+                                            accessibilityLabel="Gross revenue target in dollars"
+                                        />
+                                    </View>
+                                    <View style={styles.presetRow}>
+                                        {TARGET_PRESETS.map(val => {
+                                            const active = Math.round(targetRevenueDollars) === val;
+                                            return (
+                                                <TouchableOpacity
+                                                    key={val}
+                                                    style={[styles.presetChip, active && styles.presetChipActive]}
+                                                    onPress={() => {
+                                                        const formatted = val.toLocaleString('en-US');
+                                                        setTargetInput(formatted);
+                                                        flushDraftNow({ ...latestDraftRef.current, targetRevenueDollars: val });
+                                                    }}
+                                                >
+                                                    <Text style={[styles.presetChipText, active && styles.presetChipTextActive]}>
+                                                        ${val / 1000}k
+                                                    </Text>
+                                                </TouchableOpacity>
+                                            );
+                                        })}
+                                    </View>
+                                </View>
                             </View>
-                            <View style={styles.targetBox}>
-                                <Text style={styles.fieldLabel}>Gross Target ($)</Text>
-                                <TextInput
-                                    style={styles.targetInput}
-                                    value={targetInput}
-                                    onChangeText={setTargetInput}
-                                    keyboardType="numeric"
-                                    placeholder="30000"
-                                    placeholderTextColor="rgba(45,79,30,0.35)"
-                                />
-                                <View style={styles.presetRow}>
-                                    {TARGET_PRESETS.map(val => {
-                                        const active = Math.round(targetRevenueDollars) === val;
-                                        return (
+
+                            {/* Channel, Assumptions & Growing Window */}
+                            <View style={styles.optionsRow}>
+                                <View style={styles.optionGroup}>
+                                    <Text style={styles.fieldLabel}>Channel</Text>
+                                    <View style={styles.segmented}>
+                                        {[
+                                            { id: 'farmers_market', label: 'Farmers Market' },
+                                            { id: 'wholesale', label: 'Wholesale' },
+                                        ].map(ch => (
                                             <TouchableOpacity
-                                                key={val}
-                                                style={[styles.presetChip, active && styles.presetChipActive]}
-                                                onPress={() => setTargetInput(String(val))}
+                                                key={ch.id}
+                                                style={[styles.segBtn, channel === ch.id && styles.segBtnActive]}
+                                                onPress={() => setChannel(ch.id)}
                                             >
-                                                <Text style={[styles.presetChipText, active && styles.presetChipTextActive]}>
-                                                    ${val / 1000}k
+                                                <Text style={[styles.segBtnText, channel === ch.id && styles.segBtnTextActive]}>
+                                                    {ch.label}
                                                 </Text>
+                                            </TouchableOpacity>
+                                        ))}
+                                    </View>
+                                </View>
+
+                                <View style={styles.optionGroup}>
+                                    <Text style={styles.fieldLabel}>Assumptions</Text>
+                                    <View style={styles.pillGroup}>
+                                        <TouchableOpacity
+                                            style={[styles.togglePill, isOrganic && styles.togglePillActive]}
+                                            onPress={() => setIsOrganic(v => !v)}
+                                        >
+                                            <Text style={[styles.togglePillText, isOrganic && styles.togglePillTextActive]}>
+                                                Organic
+                                            </Text>
+                                        </TouchableOpacity>
+                                        <TouchableOpacity
+                                            style={[styles.togglePill, conservativeMode && styles.togglePillWarn]}
+                                            onPress={() => setConservativeMode(v => !v)}
+                                        >
+                                            <Text style={[styles.togglePillText, conservativeMode && styles.togglePillTextActive]}>
+                                                Conservative (-20% yield)
+                                            </Text>
+                                        </TouchableOpacity>
+                                    </View>
+                                </View>
+
+                                <View style={styles.optionGroup}>
+                                    <Text style={styles.fieldLabel}>Growing Window</Text>
+                                    <View style={styles.pillGroup}>
+                                        {farmHasFrost && (
+                                            <TouchableOpacity
+                                                style={[styles.togglePill, windowMode === 'frost' && styles.togglePillActive]}
+                                                onPress={() => setWindowMode('frost')}
+                                            >
+                                                <Text style={[styles.togglePillText, windowMode === 'frost' && styles.togglePillTextActive]}>
+                                                    Farm Frost Dates
+                                                </Text>
+                                            </TouchableOpacity>
+                                        )}
+                                        <TouchableOpacity
+                                            style={[styles.togglePill, windowMode === 'custom' && styles.togglePillActive]}
+                                            onPress={() => setWindowMode('custom')}
+                                        >
+                                            <Text style={[styles.togglePillText, windowMode === 'custom' && styles.togglePillTextActive]}>
+                                                Custom Dates
+                                            </Text>
+                                        </TouchableOpacity>
+                                        <TouchableOpacity
+                                            style={[styles.togglePill, windowMode === 'relative' && styles.togglePillActive]}
+                                            onPress={() => setWindowMode('relative')}
+                                        >
+                                            <Text style={[styles.togglePillText, windowMode === 'relative' && styles.togglePillTextActive]}>
+                                                Relative Weeks
+                                            </Text>
+                                        </TouchableOpacity>
+                                    </View>
+                                    {windowMode === 'custom' && (
+                                        <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+                                            <TextInput
+                                                style={styles.dateInput}
+                                                value={customStart}
+                                                onChangeText={setCustomStart}
+                                                placeholder="YYYY-MM-DD start"
+                                                placeholderTextColor={Colors.textSecondary}
+                                            />
+                                            <TextInput
+                                                style={styles.dateInput}
+                                                value={customEnd}
+                                                onChangeText={setCustomEnd}
+                                                placeholder="YYYY-MM-DD end"
+                                                placeholderTextColor={Colors.textSecondary}
+                                            />
+                                        </View>
+                                    )}
+                                </View>
+                            </View>
+
+                            {/* Selected focus crop chips */}
+                            <View style={styles.selectedStrip}>
+                                <Text style={styles.selectedCount}>
+                                    {selectedCropIds.length} / 7 recommended · {MIN_CROPS}–{MAX_CROPS} allowed
+                                </Text>
+                                <View style={styles.chipWrap}>
+                                    {selectedCropIds.map(id => {
+                                        const c = cropMap.get(id);
+                                        if (!c) return null;
+                                        return (
+                                            <TouchableOpacity key={id} style={styles.selectedChip} onPress={() => toggleCrop(id)}>
+                                                <Text style={styles.selectedChipText}>{c.name}</Text>
+                                                <BotanicalIcon name="x" size={12} color={Colors.primaryGreen} />
                                             </TouchableOpacity>
                                         );
                                     })}
                                 </View>
                             </View>
                         </View>
-
-                        {/* Channel, Toggles & Optional Window */}
-                        <View style={styles.optionsRow}>
-                            <View style={styles.optionGroup}>
-                                <Text style={styles.fieldLabel}>Channel</Text>
-                                <View style={styles.segmented}>
-                                    {[
-                                        { id: 'farmers_market', label: 'Farmers Market' },
-                                        { id: 'wholesale', label: 'Wholesale' },
-                                    ].map(ch => (
-                                        <TouchableOpacity
-                                            key={ch.id}
-                                            style={[styles.segBtn, channel === ch.id && styles.segBtnActive]}
-                                            onPress={() => setChannel(ch.id)}
-                                        >
-                                            <Text style={[styles.segBtnText, channel === ch.id && styles.segBtnTextActive]}>
-                                                {ch.label}
-                                            </Text>
-                                        </TouchableOpacity>
-                                    ))}
-                                </View>
-                            </View>
-
-                            <View style={styles.optionGroup}>
-                                <Text style={styles.fieldLabel}>Assumptions</Text>
-                                <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-                                    <TouchableOpacity
-                                        style={[styles.togglePill, isOrganic && styles.togglePillActive]}
-                                        onPress={() => setIsOrganic(v => !v)}
-                                    >
-                                        <Text style={[styles.togglePillText, isOrganic && styles.togglePillTextActive]}>
-                                            🌿 Organic
-                                        </Text>
-                                    </TouchableOpacity>
-                                    <TouchableOpacity
-                                        style={[styles.togglePill, conservativeMode && styles.togglePillWarn]}
-                                        onPress={() => setConservativeMode(v => !v)}
-                                    >
-                                        <Text style={[styles.togglePillText, conservativeMode && styles.togglePillTextActive]}>
-                                            🛡️ Conservative (-20% yield)
-                                        </Text>
-                                    </TouchableOpacity>
-                                </View>
-                            </View>
-
-                            <View style={styles.optionGroup}>
-                                <Text style={styles.fieldLabel}>Growing Window</Text>
-                                <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
-                                    {farmHasFrost && (
-                                        <TouchableOpacity
-                                            style={[styles.togglePill, windowMode === 'frost' && styles.togglePillActive]}
-                                            onPress={() => setWindowMode('frost')}
-                                        >
-                                            <Text style={[styles.togglePillText, windowMode === 'frost' && styles.togglePillTextActive]}>
-                                                Farm Frost Dates
-                                            </Text>
-                                        </TouchableOpacity>
-                                    )}
-                                    <TouchableOpacity
-                                        style={[styles.togglePill, windowMode === 'custom' && styles.togglePillActive]}
-                                        onPress={() => setWindowMode('custom')}
-                                    >
-                                        <Text style={[styles.togglePillText, windowMode === 'custom' && styles.togglePillTextActive]}>
-                                            Custom Dates
-                                        </Text>
-                                    </TouchableOpacity>
-                                    <TouchableOpacity
-                                        style={[styles.togglePill, windowMode === 'relative' && styles.togglePillActive]}
-                                        onPress={() => setWindowMode('relative')}
-                                    >
-                                        <Text style={[styles.togglePillText, windowMode === 'relative' && styles.togglePillTextActive]}>
-                                            Relative Weeks
-                                        </Text>
-                                    </TouchableOpacity>
-                                </View>
-                                {windowMode === 'custom' && (
-                                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
-                                        <TextInput
-                                            style={styles.dateInput}
-                                            value={customStart}
-                                            onChangeText={setCustomStart}
-                                            placeholder="YYYY-MM-DD start"
-                                            placeholderTextColor="rgba(45,79,30,0.35)"
-                                        />
-                                        <TextInput
-                                            style={styles.dateInput}
-                                            value={customEnd}
-                                            onChangeText={setCustomEnd}
-                                            placeholder="YYYY-MM-DD end"
-                                            placeholderTextColor="rgba(45,79,30,0.35)"
-                                        />
-                                    </View>
-                                )}
-                            </View>
-                        </View>
-
-                        {/* Selected focus crop chips */}
-                        <View style={styles.selectedStrip}>
-                            <Text style={styles.selectedCount}>
-                                {selectedCropIds.length} / 7 recommended · {MIN_CROPS}–{MAX_CROPS} allowed
-                            </Text>
-                            <View style={styles.chipWrap}>
-                                {selectedCropIds.map(id => {
-                                    const c = cropMap.get(id);
-                                    if (!c) return null;
-                                    return (
-                                        <TouchableOpacity key={id} style={styles.selectedChip} onPress={() => toggleCrop(id)}>
-                                            <Text style={styles.selectedChipText}>{c.name} ×</Text>
-                                        </TouchableOpacity>
-                                    );
-                                })}
-                            </View>
-                        </View>
                     </View>
 
                     {/* Search & MVP Scope Note */}
-                    <View style={styles.searchRow}>
-                        <TextInput
-                            style={styles.searchInput}
-                            value={searchQuery}
-                            onChangeText={setSearchQuery}
-                            placeholder="Search validated crops (e.g. carrot, tomato, basil, lettuce)…"
-                            placeholderTextColor="rgba(45,79,30,0.4)"
-                        />
+                    <View style={styles.searchWrap}>
+                        <View style={styles.searchBox}>
+                            <BotanicalIcon name="search" size={16} color={Colors.textSecondary} />
+                            <TextInput
+                                style={styles.searchInput}
+                                value={searchQuery}
+                                onChangeText={setSearchQuery}
+                                placeholder="Search validated crops (e.g. carrot, tomato, basil, lettuce)…"
+                                placeholderTextColor={Colors.textSecondary}
+                            />
+                            {searchQuery.length > 0 && (
+                                <TouchableOpacity onPress={() => setSearchQuery('')} style={{ padding: 4 }}>
+                                    <BotanicalIcon name="x" size={15} color={Colors.textSecondary} />
+                                </TouchableOpacity>
+                            )}
+                        </View>
                         <Text style={styles.scopeNote}>
                             Showing revenue-validated food &amp; herb crops; cut flowers coming once stem economics are verified.
                         </Text>
                     </View>
 
-                    {/* Browser Body: CategorySidebar + SharedCropCard Grid */}
+                    {/* Browser Body: CategorySidebar + ResponsiveGrid */}
                     <View style={[styles.browserBody, isMobile && { flexDirection: 'column' }]}>
                         <CategorySidebar
                             activeLabel={activeFilter.label}
                             onFilterChange={setActiveFilter}
                             isMobile={isMobile}
                         />
-                        <View style={styles.gridWrap}>
-                            {filteredCrops.map(crop => (
-                                <SharedCropCard
-                                    key={crop.id}
-                                    crop={crop}
-                                    selected={selectedCropIds.includes(crop.id)}
-                                    onPress={() => toggleCrop(crop.id)}
-                                    cardWidth={cardWidth}
-                                    friendlyMode={false}
-                                />
-                            ))}
+                        <View style={styles.gridColumn}>
+                            <ResponsiveGrid
+                                items={filteredCrops}
+                                keyExtractor={(item) => item.id}
+                                minItemWidth={154}
+                                minColumns={2}
+                                maxColumns={5}
+                                gap={12}
+                                renderItem={(crop, cardWidth) => (
+                                    <SharedCropCard
+                                        crop={crop}
+                                        selected={selectedCropIds.includes(crop.id)}
+                                        onPress={() => toggleCrop(crop.id)}
+                                        cardWidth={cardWidth}
+                                        friendlyMode={false}
+                                    />
+                                )}
+                            />
                         </View>
                     </View>
                 </ScrollView>
@@ -512,9 +634,12 @@ export default function RevenuePlannerScreen({ navigation, route }) {
                 <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.planScroll}>
                     {/* Step 2 Header & Strategy Toggle */}
                     <View style={styles.planHeaderRow}>
-                        <TouchableOpacity style={styles.editBtn} onPress={() => setStep('select')}>
-                            <Text style={styles.editBtnText}>← Edit Crops</Text>
-                        </TouchableOpacity>
+                        <ActionButton
+                            label="Edit Crops"
+                            variant="secondary"
+                            icon="arrow-left"
+                            onPress={handleEditCrops}
+                        />
                         <View style={styles.strategyRow}>
                             {[
                                 { id: 'balanced', title: 'Balanced Mix', desc: 'Diversified target weighting' },
@@ -528,7 +653,7 @@ export default function RevenuePlannerScreen({ navigation, route }) {
                                     <Text style={[styles.strategyTitle, strategy === s.id && styles.strategyTitleActive]}>
                                         {s.title}
                                     </Text>
-                                    <Text style={[styles.strategyDesc, strategy === s.id && { color: 'rgba(245,245,220,0.85)' }]}>
+                                    <Text style={[styles.strategyDesc, strategy === s.id && styles.strategyDescActive]}>
                                         {s.desc}
                                     </Text>
                                 </TouchableOpacity>
@@ -536,7 +661,7 @@ export default function RevenuePlannerScreen({ navigation, route }) {
                         </View>
                     </View>
 
-                    {/* Estimate Summary Pill */}
+                    {/* Estimate Summary Note (single compact line — no unapproved KPI strip) */}
                     {planResult && (
                         <View style={styles.summaryPill}>
                             <Text style={styles.summaryMain}>
@@ -557,11 +682,11 @@ export default function RevenuePlannerScreen({ navigation, route }) {
                     {planResult?.warnings?.length > 0 && (
                         <View style={styles.warningBox}>
                             {planResult.warnings.map((w, i) => (
-                                <Text key={i} style={styles.warningText}>⚠️ {w}</Text>
+                                <Text key={i} style={styles.warningText}>• {w}</Text>
                             ))}
                             {planResult.excludedCrops?.map(ex => (
                                 <Text key={ex.cropId} style={styles.warningSub}>
-                                    • {ex.cropName || ex.cropId}: {ex.reason}
+                                    — {ex.cropName || ex.cropId}: {ex.reason}
                                 </Text>
                             ))}
                         </View>
@@ -569,7 +694,9 @@ export default function RevenuePlannerScreen({ navigation, route }) {
 
                     {/* PRIMARY OUTPUT TABLE — STRICTLY plant counts, spacing, planting dates */}
                     <View style={styles.tableCard}>
-                        <Text style={styles.tableTitle}>Your Planting &amp; Spacing Plan</Text>
+                        <Text style={[isMobile ? TypeScale.pageTitleMobile : TypeScale.pageTitle, styles.tableTitle]}>
+                            Your Planting &amp; Spacing Plan
+                        </Text>
                         <Text style={styles.tableSubtitle}>
                             {planResult?.isRelativeSchedule
                                 ? 'Relative planting weeks — set frost dates or custom dates in Edit Crops for exact calendar dates.'
@@ -577,17 +704,19 @@ export default function RevenuePlannerScreen({ navigation, route }) {
                         </Text>
 
                         {!planResult?.primaryPlan?.length ? (
-                            <Text style={{ color: Colors.mutedText, paddingVertical: 16 }}>
+                            <Text style={styles.emptyTableText}>
                                 No feasible crops in the selected window. Adjust your growing window or crop selection.
                             </Text>
                         ) : isMobile ? (
-                            <View style={{ gap: 10, marginTop: 10 }}>
+                            <View style={{ gap: 10, marginTop: 12 }}>
                                 {planResult.primaryPlan.map(item => (
                                     <View key={item.cropId} style={styles.mobilePlanCard}>
                                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-                                            {CROP_IMAGES[item.cropId] && (
-                                                <RNImage source={CROP_IMAGES[item.cropId]} style={styles.cropThumb} />
-                                            )}
+                                            <View style={styles.thumbWell}>
+                                                {CROP_IMAGES[item.cropId] && (
+                                                    <RNImage source={CROP_IMAGES[item.cropId]} style={styles.cropThumb} resizeMode="cover" />
+                                                )}
+                                            </View>
                                             <View style={{ flex: 1 }}>
                                                 <Text style={styles.cropName}>{item.cropName}</Text>
                                                 {item.variety ? <Text style={styles.cropVariety}>{item.variety}</Text> : null}
@@ -624,9 +753,11 @@ export default function RevenuePlannerScreen({ navigation, route }) {
                                 {planResult.primaryPlan.map((item, idx) => (
                                     <View key={item.cropId} style={[styles.tr, idx % 2 === 1 && styles.trAlt]}>
                                         <View style={{ flex: 2.2, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                                            {CROP_IMAGES[item.cropId] && (
-                                                <RNImage source={CROP_IMAGES[item.cropId]} style={styles.cropThumb} />
-                                            )}
+                                            <View style={styles.thumbWell}>
+                                                {CROP_IMAGES[item.cropId] && (
+                                                    <RNImage source={CROP_IMAGES[item.cropId]} style={styles.cropThumb} resizeMode="cover" />
+                                                )}
+                                            </View>
                                             <View style={{ flex: 1 }}>
                                                 <Text style={styles.cropName}>{item.cropName}</Text>
                                                 {item.variety ? <Text style={styles.cropVariety}>{item.variety}</Text> : null}
@@ -635,16 +766,16 @@ export default function RevenuePlannerScreen({ navigation, route }) {
                                         <Text style={[styles.td, styles.plantCountCell, { flex: 1, textAlign: 'right' }]}>
                                             {item.totalPlants.toLocaleString()}
                                         </Text>
-                                        <Text style={[styles.td, { flex: 0.9, textAlign: 'center' }]}>
+                                        <Text style={[styles.td, styles.tabularCell, { flex: 0.9, textAlign: 'center' }]}>
                                             {item.inRowSpacingIn}″
                                         </Text>
-                                        <Text style={[styles.td, { flex: 0.9, textAlign: 'center' }]}>
+                                        <Text style={[styles.td, styles.tabularCell, { flex: 0.9, textAlign: 'center' }]}>
                                             {item.rowSpacingIn}″
                                         </Text>
                                         <View style={{ flex: 2.6, gap: 2 }}>
                                             {item.plantingDates.map(w => (
                                                 <Text key={w.waveNumber} style={styles.waveText}>
-                                                    <Text style={{ fontWeight: '700' }}>W{w.waveNumber}:</Text> {w.plantDate || w.label}
+                                                    <Text style={{ fontFamily: FontFamily.sansBold }}>W{w.waveNumber}:</Text> {w.plantDate || w.label}
                                                     {w.indoorStartDate ? ` (indoors ${w.indoorStartDate})` : ''}
                                                     {` — ${w.plantsInWave.toLocaleString()} plants`}
                                                 </Text>
@@ -660,7 +791,11 @@ export default function RevenuePlannerScreen({ navigation, route }) {
                     <View style={styles.accordion}>
                         <TouchableOpacity style={styles.accordionHeader} onPress={() => setShowFineTune(v => !v)}>
                             <Text style={styles.accordionTitle}>Fine-Tune Mix &amp; Prices</Text>
-                            <Text style={styles.accordionChevron}>{showFineTune ? '▾' : '▸'}</Text>
+                            <BotanicalIcon
+                                name={showFineTune ? 'chevron-down' : 'chevron-right'}
+                                size={18}
+                                color={Colors.primaryGreen}
+                            />
                         </TouchableOpacity>
                         {showFineTune && planResult?.primaryPlan && (
                             <View style={styles.accordionBody}>
@@ -699,8 +834,13 @@ export default function RevenuePlannerScreen({ navigation, route }) {
                                                 <TouchableOpacity
                                                     style={[styles.lockBtn, isLocked && styles.lockBtnActive]}
                                                     onPress={() => handleToggleLock(item.cropId)}
+                                                    accessibilityLabel={isLocked ? 'Unlock crop weight' : 'Lock crop weight'}
                                                 >
-                                                    <Text style={{ fontSize: 12 }}>{isLocked ? '🔒' : '🔓'}</Text>
+                                                    <BotanicalIcon
+                                                        name={isLocked ? 'lock' : 'unlock'}
+                                                        size={13}
+                                                        color={isLocked ? Colors.warningText : Colors.textSecondary}
+                                                    />
                                                 </TouchableOpacity>
                                             </View>
 
@@ -712,7 +852,7 @@ export default function RevenuePlannerScreen({ navigation, route }) {
                                                     onChangeText={txt => handlePriceOverride(item.cropId, txt)}
                                                     placeholder={String(d.effectivePrice)}
                                                     keyboardType="numeric"
-                                                    placeholderTextColor="rgba(45,79,30,0.35)"
+                                                    placeholderTextColor={Colors.textSecondary}
                                                 />
                                             </View>
 
@@ -740,7 +880,11 @@ export default function RevenuePlannerScreen({ navigation, route }) {
                     <View style={styles.accordion}>
                         <TouchableOpacity style={styles.accordionHeader} onPress={() => setShowOptionalTools(v => !v)}>
                             <Text style={styles.accordionTitle}>Optional: Land, Seed &amp; Farm Designer Tools</Text>
-                            <Text style={styles.accordionChevron}>{showOptionalTools ? '▾' : '▸'}</Text>
+                            <BotanicalIcon
+                                name={showOptionalTools ? 'chevron-down' : 'chevron-right'}
+                                size={18}
+                                color={Colors.primaryGreen}
+                            />
                         </TouchableOpacity>
                         {showOptionalTools && planResult?.primaryPlan && (
                             <View style={styles.accordionBody}>
@@ -766,17 +910,25 @@ export default function RevenuePlannerScreen({ navigation, route }) {
                                         </View>
                                     );
                                 })}
-                                <TouchableOpacity style={styles.handoffBtn} onPress={handleSendToFarmDesigner}>
-                                    <Text style={styles.handoffBtnText}>Send Selected Crops to Farm Designer →</Text>
-                                </TouchableOpacity>
+                                <ActionButton
+                                    label="Send Selected Crops to Farm Designer"
+                                    variant="primary"
+                                    iconRight="arrow-right"
+                                    onPress={handleSendToFarmDesigner}
+                                    style={{ alignSelf: 'flex-start', marginTop: 8 }}
+                                />
                             </View>
                         )}
                     </View>
 
-                    {/* Primary Export Action */}
-                    <TouchableOpacity style={styles.exportPrimaryBtn} onPress={handleExportPdf}>
-                        <Text style={styles.exportPrimaryBtnText}>📄 Export Planting &amp; Spacing PDF</Text>
-                    </TouchableOpacity>
+                    <ActionButton
+                        label="Export Planting & Spacing PDF"
+                        variant="accent"
+                        icon="file-text"
+                        onPress={handleExportPdf}
+                        fullWidth
+                        style={{ marginTop: 4 }}
+                    />
                 </ScrollView>
             )}
 
@@ -788,13 +940,13 @@ export default function RevenuePlannerScreen({ navigation, route }) {
                             ? `Select at least ${MIN_CROPS} focus crops (${selectedCropIds.length}/${MIN_CROPS})`
                             : `${selectedCropIds.length} crops selected · Target $${Math.round(targetRevenueDollars).toLocaleString()}`}
                     </Text>
-                    <TouchableOpacity
-                        style={[styles.generateBtn, !canGenerate && styles.generateBtnDisabled]}
+                    <ActionButton
+                        label="Generate Planting Plan"
+                        variant="accent"
+                        iconRight="arrow-right"
                         disabled={!canGenerate}
-                        onPress={() => setStep('plan')}
-                    >
-                        <Text style={styles.generateBtnText}>Generate Planting Plan →</Text>
-                    </TouchableOpacity>
+                        onPress={handleGoToPlan}
+                    />
                 </View>
             )}
         </View>
@@ -802,193 +954,550 @@ export default function RevenuePlannerScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F5F2EB' },
+    container: { flex: 1, backgroundColor: Colors.canvas },
     navExportBtn: {
-        backgroundColor: 'rgba(255,255,255,0.2)',
-        paddingHorizontal: 12,
-        paddingVertical: 7,
-        borderRadius: Radius.md,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        backgroundColor: 'rgba(245,245,220,0.16)',
+        borderWidth: 1,
+        borderColor: 'rgba(245,245,220,0.25)',
+        paddingHorizontal: 11,
+        paddingVertical: 6,
+        borderRadius: Radius.full,
     },
-    navExportBtnText: { color: Colors.cream, fontWeight: '800', fontSize: 12 },
+    navExportBtnText: {
+        fontFamily: FontFamily.sansSemiBold,
+        color: Colors.cream,
+        fontSize: 12,
+    },
+    railBar: {
+        backgroundColor: Colors.surface,
+        borderBottomWidth: 1,
+        borderBottomColor: Colors.borderDecorative,
+        paddingHorizontal: Spacing.lg,
+        paddingVertical: Spacing.sm + 2,
+    },
+    railInner: {
+        width: '100%',
+        maxWidth: 1080,
+        alignSelf: 'center',
+    },
     banner: {
-        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-        paddingHorizontal: 16, paddingVertical: 8,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: Spacing.sm,
+        paddingHorizontal: Spacing.lg,
+        paddingVertical: 9,
     },
-    bannerWarn: { backgroundColor: '#FFF3E0' },
-    bannerSuccess: { backgroundColor: '#E8F5E9' },
-    bannerText: { fontSize: 12, fontWeight: '700', color: '#263238', flex: 1 },
-    bannerClose: { fontSize: 14, fontWeight: '800', color: '#5D5A52', paddingLeft: 10 },
+    bannerWarn: { backgroundColor: Colors.warningBg },
+    bannerSuccess: { backgroundColor: Colors.successBg },
+    bannerText: {
+        fontFamily: FontFamily.sansSemiBold,
+        fontSize: 12.5,
+        color: Colors.textPrimary,
+        flex: 1,
+    },
+    bannerCloseBtn: { padding: 4 },
 
     settingsBar: {
-        backgroundColor: '#FAF8F4',
+        backgroundColor: Colors.surface,
         borderBottomWidth: 1,
-        borderBottomColor: '#E4DFD2',
-        padding: Spacing.md,
-        gap: 12,
+        borderBottomColor: Colors.borderDecorative,
+        paddingHorizontal: Spacing.lg,
+        paddingVertical: Spacing.lg,
     },
-    settingsTopRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' },
-    eyebrow: { fontSize: 10, fontWeight: '800', letterSpacing: 1.8, color: Colors.burntOrange ?? '#BF360C', marginBottom: 4 },
-    heading: { fontSize: 22, fontWeight: '900', color: Colors.primaryGreen, marginBottom: 4 },
-    subtext: { fontSize: 12, color: Colors.mutedText, lineHeight: 17, maxWidth: 520 },
+    settingsInner: {
+        width: '100%',
+        maxWidth: 1160,
+        alignSelf: 'center',
+        gap: Spacing.md,
+    },
+    settingsTopRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: Spacing.lg,
+        alignItems: 'flex-start',
+    },
+    eyebrow: {
+        ...TypeScale.eyebrow,
+        color: Colors.accentText,
+        marginBottom: 4,
+    },
+    heading: {
+        color: Colors.primaryGreen,
+        marginBottom: 6,
+    },
+    subtext: {
+        ...TypeScale.body,
+        color: Colors.textSecondary,
+        maxWidth: 540,
+    },
     targetBox: {
-        backgroundColor: '#FFFFFF',
+        backgroundColor: Colors.inset,
         borderRadius: Radius.md,
         borderWidth: 1,
-        borderColor: '#DCD6C6',
-        padding: 10,
-        minWidth: 260,
+        borderColor: Colors.borderDecorative,
+        padding: Spacing.md,
+        minWidth: 272,
     },
-    fieldLabel: { fontSize: 10, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.7, color: '#5D6B57', marginBottom: 4 },
+    fieldLabel: {
+        ...TypeScale.eyebrow,
+        color: Colors.textSecondary,
+        marginBottom: 6,
+    },
+    currencyRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: Colors.surface,
+        borderWidth: 1.5,
+        borderColor: Colors.borderControl,
+        borderRadius: Radius.sm,
+        paddingHorizontal: 10,
+        marginBottom: 10,
+    },
+    currencyRowFocused: {
+        borderColor: Colors.primaryGreen,
+        backgroundColor: '#FFFFFF',
+    },
+    currencyPrefix: {
+        fontFamily: FontFamily.sansBold,
+        fontSize: 20,
+        color: Colors.textSecondary,
+        marginRight: 4,
+    },
     targetInput: {
-        fontSize: 22, fontWeight: '900', color: Colors.primaryGreen,
-        borderBottomWidth: 2, borderBottomColor: Colors.primaryGreen,
-        paddingVertical: 4, marginBottom: 8,
+        flex: 1,
+        fontFamily: FontFamily.sansBold,
+        fontSize: 22,
+        color: Colors.primaryGreen,
+        paddingVertical: 8,
+        fontVariant: ['tabular-nums'],
     },
     presetRow: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
-    presetChip: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, backgroundColor: '#EFECE4' },
-    presetChipActive: { backgroundColor: Colors.primaryGreen },
-    presetChipText: { fontSize: 11, fontWeight: '700', color: '#3E4D37' },
+    presetChip: {
+        paddingHorizontal: 9,
+        paddingVertical: 5,
+        borderRadius: Radius.sm,
+        backgroundColor: Colors.surface,
+        borderWidth: 1,
+        borderColor: Colors.borderDecorative,
+    },
+    presetChipActive: { backgroundColor: Colors.primaryGreen, borderColor: Colors.primaryGreen },
+    presetChipText: {
+        fontFamily: FontFamily.sansSemiBold,
+        fontSize: 12,
+        color: Colors.textPrimary,
+        fontVariant: ['tabular-nums'],
+    },
     presetChipTextActive: { color: Colors.cream },
 
-    optionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' },
-    optionGroup: { gap: 4 },
-    segmented: { flexDirection: 'row', borderRadius: 8, overflow: 'hidden', borderWidth: 1, borderColor: '#CFC8B6' },
-    segBtn: { paddingHorizontal: 12, paddingVertical: 6, backgroundColor: '#FFFFFF' },
+    optionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.lg, alignItems: 'flex-start' },
+    optionGroup: { gap: 2 },
+    pillGroup: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
+    segmented: {
+        flexDirection: 'row',
+        borderRadius: Radius.sm,
+        overflow: 'hidden',
+        borderWidth: 1,
+        borderColor: Colors.borderControl,
+    },
+    segBtn: { paddingHorizontal: 12, paddingVertical: 8, backgroundColor: Colors.surface },
     segBtnActive: { backgroundColor: Colors.primaryGreen },
-    segBtnText: { fontSize: 12, fontWeight: '700', color: '#3E4D37' },
+    segBtnText: {
+        fontFamily: FontFamily.sansSemiBold,
+        fontSize: 12.5,
+        color: Colors.textPrimary,
+    },
     segBtnTextActive: { color: Colors.cream },
     togglePill: {
-        paddingHorizontal: 10, paddingVertical: 6, borderRadius: 16,
-        borderWidth: 1, borderColor: '#CFC8B6', backgroundColor: '#FFFFFF',
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        borderRadius: Radius.full,
+        borderWidth: 1,
+        borderColor: Colors.borderControl,
+        backgroundColor: Colors.surface,
     },
     togglePillActive: { backgroundColor: Colors.primaryGreen, borderColor: Colors.primaryGreen },
-    togglePillWarn: { backgroundColor: '#6D4C41', borderColor: '#6D4C41' },
-    togglePillText: { fontSize: 11, fontWeight: '700', color: '#3E4D37' },
+    togglePillWarn: { backgroundColor: Colors.accentBg, borderColor: Colors.accentBg },
+    togglePillText: {
+        fontFamily: FontFamily.sansSemiBold,
+        fontSize: 12,
+        color: Colors.textPrimary,
+    },
     togglePillTextActive: { color: Colors.cream },
     dateInput: {
-        width: 140, borderWidth: 1, borderColor: '#CFC8B6', borderRadius: 6,
-        backgroundColor: '#FFFFFF', paddingHorizontal: 8, paddingVertical: 5, fontSize: 12,
+        width: 146,
+        borderWidth: 1,
+        borderColor: Colors.borderControl,
+        borderRadius: Radius.sm,
+        backgroundColor: Colors.surface,
+        paddingHorizontal: 10,
+        paddingVertical: 7,
+        fontFamily: FontFamily.sansRegular,
+        fontSize: 12.5,
+        color: Colors.textPrimary,
+        fontVariant: ['tabular-nums'],
     },
 
     selectedStrip: { gap: 6 },
-    selectedCount: { fontSize: 12, fontWeight: '800', color: Colors.primaryGreen },
-    chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-    selectedChip: { backgroundColor: '#E8F0E4', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 14 },
-    selectedChipText: { fontSize: 11, fontWeight: '700', color: Colors.primaryGreen },
-
-    searchRow: { paddingHorizontal: Spacing.md, paddingTop: 12, paddingBottom: 8, gap: 6 },
-    searchInput: {
-        backgroundColor: '#FFFFFF', borderRadius: Radius.md, borderWidth: 1, borderColor: '#DCD6C6',
-        paddingHorizontal: 12, paddingVertical: 9, fontSize: 13, color: Colors.darkText,
+    selectedCount: {
+        fontFamily: FontFamily.sansBold,
+        fontSize: 12.5,
+        color: Colors.primaryGreen,
+        fontVariant: ['tabular-nums'],
     },
-    scopeNote: { fontSize: 11, color: '#6E7568', fontStyle: 'italic' },
+    chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+    selectedChip: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        backgroundColor: Colors.selectedBg,
+        borderWidth: 1,
+        borderColor: Colors.selectedBorder,
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: Radius.full,
+    },
+    selectedChipText: {
+        fontFamily: FontFamily.sansSemiBold,
+        fontSize: 12,
+        color: Colors.primaryGreen,
+    },
 
-    browserBody: { flexDirection: 'row', paddingHorizontal: 12, gap: 12, alignItems: 'flex-start' },
-    gridWrap: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingBottom: 24 },
+    searchWrap: {
+        paddingHorizontal: Spacing.lg,
+        paddingTop: Spacing.md,
+        paddingBottom: Spacing.sm,
+        gap: 6,
+        width: '100%',
+        maxWidth: 1160,
+        alignSelf: 'center',
+    },
+    searchBox: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        backgroundColor: Colors.surface,
+        borderRadius: Radius.md,
+        borderWidth: 1.5,
+        borderColor: Colors.borderControl,
+        paddingHorizontal: 12,
+        ...Elevation.subtle,
+    },
+    searchInput: {
+        flex: 1,
+        paddingVertical: 10,
+        fontFamily: FontFamily.sansRegular,
+        fontSize: 14,
+        color: Colors.textPrimary,
+    },
+    scopeNote: {
+        ...TypeScale.meta,
+        color: Colors.textSecondary,
+        fontStyle: 'italic',
+    },
+
+    browserBody: {
+        flexDirection: 'row',
+        paddingHorizontal: Spacing.md,
+        gap: Spacing.md,
+        alignItems: 'flex-start',
+        width: '100%',
+        maxWidth: 1240,
+        alignSelf: 'center',
+    },
+    gridColumn: {
+        flex: 1,
+        width: '100%',
+        paddingBottom: 24,
+    },
 
     bottomBar: {
-        position: 'absolute', left: 0, right: 0, bottom: 0,
-        backgroundColor: '#1B3410', paddingHorizontal: Spacing.lg, paddingVertical: 14,
-        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10,
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        bottom: 0,
+        backgroundColor: Colors.deepForest,
+        borderTopWidth: 1,
+        borderTopColor: 'rgba(210,180,140,0.2)',
+        paddingHorizontal: Spacing.lg,
+        paddingVertical: 12,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        flexWrap: 'wrap',
+        gap: 10,
+        ...Elevation.lifted,
     },
-    bottomMeta: { color: 'rgba(245,245,220,0.88)', fontSize: 13, fontWeight: '700' },
-    generateBtn: { backgroundColor: Colors.burntOrange ?? '#BF360C', paddingHorizontal: 20, paddingVertical: 11, borderRadius: Radius.md },
-    generateBtnDisabled: { opacity: 0.45 },
-    generateBtnText: { color: '#FFFFFF', fontWeight: '900', fontSize: 14 },
+    bottomMeta: {
+        fontFamily: FontFamily.sansSemiBold,
+        color: Colors.cream,
+        fontSize: 13.5,
+        fontVariant: ['tabular-nums'],
+    },
 
     // Step 2
-    planScroll: { padding: Spacing.md, maxWidth: 1080, width: '100%', alignSelf: 'center', gap: 14, paddingBottom: 60 },
-    planHeaderRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, justifyContent: 'space-between' },
-    editBtn: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#CFC8B6', paddingHorizontal: 14, paddingVertical: 9, borderRadius: Radius.md },
-    editBtnText: { fontWeight: '800', fontSize: 13, color: Colors.primaryGreen },
+    planScroll: {
+        padding: Spacing.lg,
+        maxWidth: 1080,
+        width: '100%',
+        alignSelf: 'center',
+        gap: Spacing.md,
+        paddingBottom: 64,
+    },
+    planHeaderRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: 12,
+        justifyContent: 'space-between',
+    },
     strategyRow: { flexDirection: 'row', gap: 10, flexWrap: 'wrap' },
     strategyCard: {
-        backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#CFC8B6',
-        borderRadius: Radius.md, paddingHorizontal: 14, paddingVertical: 8,
+        backgroundColor: Colors.surface,
+        borderWidth: 1,
+        borderColor: Colors.borderControl,
+        borderRadius: Radius.md,
+        paddingHorizontal: 14,
+        paddingVertical: 9,
     },
     strategyCardActive: { backgroundColor: Colors.primaryGreen, borderColor: Colors.primaryGreen },
-    strategyTitle: { fontSize: 13, fontWeight: '800', color: Colors.primaryGreen },
+    strategyTitle: {
+        fontFamily: FontFamily.sansBold,
+        fontSize: 13.5,
+        color: Colors.primaryGreen,
+    },
     strategyTitleActive: { color: Colors.cream },
-    strategyDesc: { fontSize: 11, color: Colors.mutedText },
+    strategyDesc: {
+        fontFamily: FontFamily.sansRegular,
+        fontSize: 12,
+        color: Colors.textSecondary,
+    },
+    strategyDescActive: { color: Colors.textInverseMuted },
 
     summaryPill: {
-        backgroundColor: '#E8F0E4', borderRadius: Radius.md, padding: 12,
-        borderLeftWidth: 4, borderLeftColor: Colors.primaryGreen,
+        backgroundColor: Colors.selectedBg,
+        borderRadius: Radius.md,
+        padding: Spacing.md,
+        borderLeftWidth: 4,
+        borderLeftColor: Colors.primaryGreen,
     },
-    summaryMain: { fontSize: 13, fontWeight: '800', color: '#1B3410' },
-    summaryDisclaimer: { fontSize: 11, fontStyle: 'italic', color: '#4E5D47', marginTop: 3 },
+    summaryMain: {
+        fontFamily: FontFamily.sansBold,
+        fontSize: 13.5,
+        color: Colors.deepForest,
+        fontVariant: ['tabular-nums'],
+    },
+    summaryDisclaimer: {
+        fontFamily: FontFamily.sansMedium,
+        fontSize: 12,
+        color: Colors.textSecondary,
+        fontStyle: 'italic',
+        marginTop: 3,
+    },
 
     warningBox: {
-        backgroundColor: '#FFF8E1', borderWidth: 1, borderColor: '#F0D483',
-        borderRadius: Radius.md, padding: 10, gap: 3,
+        backgroundColor: Colors.warningBg,
+        borderWidth: 1,
+        borderColor: '#E6C27A',
+        borderRadius: Radius.md,
+        padding: Spacing.md,
+        gap: 4,
     },
-    warningText: { fontSize: 12, fontWeight: '700', color: '#6E5200' },
-    warningSub: { fontSize: 11, color: '#7A6218', paddingLeft: 8 },
+    warningText: { fontFamily: FontFamily.sansSemiBold, fontSize: 12.5, color: Colors.warningText },
+    warningSub: { fontFamily: FontFamily.sansRegular, fontSize: 12, color: Colors.warningText, paddingLeft: 10 },
 
-    tableCard: { backgroundColor: '#FFFFFF', borderRadius: 14, padding: 16, borderWidth: 1, borderColor: '#E4DFD2', ...Shadows.card },
-    tableTitle: { fontSize: 19, fontWeight: '900', color: Colors.primaryGreen },
-    tableSubtitle: { fontSize: 12, color: Colors.mutedText, marginTop: 2 },
-    tableWrap: { marginTop: 12, borderRadius: 8, overflow: 'hidden', borderWidth: 1, borderColor: '#E4DFD2' },
-    tableHead: { flexDirection: 'row', backgroundColor: Colors.primaryGreen, paddingVertical: 10, paddingHorizontal: 12, alignItems: 'center' },
-    th: { color: Colors.cream, fontSize: 11, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.4 },
-    tr: { flexDirection: 'row', paddingVertical: 10, paddingHorizontal: 12, alignItems: 'center', borderTopWidth: 1, borderTopColor: '#ECE7DC' },
-    trAlt: { backgroundColor: '#FAF8F3' },
-    td: { fontSize: 13, color: '#263238' },
-    plantCountCell: { fontSize: 15, fontWeight: '900', color: Colors.primaryGreen },
-    cropThumb: { width: 38, height: 38, borderRadius: 8, backgroundColor: '#EFECE4' },
-    cropName: { fontSize: 13, fontWeight: '800', color: '#1B3410' },
-    cropVariety: { fontSize: 11, color: '#6E7568' },
-    waveText: { fontSize: 11, color: '#2E3A2A', lineHeight: 16 },
-    microLabel: { fontSize: 11, color: '#6E7568' },
+    tableCard: {
+        backgroundColor: Colors.surface,
+        borderRadius: Radius.lg,
+        padding: Spacing.lg,
+        borderWidth: 1,
+        borderColor: Colors.borderDecorative,
+        ...Elevation.card,
+    },
+    tableTitle: { color: Colors.primaryGreen },
+    tableSubtitle: { ...TypeScale.meta, color: Colors.textSecondary, marginTop: 4 },
+    emptyTableText: { ...TypeScale.body, color: Colors.textSecondary, paddingVertical: 16 },
+    tableWrap: {
+        marginTop: Spacing.md,
+        borderRadius: Radius.md,
+        overflow: 'hidden',
+        borderWidth: 1,
+        borderColor: Colors.borderDecorative,
+    },
+    tableHead: {
+        flexDirection: 'row',
+        backgroundColor: Colors.primaryGreen,
+        paddingVertical: 11,
+        paddingHorizontal: 14,
+        alignItems: 'center',
+    },
+    th: {
+        fontFamily: FontFamily.sansBold,
+        color: Colors.cream,
+        fontSize: 11,
+        textTransform: 'uppercase',
+        letterSpacing: 0.6,
+    },
+    tr: {
+        flexDirection: 'row',
+        paddingVertical: 12,
+        paddingHorizontal: 14,
+        alignItems: 'center',
+        borderTopWidth: 1,
+        borderTopColor: Colors.borderDecorative,
+        backgroundColor: Colors.surface,
+    },
+    trAlt: { backgroundColor: Colors.canvas },
+    td: { fontFamily: FontFamily.sansMedium, fontSize: 13.5, color: Colors.textPrimary },
+    tabularCell: { fontVariant: ['tabular-nums'] },
+    plantCountCell: {
+        fontFamily: FontFamily.sansBold,
+        fontSize: 16,
+        color: Colors.primaryGreen,
+        fontVariant: ['tabular-nums'],
+    },
+    thumbWell: {
+        width: 42,
+        height: 42,
+        borderRadius: 8,
+        backgroundColor: '#F3EFE6',
+        borderWidth: 1,
+        borderColor: Colors.borderDecorative,
+        overflow: 'hidden',
+    },
+    cropThumb: { width: '100%', height: '100%' },
+    cropName: { fontFamily: FontFamily.sansBold, fontSize: 13.5, color: Colors.textPrimary },
+    cropVariety: { fontFamily: FontFamily.sansRegular, fontSize: 12, color: Colors.textSecondary },
+    waveText: {
+        fontFamily: FontFamily.sansRegular,
+        fontSize: 12.5,
+        color: Colors.textPrimary,
+        lineHeight: 18,
+        fontVariant: ['tabular-nums'],
+    },
+    microLabel: { fontFamily: FontFamily.sansMedium, fontSize: 12, color: Colors.textSecondary },
 
     mobilePlanCard: {
-        borderWidth: 1, borderColor: '#E4DFD2', borderRadius: 10,
-        padding: 12, backgroundColor: '#FAF8F3',
+        borderWidth: 1,
+        borderColor: Colors.borderDecorative,
+        borderRadius: Radius.md,
+        padding: Spacing.md,
+        backgroundColor: Colors.canvas,
     },
-    plantCountLg: { fontSize: 20, fontWeight: '900', color: Colors.primaryGreen },
-    spacingMeta: { fontSize: 12, fontWeight: '700', color: '#3E4D37' },
+    plantCountLg: {
+        fontFamily: FontFamily.sansBold,
+        fontSize: 21,
+        color: Colors.primaryGreen,
+        fontVariant: ['tabular-nums'],
+    },
+    spacingMeta: {
+        fontFamily: FontFamily.sansSemiBold,
+        fontSize: 12.5,
+        color: Colors.textPrimary,
+        fontVariant: ['tabular-nums'],
+    },
 
-    accordion: { backgroundColor: '#FFFFFF', borderRadius: 12, borderWidth: 1, borderColor: '#E4DFD2', overflow: 'hidden' },
-    accordionHeader: {
-        flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-        paddingHorizontal: 16, paddingVertical: 13, backgroundColor: '#FAF8F4',
+    accordion: {
+        backgroundColor: Colors.surface,
+        borderRadius: Radius.md,
+        borderWidth: 1,
+        borderColor: Colors.borderDecorative,
+        overflow: 'hidden',
     },
-    accordionTitle: { fontSize: 14, fontWeight: '800', color: Colors.primaryGreen },
-    accordionChevron: { fontSize: 15, color: Colors.primaryGreen, fontWeight: '800' },
-    accordionBody: { padding: 14, gap: 10, borderTopWidth: 1, borderTopColor: '#ECE7DC' },
+    accordionHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingHorizontal: Spacing.md,
+        paddingVertical: 14,
+        backgroundColor: Colors.inset,
+    },
+    accordionTitle: {
+        fontFamily: FontFamily.sansBold,
+        fontSize: 14.5,
+        color: Colors.primaryGreen,
+    },
+    accordionBody: {
+        padding: Spacing.md,
+        gap: 10,
+        borderTopWidth: 1,
+        borderTopColor: Colors.borderDecorative,
+    },
 
     tuneRow: {
-        flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10,
-        paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#F0ECE2',
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: 10,
+        paddingVertical: 9,
+        borderBottomWidth: 1,
+        borderBottomColor: Colors.borderDecorative,
     },
     srcBadge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
-    srcBadgeText: { fontSize: 9, fontWeight: '800' },
-    stepBtn: { backgroundColor: '#EFECE4', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 6 },
-    stepBtnText: { fontSize: 11, fontWeight: '800', color: '#2E3A2A' },
-    pctText: { width: 38, textAlign: 'center', fontSize: 12, fontWeight: '800', color: Colors.primaryGreen },
-    lockBtn: { padding: 5, borderRadius: 6, backgroundColor: '#EFECE4' },
-    lockBtnActive: { backgroundColor: '#FFE082' },
-    overrideInput: {
-        width: 72, borderWidth: 1, borderColor: '#CFC8B6', borderRadius: 6,
-        paddingHorizontal: 7, paddingVertical: 4, fontSize: 12, backgroundColor: '#FFFFFF',
+    srcBadgeText: { fontFamily: FontFamily.sansBold, fontSize: 10 },
+    stepBtn: {
+        backgroundColor: Colors.inset,
+        borderWidth: 1,
+        borderColor: Colors.borderDecorative,
+        paddingHorizontal: 9,
+        paddingVertical: 5,
+        borderRadius: 6,
     },
-    smallOutlineBtn: { borderWidth: 1, borderColor: '#CFC8B6', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6 },
-    smallOutlineBtnText: { fontSize: 11, fontWeight: '700', color: Colors.primaryGreen },
+    stepBtnText: { fontFamily: FontFamily.sansBold, fontSize: 11.5, color: Colors.textPrimary },
+    pctText: {
+        width: 40,
+        textAlign: 'center',
+        fontFamily: FontFamily.sansBold,
+        fontSize: 12.5,
+        color: Colors.primaryGreen,
+        fontVariant: ['tabular-nums'],
+    },
+    lockBtn: {
+        padding: 6,
+        borderRadius: 6,
+        backgroundColor: Colors.inset,
+        borderWidth: 1,
+        borderColor: Colors.borderDecorative,
+    },
+    lockBtnActive: { backgroundColor: Colors.warningBg, borderColor: '#E6C27A' },
+    overrideInput: {
+        width: 76,
+        borderWidth: 1,
+        borderColor: Colors.borderControl,
+        borderRadius: 6,
+        paddingHorizontal: 8,
+        paddingVertical: 5,
+        fontFamily: FontFamily.sansMedium,
+        fontSize: 12.5,
+        backgroundColor: Colors.surface,
+        color: Colors.textPrimary,
+        fontVariant: ['tabular-nums'],
+    },
+    smallOutlineBtn: {
+        borderWidth: 1,
+        borderColor: Colors.borderControl,
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+        borderRadius: 6,
+        backgroundColor: Colors.surface,
+    },
+    smallOutlineBtnText: { fontFamily: FontFamily.sansSemiBold, fontSize: 12, color: Colors.primaryGreen },
 
     optRow: {
-        flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8,
-        paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: '#F0ECE2',
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: 8,
+        paddingVertical: 7,
+        borderBottomWidth: 1,
+        borderBottomColor: Colors.borderDecorative,
     },
-    optStat: { fontSize: 11, color: '#3E4D37' },
-    handoffBtn: {
-        marginTop: 10, backgroundColor: Colors.primaryGreen,
-        paddingVertical: 11, paddingHorizontal: 18, borderRadius: Radius.md, alignSelf: 'flex-start',
+    optStat: {
+        fontFamily: FontFamily.sansMedium,
+        fontSize: 12,
+        color: Colors.textPrimary,
+        fontVariant: ['tabular-nums'],
     },
-    handoffBtnText: { color: Colors.cream, fontWeight: '800', fontSize: 13 },
-
-    exportPrimaryBtn: {
-        backgroundColor: Colors.burntOrange ?? '#BF360C',
-        paddingVertical: 14, borderRadius: Radius.md, alignItems: 'center', marginTop: 4,
-    },
-    exportPrimaryBtnText: { color: '#FFFFFF', fontWeight: '900', fontSize: 15 },
 });

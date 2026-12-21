@@ -4,69 +4,72 @@ import {
     Text,
     StyleSheet,
     TouchableOpacity,
-    Dimensions,
     Animated,
     ImageBackground,
     TextInput,
     ScrollView,
-    KeyboardAvoidingView,
     ActivityIndicator,
     Platform,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from '../components/LinearGradient';
-import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
+import {
+    Colors,
+    DURATION,
+    Elevation,
+    FontFamily,
+    Radius,
+    Spacing,
+    TypeScale,
+    animateTiming,
+    useReducedMotion,
+} from '../theme';
 import { fetchFarmProfile } from '../services/climateService';
 import { createFarmPlan as createDbFarmPlan } from '../services/database';
-import { saveFarmProfile, savePlanId, clearAllFarmData, createFarmPlan as createLocalPlan } from '../services/persistence';
-import HomeLogoButton from '../components/HomeLogoButton';
-
-const { width, height } = Dimensions.get('window');
-
-
+import { saveFarmProfile, savePlanId, createFarmPlan as createLocalPlan } from '../services/persistence';
+import { ActionButton, BotanicalIcon, SurfaceCard } from '../components/ui';
 
 // ─── Site Profile Card ────────────────────────────────────────────────────────
 const SiteProfileCard = ({ profile, visible }) => {
-    const slideAnim = useRef(new Animated.Value(30)).current;
-    const fadeAnim = useRef(new Animated.Value(0)).current;
+    const reducedMotion = useReducedMotion();
+    const slideAnim = useRef(new Animated.Value(reducedMotion ? 0 : 12)).current;
+    const fadeAnim = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
 
     useEffect(() => {
         if (visible) {
-            Animated.parallel([
-                Animated.timing(fadeAnim, { toValue: 1, duration: 500, useNativeDriver: true }),
-                Animated.spring(slideAnim, { toValue: 0, tension: 50, friction: 9, useNativeDriver: true }),
-            ]).start();
+            animateTiming(fadeAnim, { toValue: 1, duration: DURATION.modal }, reducedMotion);
+            animateTiming(slideAnim, { toValue: 0, duration: DURATION.modal }, reducedMotion);
         } else {
-            Animated.timing(fadeAnim, { toValue: 0, duration: 200, useNativeDriver: true }).start();
+            animateTiming(fadeAnim, { toValue: 0, duration: DURATION.press }, reducedMotion);
         }
-    }, [visible]);
+    }, [visible, reducedMotion, fadeAnim, slideAnim]);
 
     const rows = [
-        { label: 'USDA Zone',       value: profile.usdaZone ? `Zone ${profile.usdaZone.toUpperCase()}` : '--', icon: '🌡️' },
-        { label: 'Last Frost',      value: profile.lastFrostDate  ? formatDate(profile.lastFrostDate)  : '--', icon: '❄️' },
-        { label: 'First Frost',     value: profile.firstFrostDate ? formatDate(profile.firstFrostDate) : '--', icon: '🍂' },
-        { label: 'Frost-Free Days', value: profile.frostFreeDays ? `${profile.frostFreeDays} days` : '--', icon: '☀️' },
-        { label: 'Soil Type',       value: (profile.soilType && profile.soilType !== 'Unknown') ? profile.soilType : '--', icon: '🌱' },
-        { label: 'Elevation',       value: profile.elevationFt ? `${profile.elevationFt} ft` : '--', icon: '⛰️' },
+        { label: 'USDA Zone',       value: profile.usdaZone ? `Zone ${profile.usdaZone.toUpperCase()}` : '--', icon: 'thermometer' },
+        { label: 'Last Frost',      value: profile.lastFrostDate  ? formatDate(profile.lastFrostDate)  : '--', icon: 'cloud-snow' },
+        { label: 'First Frost',     value: profile.firstFrostDate ? formatDate(profile.firstFrostDate) : '--', icon: 'wind' },
+        { label: 'Frost-Free Days', value: profile.frostFreeDays ? `${profile.frostFreeDays} days` : '--', icon: 'sun' },
+        { label: 'Soil Type',       value: (profile.soilType && profile.soilType !== 'Unknown') ? profile.soilType : '--', icon: 'layers' },
+        { label: 'Elevation',       value: profile.elevationFt ? `${profile.elevationFt} ft` : '--', icon: 'compass' },
     ];
 
     return (
         <Animated.View
             style={[
                 styles.profileCard,
-                Shadows.card,
                 { opacity: fadeAnim, transform: [{ translateY: slideAnim }] },
             ]}
         >
             <View style={styles.profileCardHeader}>
-                <View style={styles.profilePulse} />
+                <BotanicalIcon name="map-pin" size={16} color={Colors.warmTan} />
                 <Text style={styles.profileCardTitle}>Site Profile</Text>
                 <Text style={styles.profileCardSubtitle} numberOfLines={1}>{profile.address ?? ''}</Text>
             </View>
 
             {rows.map((row, i) => (
-                <View key={i} style={[styles.profileRow, i < rows.length - 1 && styles.profileRowBorder]}>
+                <View key={row.label} style={[styles.profileRow, i < rows.length - 1 && styles.profileRowBorder]}>
                     <View style={styles.profileRowLeft}>
-                        <Text style={styles.profileIcon}>{row.icon}</Text>
+                        <BotanicalIcon name={row.icon} size={15} color={Colors.textSecondary} />
                         <Text style={styles.profileLabel}>{row.label}</Text>
                     </View>
                     <Text style={styles.profileValue}>{row.value}</Text>
@@ -76,25 +79,25 @@ const SiteProfileCard = ({ profile, visible }) => {
     );
 };
 
-// ─── Helpers ─────────────────────────────────────────────────────────────────
 function formatDate(dateStr) {
     if (!dateStr) return '--';
     const d = new Date(`${dateStr}T00:00:00`);
     return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
 }
 
-// ─── Main Screen ─────────────────────────────────────────────────────────────
 export default function LocationScreen({ navigation }) {
+    const insets = useSafeAreaInsets();
+    const reducedMotion = useReducedMotion();
     const [address, setAddress] = useState('');
     const [farmProfile, setFarmProfile] = useState(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
     const [inputFocused, setInputFocused] = useState(false);
-    const fadeAnim = useRef(new Animated.Value(0)).current;
+    const fadeAnim = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
 
     useEffect(() => {
-        Animated.timing(fadeAnim, { toValue: 1, duration: 800, useNativeDriver: true }).start();
-    }, []);
+        animateTiming(fadeAnim, { toValue: 1, duration: DURATION.screen }, reducedMotion);
+    }, [reducedMotion, fadeAnim]);
 
     const handleAnalyze = async () => {
         if (address.trim().length < 3) return;
@@ -124,10 +127,8 @@ export default function LocationScreen({ navigation }) {
     };
 
     const handleContinue = async () => {
-        // Persist the new farmProfile for web refresh recovery
         saveFarmProfile(farmProfile._raw);
 
-        // Derive a friendly plan name from the address/city
         const cityName = farmProfile.address?.split(',')[0]?.trim() ?? 'My Farm';
         const planName = `${cityName} Farm Plan`;
 
@@ -160,57 +161,59 @@ export default function LocationScreen({ navigation }) {
 
     return (
         <View style={styles.rootContainer}>
-            {/* Solid deep green background */}
-            <View style={StyleSheet.absoluteFillObject} />
-
-            {/* Scrollable content */}
             <ScrollView
-                contentContainerStyle={styles.scrollContent}
+                contentContainerStyle={[
+                    styles.scrollContent,
+                    {
+                        paddingTop: Math.max(24, insets.top + 16),
+                        paddingBottom: Math.max(40, insets.bottom + 24),
+                    },
+                ]}
                 keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}
                 style={styles.scrollView}
                 bounces
             >
                 <Animated.View style={[styles.content, { opacity: fadeAnim }]}>
-                    {/* Back arrow */}
-                    <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-                        <Text style={styles.backArrow}>‹</Text>
+                    <TouchableOpacity
+                        style={styles.backBtn}
+                        onPress={() => navigation.goBack()}
+                        accessibilityRole="button"
+                        accessibilityLabel="Go back"
+                    >
+                        <BotanicalIcon name="chevron-left" size={20} color={Colors.primaryGreen} />
                         <Text style={styles.backText}>Back</Text>
                     </TouchableOpacity>
 
-                    {/* Centered card */}
-                    <View style={styles.card}>
-                        {/* Farm image — shrunk, brown border */}
+                    <SurfaceCard variant="surface" padded={false} style={styles.card}>
                         <View style={styles.imageFrame}>
                             <ImageBackground
                                 source={require('../../assets/market-farm-hero.png')}
                                 style={styles.heroImage}
                                 resizeMode="cover"
-                                imageStyle={{ borderRadius: 10 }}
+                                imageStyle={{ borderRadius: Radius.md - 3 }}
                             >
-                                {/* Subtle gradient tint at bottom */}
                                 <LinearGradient
-                                    colors={['transparent', 'rgba(30,55,20,0.45)']}
+                                    colors={['transparent', 'rgba(26,46,15,0.48)']}
                                     style={StyleSheet.absoluteFillObject}
                                 />
                             </ImageBackground>
                         </View>
 
-                        {/* Heading */}
                         <View style={styles.headingBlock}>
+                            <Text style={styles.stepLabel}>SITE SETUP</Text>
                             <Text style={styles.heading}>Where is your farm?</Text>
                             <Text style={styles.subheading}>
                                 We'll pull your local climate data to build an accurate growing calendar.
                             </Text>
                         </View>
 
-                        {/* Address Input */}
-                        <View style={[styles.inputWrapper, inputFocused && styles.inputWrapperFocused, Shadows.card]}>
-                            <Text style={styles.inputIcon}>📍</Text>
+                        <View style={[styles.inputWrapper, inputFocused && styles.inputWrapperFocused]}>
+                            <BotanicalIcon name="map-pin" size={18} color={inputFocused ? Colors.primaryGreen : Colors.textSecondary} />
                             <TextInput
                                 style={styles.input}
                                 placeholder="Enter farm address or zip code"
-                                placeholderTextColor={Colors.mutedText}
+                                placeholderTextColor={Colors.textSecondary}
                                 value={address}
                                 onChangeText={(t) => { setAddress(t); setFarmProfile(null); setError(null); }}
                                 onFocus={() => setInputFocused(true)}
@@ -221,10 +224,16 @@ export default function LocationScreen({ navigation }) {
                             />
                         </View>
 
-                        {address.length > 3 && !farmProfile && !loading && (
-                            <TouchableOpacity style={styles.analyzeBtn} onPress={handleAnalyze}>
-                                <Text style={styles.analyzeBtnText}>Analyze Location →</Text>
-                            </TouchableOpacity>
+                        {address.trim().length >= 3 && !farmProfile && !loading && (
+                            <View style={styles.actionRow}>
+                                <ActionButton
+                                    label="Analyze Location"
+                                    variant="primary"
+                                    iconRight="arrow-right"
+                                    onPress={handleAnalyze}
+                                    fullWidth
+                                />
+                            </View>
                         )}
 
                         {loading && (
@@ -236,34 +245,36 @@ export default function LocationScreen({ navigation }) {
 
                         {error && (
                             <View style={styles.errorCard}>
+                                <BotanicalIcon name="alert-circle" size={16} color={Colors.dangerText} />
                                 <Text style={styles.errorText}>{error}</Text>
                             </View>
                         )}
 
-                        {/* Site profile card — shown BEFORE continue so user can verify data */}
                         {farmProfile && <SiteProfileCard profile={farmProfile} visible={!!farmProfile} />}
 
                         {farmProfile && (
-                            <TouchableOpacity
-                                style={[styles.continueBtn, Shadows.button]}
-                                onPress={handleContinue}
-                            >
-                                <Text style={styles.continueBtnText}>Continue →</Text>
-                            </TouchableOpacity>
+                            <View style={styles.actionRow}>
+                                <ActionButton
+                                    label="Continue to Farm Designer"
+                                    variant="accent"
+                                    iconRight="arrow-right"
+                                    onPress={handleContinue}
+                                    fullWidth
+                                />
+                            </View>
                         )}
-                    </View>
+                    </SurfaceCard>
                 </Animated.View>
             </ScrollView>
         </View>
     );
 }
 
-// ─── Styles ───────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
     rootContainer: {
         flex: 1,
         width: '100%',
-        backgroundColor: '#2D4F1E', // deep farm green
+        backgroundColor: Colors.canvas,
         ...Platform.select({ web: { height: '100dvh' } }),
     },
     scrollView: {
@@ -273,233 +284,178 @@ const styles = StyleSheet.create({
     scrollContent: {
         flexGrow: 1,
         alignItems: 'center',
-        paddingVertical: 32,
-        paddingHorizontal: 16,
+        paddingHorizontal: Spacing.md,
     },
     content: {
         width: '100%',
-        maxWidth: 540,
-        gap: Spacing.lg,
+        maxWidth: 560,
+        gap: Spacing.md,
+    },
+    backBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        alignSelf: 'flex-start',
+        gap: 4,
+        minHeight: 40,
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+        borderRadius: Radius.full,
+        backgroundColor: Colors.surface,
+        borderWidth: 1,
+        borderColor: Colors.borderDecorative,
+    },
+    backText: {
+        fontFamily: FontFamily.sansSemiBold,
+        fontSize: 14,
+        color: Colors.primaryGreen,
     },
 
-    // Main card
     card: {
-        backgroundColor: '#fff',
-        borderRadius: 20,
         overflow: 'hidden',
         gap: Spacing.md,
         paddingBottom: Spacing.lg,
-        ...Shadows.card,
+        ...Elevation.lifted,
     },
-
-    // Hero image with brown border frame
     imageFrame: {
         margin: 14,
-        borderRadius: 12,
-        borderWidth: 4,
-        borderColor: '#7B4F2E', // warm brown
+        marginBottom: 0,
+        borderRadius: Radius.md,
+        borderWidth: 1,
+        borderColor: Colors.borderDecorative,
         overflow: 'hidden',
     },
     heroImage: {
         width: '100%',
-        height: 200,
+        height: 196,
     },
-
-    // Heading — padded inside card
     headingBlock: {
-        gap: Spacing.sm,
+        gap: 6,
         paddingHorizontal: Spacing.lg,
     },
-
-    stickyFooter: {
-        position: 'absolute',
-        bottom: 0,
-        left: 0,
-        right: 0,
-        paddingHorizontal: Spacing.lg,
-        paddingBottom: Platform.OS === 'ios' ? 34 : 20,
-        paddingTop: 12,
-        backgroundColor: 'rgba(245,241,232,0.92)',
-        borderTopWidth: 1,
-        borderTopColor: 'rgba(45,79,30,0.08)',
-        ...Platform.select({ web: { backdropFilter: 'blur(8px)' } }),
-    },
-
-    // ── Nav ───────────────────────────────────────────────────────────────────
-    backBtn: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 4,
-        marginBottom: 4,
-    },
-    backArrow: {
-        fontSize: 28,
-        color: Colors.cream,
-        lineHeight: 30,
-    },
-    backText: {
-        fontSize: Typography.base,
-        color: Colors.cream,
-        fontWeight: Typography.medium,
-    },
-
-    // ── Heading ───────────────────────────────────────────────────────────────
     stepLabel: {
-        fontSize: Typography.xs,
-        fontWeight: Typography.bold,
-        color: Colors.burntOrange,
-        letterSpacing: 2,
+        ...TypeScale.eyebrow,
+        color: Colors.accentText,
     },
     heading: {
-        fontSize: Typography.xl,
-        fontWeight: Typography.bold,
+        ...TypeScale.pageTitle,
         color: Colors.primaryGreen,
-        lineHeight: 30,
     },
     subheading: {
-        fontSize: Typography.sm,
-        color: Colors.mutedText,
-        lineHeight: 19,
+        ...TypeScale.body,
+        color: Colors.textSecondary,
     },
 
-    // ── Input ─────────────────────────────────────────────────────────────────
     inputWrapper: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#F5F5F0',
+        backgroundColor: Colors.surface,
         borderRadius: Radius.md,
-        borderWidth: 2,
-        borderColor: 'transparent',
+        borderWidth: 1.5,
+        borderColor: Colors.borderControl,
         paddingHorizontal: Spacing.md,
-        paddingVertical: 6,
         gap: Spacing.sm,
         marginHorizontal: Spacing.lg,
     },
     inputWrapperFocused: {
         borderColor: Colors.primaryGreen,
+        backgroundColor: '#FFFFFF',
     },
-    inputIcon: { fontSize: 18 },
     input: {
         flex: 1,
-        fontSize: Typography.md,
-        color: Colors.darkText,
-        paddingVertical: 12,
+        fontFamily: FontFamily.sansRegular,
+        fontSize: 15,
+        color: Colors.textPrimary,
+        paddingVertical: 13,
     },
-
-    // ── Analyze btn ───────────────────────────────────────────────────────────
-    analyzeBtn: {
-        alignSelf: 'flex-end',
-        backgroundColor: Colors.primaryGreen,
-        paddingVertical: 10,
+    actionRow: {
         paddingHorizontal: Spacing.lg,
-        borderRadius: Radius.full,
-        marginHorizontal: Spacing.lg,
-    },
-    analyzeBtnText: {
-        color: Colors.cream,
-        fontWeight: Typography.bold,
-        fontSize: Typography.sm,
-        letterSpacing: 1,
     },
 
-    // ── Profile Card ──────────────────────────────────────────────────────────
     profileCard: {
-        backgroundColor: Colors.cardBg,
-        borderRadius: Radius.lg,
+        backgroundColor: Colors.inset,
+        borderRadius: Radius.md,
         overflow: 'hidden',
         borderWidth: 1,
-        borderColor: 'rgba(45,79,30,0.15)',
+        borderColor: Colors.borderDecorative,
         marginHorizontal: Spacing.lg,
     },
     profileCardHeader: {
         backgroundColor: Colors.primaryGreen,
-        padding: Spacing.md,
+        paddingVertical: 12,
+        paddingHorizontal: Spacing.md,
         flexDirection: 'row',
         alignItems: 'center',
         gap: Spacing.sm,
     },
-    profilePulse: {
-        width: 8,
-        height: 8,
-        borderRadius: 4,
-        backgroundColor: '#7DFF6B',
-    },
     profileCardTitle: {
+        fontFamily: FontFamily.sansBold,
+        fontSize: 14,
         color: Colors.cream,
-        fontSize: Typography.md,
-        fontWeight: Typography.bold,
-        letterSpacing: 1,
+        letterSpacing: 0.4,
     },
     profileCardSubtitle: {
+        fontFamily: FontFamily.sansMedium,
+        fontSize: 12,
         color: Colors.warmTan,
-        fontSize: Typography.sm,
         marginLeft: 'auto',
+        flexShrink: 1,
     },
     profileRow: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        padding: Spacing.md,
+        paddingVertical: 11,
+        paddingHorizontal: Spacing.md,
     },
     profileRowBorder: {
         borderBottomWidth: 1,
-        borderBottomColor: 'rgba(45,79,30,0.08)',
+        borderBottomColor: Colors.borderDecorative,
     },
     profileRowLeft: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: Spacing.sm,
     },
-    profileIcon: { fontSize: 16 },
     profileLabel: {
-        fontSize: Typography.sm,
-        color: Colors.mutedText,
+        fontFamily: FontFamily.sansMedium,
+        fontSize: 13.5,
+        color: Colors.textSecondary,
     },
     profileValue: {
-        fontSize: Typography.sm,
-        fontWeight: Typography.semiBold,
+        fontFamily: FontFamily.sansSemiBold,
+        fontSize: 13.5,
         color: Colors.primaryGreen,
+        fontVariant: ['tabular-nums'],
     },
 
-    // ── Loading / Error ───────────────────────────────────────────────────────
     loadingRow: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: Spacing.sm,
-        paddingVertical: Spacing.sm,
+        paddingVertical: Spacing.xs,
         marginHorizontal: Spacing.lg,
     },
     loadingText: {
-        fontSize: Typography.sm,
+        fontFamily: FontFamily.sansMedium,
+        fontSize: 13.5,
         color: Colors.primaryGreen,
-        fontStyle: 'italic',
     },
     errorCard: {
-        backgroundColor: 'rgba(204,85,0,0.1)',
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: Spacing.sm,
+        backgroundColor: Colors.dangerBg,
         borderRadius: Radius.sm,
         padding: Spacing.md,
         borderWidth: 1,
-        borderColor: Colors.burntOrange,
+        borderColor: Colors.dangerText,
         marginHorizontal: Spacing.lg,
     },
     errorText: {
-        fontSize: Typography.sm,
-        color: Colors.burntOrange,
+        flex: 1,
+        fontFamily: FontFamily.sansMedium,
+        fontSize: 13,
+        color: Colors.dangerText,
         lineHeight: 18,
-    },
-
-    // ── Continue ──────────────────────────────────────────────────────────────
-    continueBtn: {
-        backgroundColor: Colors.primaryGreen,
-        paddingVertical: 18,
-        borderRadius: Radius.md,
-        alignItems: 'center',
-        marginHorizontal: Spacing.lg,
-    },
-    continueBtnText: {
-        color: Colors.cream,
-        fontSize: Typography.md,
-        fontWeight: Typography.bold,
-        letterSpacing: 2,
     },
 });

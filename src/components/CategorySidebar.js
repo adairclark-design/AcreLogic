@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform, ScrollView, Image as RNImage } from 'react-native';
-import { Colors, Typography, Spacing, Radius } from '../theme';
+import { Colors, FontFamily, Radius, Spacing, TypeScale } from '../theme';
 import { MEGA_CATEGORIES } from './MegaMenuBar';
 import CATEGORY_IMAGES from '../data/categoryImages';
+import { BotanicalIcon } from './ui';
 
 export default function CategorySidebar({ activeLabel, onFilterChange, isMobile }) {
     const [openIndex, setOpenIndex] = useState(null);
@@ -119,7 +120,13 @@ export default function CategorySidebar({ activeLabel, onFilterChange, isMobile 
                                 </Text>
                             </View>
                             {cat.subcategories.length > 0 && (
-                                <Text style={[styles.chevron, isOpen && styles.chevronOpen]}>›</Text>
+                                <View style={[styles.chevronWrap, isOpen && styles.chevronOpen]}>
+                                    <BotanicalIcon
+                                        name="chevron-right"
+                                        size={14}
+                                        color={isOpen ? Colors.primaryGreen : Colors.textSecondary}
+                                    />
+                                </View>
                             )}
                         </TouchableOpacity>
 
@@ -162,174 +169,169 @@ const styles = StyleSheet.create({
     mobileCategoryImgWrapper: { width: 20, height: 20, marginRight: 6, justifyContent: 'center', alignItems: 'center' },
     mobileCategoryImg: { width: 20, height: 20, borderRadius: 4 },
     mobileContainerOuter: {
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.surface,
         borderBottomWidth: 1,
-        borderBottomColor: 'rgba(45,79,30,0.1)',
-        paddingVertical: 2,
-        minHeight: 24,
+        borderBottomColor: Colors.borderDecorative,
+        paddingVertical: 8,
     },
     mobilePillsRow: {
         flexDirection: 'row',
         paddingHorizontal: Spacing.sm,
-        gap: 4,
+        gap: 6,
         alignItems: 'center',
     },
     mobilePill: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingVertical: 2,
-        paddingHorizontal: 6,
-        borderRadius: Radius.sm,
-        backgroundColor: '#f9f9fa',
+        paddingVertical: 6,
+        paddingHorizontal: 10,
+        borderRadius: Radius.full,
+        backgroundColor: Colors.inset,
         borderWidth: 1,
-        borderColor: '#e5e7eb',
-        minHeight: 20,
+        borderColor: Colors.borderDecorative,
+        minHeight: 34,
     },
     mobilePillActive: {
         backgroundColor: Colors.primaryGreen,
         borderColor: Colors.primaryGreen,
     },
     mobilePillOpen: {
-        backgroundColor: 'rgba(45,79,30,0.08)',
-        borderColor: 'rgba(45,79,30,0.3)',
+        backgroundColor: Colors.selectedBg,
+        borderColor: Colors.selectedBorder,
     },
-    mobilePillEmoji: { fontSize: 14, marginRight: 2, lineHeight: 14 },
+    mobilePillEmoji: { fontSize: 13, marginRight: 4 },
     mobilePillText: {
-        fontSize: 14,
-        fontWeight: Typography.semiBold,
+        fontFamily: FontFamily.sansSemiBold,
+        fontSize: 12.5,
         color: Colors.primaryGreen,
-        lineHeight: 14,
     },
     mobilePillTextActive: { color: Colors.cream },
     
     mobileSubTrayOuter: {
-        backgroundColor: 'rgba(45,79,30,0.03)',
-        marginTop: 2,
+        backgroundColor: Colors.canvas,
+        marginTop: 6,
         borderTopWidth: 1,
-        borderBottomWidth: 1,
-        borderColor: 'rgba(45,79,30,0.1)',
-        minHeight: 24,
+        borderColor: Colors.borderDecorative,
     },
     mobileSubTray: {
-        paddingVertical: 2,
+        paddingVertical: 6,
         paddingHorizontal: Spacing.sm,
         flexDirection: 'row',
-        gap: 4,
+        gap: 6,
     },
     mobileSubChip: {
-        backgroundColor: Colors.white,
-        paddingVertical: 2,
-        paddingHorizontal: 6,
-        borderRadius: Radius.sm,
+        backgroundColor: Colors.surface,
+        paddingVertical: 5,
+        paddingHorizontal: 10,
+        borderRadius: Radius.full,
         borderWidth: 1,
-        borderColor: 'rgba(45,79,30,0.15)',
-        minHeight: 20,
+        borderColor: Colors.borderDecorative,
+        minHeight: 28,
+        justifyContent: 'center',
     },
     mobileSubChipActive: {
         backgroundColor: Colors.primaryGreen,
         borderColor: Colors.primaryGreen,
     },
     mobileSubChipText: {
-        fontSize: 14,
+        fontFamily: FontFamily.sansMedium,
+        fontSize: 12,
         color: Colors.primaryGreen,
-        fontWeight: Typography.medium,
-        lineHeight: 14,
     },
     mobileSubChipTextActive: { color: Colors.cream },
 
     // --- Desktop Accordion Sidebar ---
     desktopSidebarWrapper: {
-        width: 180,
-        maxWidth: 180,
-        minWidth: 180,
+        width: 212,
+        maxWidth: 212,
+        minWidth: 212,
         flexShrink: 0,
         flexGrow: 0,
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.surface,
         borderRightWidth: 1,
-        borderRightColor: 'rgba(45,79,30,0.12)',
+        borderRightColor: Colors.borderDecorative,
         height: '100%',
     },
     desktopSidebar: {
         flex: 1,
-        paddingVertical: Spacing.sm,
-        paddingHorizontal: 4,
+        paddingVertical: Spacing.md,
+        paddingHorizontal: Spacing.sm,
     },
     sidebarTitle: {
-        fontSize: Typography.xs,
-        fontWeight: Typography.bold,
-        textTransform: 'uppercase',
-        letterSpacing: 1.5,
-        color: Colors.mutedText,
-        paddingHorizontal: 4,
+        ...TypeScale.eyebrow,
+        color: Colors.textSecondary,
+        paddingHorizontal: 8,
         marginBottom: Spacing.sm,
     },
     sidebarGroup: {
-        marginBottom: 1,
+        marginBottom: 2,
     },
     desktopNavRow: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        paddingVertical: 2,
-        paddingHorizontal: 4,
+        paddingVertical: 6,
+        paddingHorizontal: 8,
         borderRadius: Radius.sm,
-        minHeight: 20,
+        minHeight: 34,
         ...(Platform.OS === 'web' ? { cursor: 'pointer', transitionDuration: '0.15s', transitionProperty: 'backgroundColor' } : {}),
     },
     desktopNavRowActive: {
-        backgroundColor: 'rgba(45,79,30,0.08)',
+        backgroundColor: Colors.selectedBg,
     },
     desktopNavRowGroupActive: {
-        backgroundColor: 'rgba(45,79,30,0.03)',
+        backgroundColor: Colors.inset,
     },
     navHeaderLeft: {
         flexDirection: 'row',
         alignItems: 'center',
+        flex: 1,
     },
     desktopNavTitle: {
-        fontSize: 14,
-        fontWeight: Typography.medium,
-        color: Colors.darkText,
-        lineHeight: 14,
-        maxWidth: 100,
+        fontFamily: FontFamily.sansMedium,
+        fontSize: 13.5,
+        color: Colors.textPrimary,
+        lineHeight: 18,
+        flexShrink: 1,
     },
     desktopNavTitleActive: {
+        fontFamily: FontFamily.sansBold,
         color: Colors.primaryGreen,
-        fontWeight: Typography.bold,
     },
-    chevron: {
-        fontSize: 14,
-        color: Colors.mutedText,
-        lineHeight: 14,
+    chevronWrap: {
+        width: 18,
+        height: 18,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     chevronOpen: {
         transform: [{ rotate: '90deg' }],
-        color: Colors.primaryGreen,
     },
     desktopSubList: {
-        paddingLeft: 24,
-        paddingTop: 1,
-        paddingBottom: 2,
-        gap: 0,
+        paddingLeft: 30,
+        paddingTop: 2,
+        paddingBottom: 6,
+        gap: 2,
     },
     desktopSubItem: {
-        paddingVertical: 2,
-        paddingHorizontal: 4,
+        paddingVertical: 5,
+        paddingHorizontal: 8,
         borderRadius: Radius.sm,
-        minHeight: 18,
+        minHeight: 28,
+        justifyContent: 'center',
         ...(Platform.OS === 'web' ? { cursor: 'pointer' } : {}),
     },
     desktopSubItemActive: {
         backgroundColor: Colors.primaryGreen,
     },
     desktopSubText: {
-        fontSize: 14,
-        color: Colors.mutedText,
-        fontWeight: Typography.medium,
-        lineHeight: 14,
+        fontFamily: FontFamily.sansMedium,
+        fontSize: 12.5,
+        color: Colors.textSecondary,
+        lineHeight: 16,
     },
     desktopSubTextActive: {
+        fontFamily: FontFamily.sansSemiBold,
         color: Colors.cream,
-        fontWeight: Typography.bold,
     },
 });
