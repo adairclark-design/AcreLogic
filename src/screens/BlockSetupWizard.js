@@ -1016,7 +1016,7 @@ const styles = StyleSheet.create({
         color: Colors.textSecondary, textAlign: 'center',
         paddingHorizontal: 8,
     },
-    yesNoBtnSubActive: { color: Colors.hudMuted },
+    yesNoBtnSubActive: { color: Colors.textInverse },
 
     bisectRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
 
